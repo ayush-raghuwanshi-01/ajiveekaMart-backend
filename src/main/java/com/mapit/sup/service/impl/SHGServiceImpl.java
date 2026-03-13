@@ -1,0 +1,2332 @@
+package com.mapit.sup.service.impl;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+
+import com.mapit.sup.bean.DemographyBean;
+import com.mapit.sup.bean.DepartmentBean;
+import com.mapit.sup.bean.LocationBean;
+import com.mapit.sup.bean.OfficeBean;
+import com.mapit.sup.bean.ProfileBean;
+import com.mapit.sup.bean.ShgBean;
+import com.mapit.sup.bean.ShgMasterRegistrationDetailsBean;
+import com.mapit.sup.bean.SrlmFpoBean;
+import com.mapit.sup.bean.SrlmPgBean;
+import com.mapit.sup.bean.SrlmSHGMemberBean;
+import com.mapit.sup.bean.SrlmShgBean;
+import com.mapit.sup.bean.UpdateMemberDetailsBean;
+import com.mapit.sup.bean.UserBean;
+import com.mapit.sup.constants.Constants;
+import com.mapit.sup.custom.CommonData;
+import com.mapit.sup.dao.CommonDAO;
+import com.mapit.sup.dao.SHGDAO;
+import com.mapit.sup.entity.FPOMasterEntity;
+import com.mapit.sup.entity.PGMasterEntity;
+import com.mapit.sup.entity.SHGRegistrationDetails;
+import com.mapit.sup.entity.SHGStitchingConsent;
+import com.mapit.sup.entity.SRLMBankDetails;
+import com.mapit.sup.entity.SrlmSHG;
+import com.mapit.sup.entity.SrlmShgMember;
+import com.mapit.sup.entity.Users;
+import com.mapit.sup.json.DemoGraphyJson;
+import com.mapit.sup.repository.DepartmentRepository;
+import com.mapit.sup.repository.SHGStitchingConsentRepository;
+import com.mapit.sup.repository.SRLMBankDetailsRepository;
+import com.mapit.sup.repository.ShgRegistrationDetailsRepository;
+import com.mapit.sup.repository.SrlmFpoRepository;
+import com.mapit.sup.repository.SrlmPgRepository;
+import com.mapit.sup.repository.SrlmSHGRepository;
+import com.mapit.sup.repository.SrlmShgMemberRepository;
+/*import com.mapit.sup.repository.SulmLinkageRepository;*/
+import com.mapit.sup.repository.UserRepository;
+import com.mapit.sup.service.CommonService;
+import com.mapit.sup.service.ConvertService;
+import com.mapit.sup.service.DemographyService;
+import com.mapit.sup.service.NotificationService;
+import com.mapit.sup.service.SHGService;
+import com.mapit.sup.trade.dto.ShgActivityReport;
+import com.mapit.sup.trade.dto.ShgDashboardSummaryDto;
+import com.mapit.sup.trade.dto.ShgProductSaleDto;
+import com.mapit.sup.trade.entity.FinancialYear;
+import com.mapit.sup.trade.repository.FinancialYearRepository;
+import com.mapit.sup.trade.repository.OrderRepository;
+import com.mapit.sup.util.SUPUtil;
+
+import jakarta.transaction.Transactional;
+
+@Service
+public class SHGServiceImpl implements SHGService {
+
+	public static final Logger logger = LoggerFactory.getLogger(SHGServiceImpl.class);
+
+	/*
+	 * @Autowired SulmLinkageRepository sulmLinkageRepository;
+	 */
+
+	/*
+	 * @Autowired SulmShgBeneficiaryRepository sulmShgBeneficiaryRepository;
+	 */
+
+	@Autowired
+	DepartmentRepository departmentRepository;
+
+	/*
+	 * @Autowired SulmShgRepository sulmShgRepository;
+	 */
+	@Autowired
+	private FinancialYearRepository financialYearRepository;
+
+	@Autowired
+	ConvertService convertService;
+	
+	@Autowired
+	OrderRepository orderRepository;
+
+	@Autowired
+	SrlmSHGRepository srlmShgRepository;
+
+	@Autowired
+	SrlmPgRepository srlmPgRepository;
+
+	@Autowired
+	SrlmFpoRepository srlmFpoRepository;
+
+	@Autowired
+	SrlmShgMemberRepository srlmShgMemberRepository;
+
+	@Autowired
+	CommonService commonService;
+
+	@Autowired
+	DemographyService demographyService;
+
+	@Autowired
+	SHGDAO shgDAO;
+
+	@Autowired
+	CommonDAO commonDAO;
+	
+	@Autowired
+    private ShgRegistrationDetailsRepository shgRegistrationDetailsRepository;
+	/*
+	 * @Autowired WchSHGRepository wchSHGRepository;
+	 */
+	/*
+	 * @Autowired WchSHGMemberRepository wchSHGMemberRepository;
+	 */
+	/*
+	 * @Autowired WcdShgCountRepository wcdShgCountRepository;
+	 */
+	/*
+	 * @Autowired WcdShgMemberCountRepository wcdShgMemberCountRepository;
+	 */
+	@Autowired
+	NotificationService notificationService;
+	/*
+	 * @Autowired WchSHGRepository wcdShgRepository;
+	 */
+	@Autowired
+	SRLMBankDetailsRepository SRLMBankDetailsRepository;
+	/*
+	 * @Autowired SULMBankDetailsRepository SULMBankDetailsRepository;
+	 */
+	@Autowired
+	UserRepository userRepository;
+
+	@Autowired
+	SHGStitchingConsentRepository shgStitchingConsentRepository;
+
+	@Override
+	public ShgBean fetchShg(Long departmentId, String shgGroupCode) {
+
+		logger.info(
+				"Calling fetch SHG Menthod with departmentId= " + departmentId + "And shgGroupCode= " + shgGroupCode);
+
+		ShgBean shgBean = new ShgBean();
+		DepartmentBean department = CommonData.getInstance().departmentBean.get(departmentId);
+
+		if (department.getShortCode() != null
+				&& department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+
+			SrlmShgBean srlmShgBean = getSrlmSHGBean(shgGroupCode);
+			if (srlmShgBean != null) {
+				shgBean.setIsData("Yes");
+				shgBean.setShgContactNo(srlmShgBean.getMobileNo());
+				shgBean.setDepShortCode(Constants.DEPARTMENT_CODE_SRLM);
+				shgBean.setSrlm(srlmShgBean);
+			} else {
+				shgBean.setErrorMessage("Invalid SHG Group Code, Please enter correct SHG Group Code.");
+				shgBean.setIsData("NA");
+			}
+
+		} else {
+			shgBean.setErrorMessage("Invalid request, please ensure you have entered correct details.");
+			shgBean.setIsData("NA");
+
+		}
+
+		return shgBean;
+	}
+
+	@Override
+	public ShgBean fetchShg(Long departmentId, String shgGroupCode, Long sessionId) {
+
+	    logger.info("Calling fetch SHG Menthod with departmentId= " + departmentId
+	            + " And shgGroupCode= " + shgGroupCode + " And sessionId= " + sessionId);
+
+	    ShgBean shgBean = new ShgBean();
+	    DepartmentBean department = CommonData.getInstance().departmentBean.get(departmentId);
+
+	    if (department != null
+	            && department.getShortCode() != null
+	            && department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+
+	        // sirf main SRLM SHG details load kar rahe hain, stitching consent hata diya
+	        SrlmShgBean srlmShgBean = getSrlmSHGBean(shgGroupCode, sessionId);
+
+	        if (srlmShgBean != null) {
+	            srlmShgBean.setSessionId(sessionId);
+
+	            shgBean.setIsData("Yes");
+	            shgBean.setShgContactNo(srlmShgBean.getMobileNo());
+	            shgBean.setDepShortCode(Constants.DEPARTMENT_CODE_SRLM);
+	            shgBean.setSrlm(srlmShgBean);
+	        } else {
+	            shgBean.setErrorMessage("Invalid SHG Group Code, Please enter correct SHG Group Code.");
+	            shgBean.setIsData("NA");
+	        }
+
+	    } else {
+	        shgBean.setErrorMessage("Invalid request, please ensure you have entered correct details.");
+	        shgBean.setIsData("NA");
+	    }
+
+	    shgBean.setSessionId(sessionId);
+	    return shgBean;
+	}
+
+	@Override
+	public SrlmShgBean getSrlmSHGBean(String shgGroupCode, Long sessionId) {
+
+	    SrlmShgBean srlmShgBean = null;
+	    int size = 0;
+
+	    SrlmSHG srlmShg = srlmShgRepository.findByShgGroupCode(shgGroupCode);
+	    if (srlmShg != null) {
+
+	        srlmShgBean = convertService.srlmShgEntityToBean(srlmShg);
+	        srlmShgBean.setListSrlmSHGMember(fetchSrlmSHGMemberByShgGroupCode(shgGroupCode));
+
+	        if (srlmShgBean.getListSrlmSHGMember() != null) {
+	            size = srlmShgBean.getListSrlmSHGMember().size();
+	        } else {
+	            size = 0;
+	        }
+	        srlmShgBean.setSize(size);
+	    }
+
+	    return srlmShgBean;
+	}
+
+//*****************************update shg registrationdetsils(original)************************************************
+/*	@Override
+	@Transactional(rollbackOn = Exception.class)
+	public String updateSHG(ShgBean bean) {
+		logger.info("Calling updateSHG Menthod with ShgBean= ");
+
+		/*
+		 * if (bean.getDepShortCode() != null &&
+		 * bean.getDepShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SULM)) {
+		 * try { SulmSHG entity = sulmShgRepository.findOne(bean.getSulm().getId()); if
+		 * (entity != null) { entity.setNewShgContactNo(bean.getNewMobileNumber()); //
+		 * entity.setBankCode(bean.getSulm().getBankCode()); // entity.setBranchCode(
+		 * bean.getSulm().getBranchCode()); //
+		 * entity.setShgAccountNo(bean.getSulm().getShgAccountNo()); //
+		 * entity.setAccountOpnDate(bean.getSulm().getAccountOpnDate());
+		 * entity.setStichingCapacity(bean.getSulm().getStichingCapacity());
+		 * entity.setPerMemberCapacity(bean.getSulm().getPerMemberCapacity());
+		 * entity.setIsInterestedForStiching(bean.getSulm().getIsInterestedForStiching()
+		 * );
+		 * 
+		 * entity.setShgOwnerName((bean.getSulm().getShgOwnerName()));
+		 * entity.setShgOwnerDesignation(bean.getSulm().getShgOwnerDesignation());
+		 * 
+		 * entity.setRequestDate(new Date()); entity = sulmShgRepository.save(entity);
+		 * 
+		 * if (entity != null) { SHGStitchingConsent shgStitchingConsent =
+		 * shgStitchingConsentRepository
+		 * .findByShgGroupCodeAndSessionId(bean.getSulm().getShgGroupCode(),
+		 * bean.getSessionId()); if (shgStitchingConsent == null) { shgStitchingConsent
+		 * = new SHGStitchingConsent();
+		 * shgStitchingConsent.setSessionId(bean.getSessionId());
+		 * shgStitchingConsent.setShgGroupCode(bean.getSulm().getShgGroupCode()); }
+		 * shgStitchingConsent.setIsApproved("N");
+		 * shgStitchingConsent.setIsInterestedForStiching(bean.getSulm().
+		 * getIsInterestedForStiching());
+		 * shgStitchingConsent.setMobileNo(entity.getShgContactNo());
+		 * shgStitchingConsent.setNewMobileNo(bean.getNewMobileNumber());
+		 * shgStitchingConsent.setRequestDate(new Date());
+		 * shgStitchingConsent.setStichingCapacity(bean.getSulm().getStichingCapacity())
+		 * ; shgStitchingConsent =
+		 * shgStitchingConsentRepository.save(shgStitchingConsent); } } } catch
+		 * (Exception e) { logger.error(Constants.ERROR_SAVING_DATA, e); return
+		 * Constants.DEFAULT_ERROR_RESPONSE; } }
+		 */
+
+/*		if (bean.getDepShortCode() != null && bean.getDepShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+			try {
+				SrlmSHG entity = srlmShgRepository.findOne(bean.getSrlm().getId());
+				if (entity != null) {
+					// entity.setBankCode(bean.getSrlm().getBankCode());
+					entity.setNewMobileNo(bean.getNewMobileNumber());
+					// entity.setBankBranchCode( bean.getSrlm().getBankBranchCode());
+					// entity.setBankAccountNo(bean.getSrlm().getBankAccountNo());
+					// entity.setOpDateOfAccount(bean.getSrlm().getOpDateOfAccount());
+					entity.setStichingCapacity(bean.getSrlm().getStichingCapacity());
+					entity.setPerMemberCapacity(bean.getSrlm().getPerMemberCapacity());
+					entity.setIsInterestedForStiching(bean.getSrlm().getIsInterestedForStiching());
+
+					entity.setShgOwnerName((bean.getSrlm().getShgOwnerName()));
+					entity.setShgOwnerDesignation(bean.getSrlm().getShgOwnerDesignation());
+
+					entity.setRequestDate(new Date());
+					srlmShgRepository.save(entity);
+
+					if (entity != null) {
+						SHGStitchingConsent shgStitchingConsent = shgStitchingConsentRepository
+								.findByShgGroupCodeAndSessionId(bean.getSrlm().getShgGroupCode(), bean.getSessionId());
+						if (shgStitchingConsent == null) {
+							shgStitchingConsent = new SHGStitchingConsent();
+							shgStitchingConsent.setSessionId(bean.getSessionId());
+							shgStitchingConsent.setShgGroupCode(bean.getSrlm().getShgGroupCode());
+						}
+						shgStitchingConsent.setIsApproved("N");
+						shgStitchingConsent.setIsInterestedForStiching(bean.getSrlm().getIsInterestedForStiching());
+						shgStitchingConsent.setMobileNo(entity.getMobileNo());
+						shgStitchingConsent.setNewMobileNo(bean.getNewMobileNumber());
+						shgStitchingConsent.setRequestDate(new Date());
+						shgStitchingConsent.setStichingCapacity(bean.getSrlm().getStichingCapacity());
+						shgStitchingConsent = shgStitchingConsentRepository.save(shgStitchingConsent);
+					}
+				}
+			} catch (Exception e) {
+				logger.error(Constants.ERROR_SAVING_DATA, e);
+				return Constants.DEFAULT_ERROR_RESPONSE;
+			}
+		}*/
+		
+
+ 
+  
+
+		/*
+		 * if (bean.getDepShortCode() != null &&
+		 * bean.getDepShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_WCD)) { try
+		 * { WcdSHG entity = wchSHGRepository.findOne(bean.getWcd().getId()); if (entity
+		 * != null) { entity.setNewShgContactNo(bean.getNewMobileNumber()); //
+		 * entity.setBankCode(bean.getSrlm().getBankCode()); //
+		 * entity.setNewMobileNo(bean.getNewMobileNumber()); //
+		 * entity.setBankBranchCode( bean.getSrlm().getBankBranchCode()); //
+		 * entity.setBankAccountNo(bean.getSrlm().getBankAccountNo()); //
+		 * entity.setOpDateOfAccount(bean.getSrlm().getOpDateOfAccount());
+		 * entity.setIsInterestedForStiching(bean.getWcd().getIsInterestedForStiching())
+		 * ; if (bean.getWcd().getIsInterestedForStiching() == 0) {
+		 * entity.setPerMemberCapacity(0l); entity.setStichingCapacity(0l); //
+		 * entity.setIsApproved("N"); } else {
+		 * entity.setStichingCapacity(bean.getWcd().getStichingCapacity());
+		 * entity.setPerMemberCapacity(bean.getWcd().getPerMemberCapacity()); //
+		 * entity.setIsApproved("Y"); }
+		 * entity.setShgOwnerName((bean.getWcd().getShgOwnerName()));
+		 * entity.setShgOwnerDesignation(bean.getWcd().getShgOwnerDesignation());
+		 * entity.setRequestDate(new Date()); wchSHGRepository.save(entity);
+		 * 
+		 * if (entity != null) { SHGStitchingConsent shgStitchingConsent =
+		 * shgStitchingConsentRepository
+		 * .findByShgGroupCodeAndSessionId(bean.getWcd().getShgGroupCode(),
+		 * bean.getSessionId()); if (shgStitchingConsent == null) { shgStitchingConsent
+		 * = new SHGStitchingConsent();
+		 * shgStitchingConsent.setSessionId(bean.getSessionId());
+		 * shgStitchingConsent.setShgGroupCode(bean.getWcd().getShgGroupCode()); }
+		 * shgStitchingConsent.setIsApproved("N");
+		 * shgStitchingConsent.setIsInterestedForStiching(bean.getWcd().
+		 * getIsInterestedForStiching());
+		 * shgStitchingConsent.setMobileNo(entity.getShgContactNo());
+		 * shgStitchingConsent.setNewMobileNo(bean.getNewMobileNumber());
+		 * shgStitchingConsent.setRequestDate(new Date());
+		 * shgStitchingConsent.setStichingCapacity(bean.getWcd().getStichingCapacity());
+		 * shgStitchingConsent =
+		 * shgStitchingConsentRepository.save(shgStitchingConsent); }
+		 * 
+		 * } } catch (Exception e) { logger.error(Constants.ERROR_SAVING_DATA, e);
+		 * return Constants.DEFAULT_ERROR_RESPONSE; } }
+		 */
+/*		return null;
+	}*/
+//***************************************update shg registration details (test)****************************************
+	@Override
+	@Transactional(rollbackOn = Exception.class)
+	public String updateSHG(ShgBean bean) {
+	    logger.info("Calling updateSHG Method with ShgBean={}", bean);
+
+	    //if (bean.getDepShortCode() != null && bean.getDepShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+	    String groupCode = bean.getSrlm().getShgGroupCode();
+	    String mobileNo = bean.getMobileNo();
+
+	    //  PRE-CHECK BEFORE TRY BLOCK
+	    SHGRegistrationDetails existing = shgRegistrationDetailsRepository.findByShgGroupCode(groupCode);
+	    if (existing != null) {
+
+	            logger.warn("SHG with group code {} and mobile {} is already registered", groupCode, mobileNo);
+	            return "SHG already registered!";
+	        
+	    }
+	        try {
+	            Optional<SrlmSHG> o = srlmShgRepository.findById(bean.getSrlm().getId());
+	            SrlmSHG entity = null;
+	            if(o.isPresent()) {
+	            	entity = o.get();
+	           
+	                // --- Update SRLM master table ---
+	            	
+	            	entity.setMobileNo(bean.getMobileNo());
+	                entity.setNewMobileNo(bean.getNewMobileNumber());
+	                
+	                if(bean.getShgOwnerName() != null) {
+	                	  entity.setShgOwnerName(bean.getShgOwnerName());
+	                }
+	                if(bean.getShgOwnerDesignation() != null) {
+	                	 entity.setShgOwnerDesignation(bean.getShgOwnerDesignation());
+	                }
+	                entity.setRequestDate(new Date());
+	                entity = srlmShgRepository.save(entity);
+
+	                // --- Update or Insert into SHGRegistrationDetails ---
+	                SHGRegistrationDetails shgDetails = shgRegistrationDetailsRepository.findByShgGroupCode(entity.getShgGroupCode());
+	                if (shgDetails == null) {
+	                    shgDetails = new SHGRegistrationDetails();
+	                    shgDetails.setShgGroupCode(entity.getShgGroupCode());
+	                }
+
+	                shgDetails.setShgGroupName(entity.getGroupName());
+	                shgDetails.setMobileHolderName(entity.getShgOwnerName());
+	                shgDetails.setMobileHolderDesignation(entity.getShgOwnerDesignation());
+	                shgDetails.setAltMobileNo(entity.getNewMobileNo());
+	                shgDetails.setMobileNo(bean.getMobileNo());
+
+	                // Location info
+	                shgDetails.setDistrictId(entity.getDistrictDemographyId() != null ? entity.getDistrictDemographyId().intValue() : null);
+	                shgDetails.setBlockId(entity.getBlockDemographyId() != null ? entity.getBlockDemographyId().intValue() : null);
+	                shgDetails.setStateId(1);
+
+	                // Bank info
+	                if (StringUtils.isNumeric(entity.getBankCode())) {
+	                    shgDetails.setBankId(Integer.valueOf(entity.getBankCode()));
+	                }
+
+	                // Audit info
+	                Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+	                shgDetails.setRegistrationDate(now.toString());
+	                shgDetails.setModifiedDate(Timestamp.valueOf(LocalDateTime.now()));
+	                shgDetails.setIsApprovedByBlock(0);
+	                shgDetails.setIsApprovedByDistrict(0);
+	                shgDetails.setIsApprovedByState(0);
+	                shgDetails.setCreatedBy(entity.getCreatedBy());
+
+	             // --- Fetch Current Financial Year ---
+	                Date currentDate = new Date();
+	                FinancialYear fy = financialYearRepository.findByDate(currentDate);
+
+	                if (fy != null) {
+	                    shgDetails.setFyId(fy.getId().intValue());
+	                } else {
+	                    logger.warn("No Financial Year found for date: {}", currentDate);
+	                }
+
+	                shgRegistrationDetailsRepository.save(shgDetails);
+	                logger.info("SHGRegistrationDetails saved/updated for group code: {}", entity.getShgGroupCode());
+	            }
+	        } catch (Exception e) {
+	            logger.error("Some error occured while saving the data", e);
+	            return Constants.DEFAULT_ERROR_RESPONSE;
+	        }
+
+
+	    return null;
+	}
+
+
+//**********************************************************************************************************************
+
+
+	@Override
+	public String updateMemberDetails(UpdateMemberDetailsBean UpdateMemberDetailsBean) {
+		if ("SRLM".equals(UpdateMemberDetailsBean.getDepShortCode())) {
+			Optional<SrlmShgMember> o = srlmShgMemberRepository.findById(Long.parseLong(UpdateMemberDetailsBean.getId()));
+			if (o.isPresent()) {
+				o.get().setIsAdhar("Y");
+				srlmShgMemberRepository.save(o.get());
+				return null;
+
+			}
+		}
+		return null;
+	}
+
+	/*
+	 * @Override public int getWCDSHGsInformationCounts(Pageable pageable,
+	 * ProfileBean userProfileBean, Map<String, String> requestMap) { int rowCounts
+	 * = 0; try { // ProfileBean userProfileBean =
+	 * commonService.getLoggedInUserDetails(user); // fetch Search List //
+	 * DemoGraphyJson json = //
+	 * demographyService.getDemoGraphyByTypeId(Constants.DEMOGRAPHY_TYPEID_VILLAGE,
+	 * userProfileBean.getOffice().getDemography()); List<DemographyBean>
+	 * DemographyBeanList = new ArrayList<DemographyBean>();// json.getAaData();
+	 * rowCounts = shgDAO.getWCDSHGsInformationCounts(pageable, userProfileBean,
+	 * DemographyBeanList, requestMap); } catch (Exception e) { e.printStackTrace();
+	 * logger.error("Exception Occured while fetching Merchant List " + e); } return
+	 * rowCounts; }
+	 */
+
+	/*
+	 * @Override public List<WCDShgBean> getWCDSHGsInformation(Pageable pageable,
+	 * ProfileBean userProfileBean, Map<String, String> requestMap) {
+	 * List<WCDShgBean> beanList = new ArrayList<>(); try { // ProfileBean
+	 * userProfileBean = commonService.getLoggedInUserDetails(user); // fetch Search
+	 * List // DemoGraphyJson json = demographyService.getDemoGraphyNextLevel( //
+	 * userProfileBean.getOffice().getSubDepartment(),userProfileBean.getOffice().
+	 * getDemography()); List<DemographyBean> DemographyBeanList = new
+	 * ArrayList<DemographyBean>();// .getAaData(); beanList =
+	 * shgDAO.getWCDSHGsInformation(pageable, userProfileBean, DemographyBeanList,
+	 * requestMap); } catch (Exception e) {
+	 * logger.error("Exception Occured inside getWCDSHGsInformation:::: " + e); }
+	 * return beanList; }
+	 */
+//***************************view all shg original*****************************************
+/*	@Override
+	public List<SrlmShgBean> getSRLMSHGsInformation(Pageable pageable, ProfileBean userProfileBean,
+			Map<String, String> requestMap) {
+		List<SrlmShgBean> beanList = new ArrayList<>();
+		try {
+			// ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user);
+			// fetch Search List
+			// DemoGraphyJson json = demographyService.getDemoGraphyNextLevel(
+			// userProfileBean.getOffice().getSubDepartment(),userProfileBean.getOffice().getDemography());
+			List<DemographyBean> demographyBeanList = new ArrayList<DemographyBean>();// .getAaData();
+			beanList = shgDAO.getSRLMSHGsInformation(pageable, userProfileBean, demographyBeanList, requestMap);
+		} catch (Exception e) {
+			logger.error("Exception Occured while fetching SRLM SHGs Information :::" + e);
+		}
+		return beanList;
+	}*/
+//********************************************************************************************	
+	//*******************view all shg******************************
+	@Override
+	public List<SrlmShgBean> getSRLMSHGsInformation(Pageable pageable, ProfileBean userProfileBean,
+			Map<String, String> requestMap) {
+		List<SrlmShgBean> beanList = new ArrayList<>();
+		try {
+			// ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user);
+			// fetch Search List
+			// DemoGraphyJson json = demographyService.getDemoGraphyNextLevel(
+			// userProfileBean.getOffice().getSubDepartment(),userProfileBean.getOffice().getDemography());
+			List<DemographyBean> demographyBeanList = new ArrayList<DemographyBean>();// .getAaData();
+			beanList = shgDAO.getSRLMSHGsInformation(pageable, userProfileBean, demographyBeanList, requestMap);
+		} catch (Exception e) {
+			logger.error("Exception Occured while fetching SRLM SHGs Information :::" + e);
+		}
+		return beanList;
+	}
+	//************************************************************
+	//*******************view all shg new******************************
+		@Override
+		public List<ShgMasterRegistrationDetailsBean> getSRLMSHGsInformationData(Pageable pageable, ProfileBean userProfileBean,
+				Map<String, String> requestMap) {
+			List<ShgMasterRegistrationDetailsBean> beanList = new ArrayList<>();
+			try {
+				// ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user);
+				// fetch Search List
+				// DemoGraphyJson json = demographyService.getDemoGraphyNextLevel(
+				// userProfileBean.getOffice().getSubDepartment(),userProfileBean.getOffice().getDemography());
+				List<DemographyBean> demographyBeanList = new ArrayList<DemographyBean>();// .getAaData();
+				beanList = shgDAO.getSRLMSHGsInformationData(pageable, userProfileBean, demographyBeanList, requestMap);
+			} catch (Exception e) {
+				logger.error("Exception Occured while fetching SRLM SHGs Information :::" + e);
+			}
+			return beanList;
+		}
+		//************************************************************
+
+	@Override
+	public int getSRLMSHGsInformationCounts(Pageable pageable, ProfileBean userProfileBean,
+			Map<String, String> requestMap) {
+		int rowCounts = 0;
+		try {
+			// ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user);
+			// fetch Search List
+			// DemoGraphyJson json =
+			// demographyService.getDemoGraphyByTypeId(Constants.DEMOGRAPHY_TYPEID_VILLAGE,userProfileBean.getOffice().getDemography());
+			List<DemographyBean> DemographyBeanList = new ArrayList<DemographyBean>();// json.getAaData();
+			rowCounts = shgDAO.getSRLMSHGsInformationCounts(pageable, userProfileBean, DemographyBeanList, requestMap);
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("Exception Occured while fetching Merchant List " + e);
+		}
+		return rowCounts;
+	}
+
+	/*
+	 * @Override public List<SulmShgBean> getSULMSHGsInformation(Pageable pageable,
+	 * ProfileBean userProfileBean, Map<String, String> requestMap) {
+	 * List<SulmShgBean> beanList = new ArrayList<>(); try { // ProfileBean
+	 * userProfileBean = commonService.getLoggedInUserDetails(user); // fetch Search
+	 * List // DemoGraphyJson json = demographyService.getDemoGraphyNextLevel( //
+	 * userProfileBean.getOffice().getSubDepartment(),userProfileBean.getOffice().
+	 * getDemography()); List<DemographyBean> DemographyBeanList = new
+	 * ArrayList<>();// json.getAaData(); beanList =
+	 * shgDAO.getSULMSHGsInformation(pageable, userProfileBean, DemographyBeanList,
+	 * requestMap); } catch (Exception e) {
+	 * logger.error("Exception Occured while fetching SULM SHGs Information " + e);
+	 * // e.printStackTrace(); } return beanList; }
+	 */
+
+	/*
+	 * @Override public int getSULMSHGsInformationCounts(Pageable pageable,
+	 * ProfileBean userProfileBean, Map<String, String> requestMap) { int rowCounts
+	 * = 0; try { // ProfileBean userProfileBean =
+	 * commonService.getLoggedInUserDetails(user); // fetch Search List //
+	 * DemoGraphyJson json = //
+	 * demographyService.getDemoGraphyByTypeId(Constants.DEMOGRAPHY_TYPEID_VILLAGE,
+	 * userProfileBean.getOffice().getDemography()); List<DemographyBean>
+	 * DemographyBeanList = new ArrayList<DemographyBean>();// json.getAaData();
+	 * rowCounts = shgDAO.getSULMSHGsInformationCounts(pageable, userProfileBean,
+	 * DemographyBeanList, requestMap); } catch (Exception e) { e.printStackTrace();
+	 * logger.error("Exception Occured while fetching Merchant List " + e); } return
+	 * rowCounts; }
+	 */
+
+	@Override
+	public List<SrlmSHGMemberBean> fetchSrlmSHGMemberByShgGroupCode(String shgGroupCode) {
+		List<SrlmSHGMemberBean> listSrlmShgMemberBean = new ArrayList<>();
+		try {
+			if (shgGroupCode != null) {
+				List<SrlmShgMember> listSrlmShgMember = srlmShgMemberRepository.findByShgGroupCode(shgGroupCode);
+				if (listSrlmShgMemberBean != null) {
+					for (SrlmShgMember srlmShgMember : listSrlmShgMember) {
+						listSrlmShgMemberBean.add(convertService.srlmShgMemberEntityToBean(srlmShgMember));
+
+					}
+
+				}
+			}
+		} catch (Exception e) {
+			logger.error("Exception Occured while fetching Srlm SHG Member By ShgGroupCode " + e);
+		}
+		return listSrlmShgMemberBean;
+	}
+
+	/*
+	 * @Override public List<WcdSHGMemberBean>
+	 * fetchWcdSHGMemberByShgGroupCode(String shgGroupCode) { List<WcdSHGMemberBean>
+	 * listSrlmShgMemberBean = new ArrayList<>(); try { if (shgGroupCode != null) {
+	 * WcdSHG wcdshg = wchSHGRepository.findByShgGroupCode1(shgGroupCode);
+	 * List<WcdSHGMember> listSrlmShgMember = wchSHGMemberRepository
+	 * .findByShgGroupCode(wcdshg.getShgGroupCode()); if (listSrlmShgMemberBean !=
+	 * null) { for (WcdSHGMember srlmShgMember : listSrlmShgMember) {
+	 * listSrlmShgMemberBean.add(convertService.wcdShgMemberEntityToBean(
+	 * srlmShgMember));
+	 * 
+	 * }
+	 * 
+	 * } } } catch (Exception e) { logger.
+	 * error("Exception Occured while fetching Srlm SHG Member By ShgGroupCode " +
+	 * e); } return listSrlmShgMemberBean; }
+	 */
+
+	/*
+	 * @Override public List<SulmShgBeneficiaryDetailsBean>
+	 * fetchSulmSHGMemberByShgGroupCode(String shgGroupCode) {
+	 * List<SulmShgBeneficiaryDetailsBean> listSulmShgBeneficiaryDetailsBean = new
+	 * ArrayList<>(); try { if (shgGroupCode != null) { List<SulmShgMemberLinkage>
+	 * listSulmShgMemberLinkage = sulmLinkageRepository
+	 * .findByShgGroupCode(shgGroupCode); if (listSulmShgMemberLinkage != null) {
+	 * for (SulmShgMemberLinkage sulmShgMemberLinkage : listSulmShgMemberLinkage) {
+	 * listSulmShgBeneficiaryDetailsBean
+	 * .add(convertService.sulmShgBeneficiaryDetailsEntityToBean(
+	 * sulmShgBeneficiaryRepository
+	 * .findByBeneficiaryCode(sulmShgMemberLinkage.getBeneficiaryCode()))); } } } }
+	 * catch (Exception e) { e.printStackTrace(); logger.
+	 * error("Exception Occured while fetching Sulm SHG Member By ShgGroupCode " +
+	 * e); } return listSulmShgBeneficiaryDetailsBean; }
+	 */
+
+	@Override
+	public List<String> getAllSHGByNameOrCode(ProfileBean userProfileBean, String query, Long sessionId) {
+
+		List<String> beanList = null;
+		try {
+			// ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user);
+			// fetch Search List
+			DemoGraphyJson json = demographyService.getDemoGraphyNextLevel(
+					userProfileBean.getOffice().getSubDepartment(), userProfileBean.getOffice().getDemography());
+			List<DemographyBean> DemographyBeanList = json.getAaData();
+
+			if (userProfileBean != null && userProfileBean.getOffice().getSubDepartment().getSubDepartmentCode()
+					.equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+				// beanList = shgDAO.getSRLMSHGsByNameOrCode(userProfileBean,
+				// DemographyBeanList,query) ;
+			} else if (userProfileBean != null && userProfileBean.getOffice().getSubDepartment().getSubDepartmentCode()
+					.equalsIgnoreCase(Constants.DEPARTMENT_CODE_SULM)) {
+				// beanList = shgDAO.getSULMSHGsByNameOrCode(userProfileBean,
+				// DemographyBeanList,query) ;
+			} else if (userProfileBean != null && userProfileBean.getOffice().getSubDepartment().getSubDepartmentCode()
+					.equalsIgnoreCase(Constants.DEPARTMENT_CODE_WCD)) {
+				// beanList = shgDAO.getWCDSHGsByNameOrCode(userProfileBean,
+				// DemographyBeanList,query) ;
+			}
+			beanList = shgDAO.getSHGsByNameOrCode(userProfileBean, DemographyBeanList, query, sessionId);
+		} catch (Exception e) {
+			logger.error(
+					"Exception Occured while fetching SRLM SHGs Information inside getAllSHGByNameOrCode method:::: "
+							+ e);
+			logger.error(e.getMessage());
+		}
+		return beanList;
+	}
+///*****************************************************************************************************
+/*	@Transactional
+	@Override
+	public String updateSHG(Map<String, String> requestMap, ProfileBean userProfileBean) {
+
+		String shgCode = requestMap.get("shgCode");
+		String approveRemark = requestMap.get("approveRemark");
+		String decision = requestMap.get("decision");
+		Long sessionId = 0L;
+		if (requestMap.get("sessionId") != null)
+			sessionId = Long.parseLong(requestMap.get("sessionId"));
+
+		try {
+			if (userProfileBean != null && userProfileBean.getOffice().getSubDepartment().getSubDepartmentCode()
+					.equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+				// update for SRLM
+				SrlmSHG shg = srlmShgRepository.findByShgGroupCode(shgCode);
+				if (shg.getBankAccountNo().length() < Constants.ACCOUNT_NO_MIN_LENGTH
+						|| shg.getBankAccountNo() == null) {
+					return "Please Provide Bank Information Before Approving SHG";
+				}
+				if (shg.getBankCode() != null) {
+					SRLMBankDetails bank = SRLMBankDetailsRepository.findByBankCodeAndBranchCode(shg.getBankCode(),
+							shg.getBankBranchCode());
+
+					if (null != bank && null != bank.getIfscCode()) {
+						char[] str = bank.getIfscCode().toCharArray();
+						int count = 0;
+						int num = 0;
+						for (int i = 0; i < bank.getIfscCode().length(); i++) {
+							if (Character.isLetter(str[i])) {
+								count++;
+							} else if (Character.isDigit(str[i])) {
+								num++;
+							}
+						}
+						if (count + num < Constants.IFSC_NO_MIN_LENGTH) {
+							return "Please Provide  Bank Information Before Approving SHG";
+
+						}
+					} else {
+						return "Invalid Bank Details or IFSC Code";
+					}
+				}
+				shg.setApprovedBy(userProfileBean.getUser().getId());
+				shg.setApprovedDate(new Date());
+				shg.setIsApproved(decision);
+				shg.setApproveRemark(approveRemark);
+				srlmShgRepository.save(shg);
+			} /*
+				 * else if (userProfileBean != null &&
+				 * userProfileBean.getOffice().getSubDepartment().getSubDepartmentCode()
+				 * .equalsIgnoreCase(Constants.DEPARTMENT_CODE_WCD)) { WcdSHG wcd =
+				 * wchSHGRepository.findByShgGroupCode(shgCode); if (wcd.getIfscCode() == null
+				 * || wcd.getAccountNo() == null || wcd.getAccountNo().length() <
+				 * Constants.ACCOUNT_NO_MIN_LENGTH) { return
+				 * "Please Provide Bank Information Before Approving SHG"; } if
+				 * (wcd.getIfscCode() != null && null != wcd.getIfscCode()) { char[] str =
+				 * wcd.getIfscCode().toCharArray(); int count = 0; int num = 0; for (int i = 0;
+				 * i < wcd.getIfscCode().length(); i++) { if (Character.isLetter(str[i])) {
+				 * count++; } else if (Character.isDigit(str[i])) { num++; } } if (count + num <
+				 * Constants.IFSC_NO_MIN_LENGTH) { return
+				 * "Please Provide  Bank Information Before Approving SHG";
+				 * 
+				 * } } else {
+				 * 
+				 * return "Invalid Bank Details or IFSC Code";
+				 * 
+				 * }
+				 * 
+				 * wcd.setApprovedBy(userProfileBean.getUser().getId()); wcd.setApprovedDate(new
+				 * Date()); wcd.setIsApproved(decision); wcd.setApproveRemark(approveRemark);
+				 * wchSHGRepository.save(wcd); }
+				 */
+/*			if (sessionId > 0) {
+				SHGStitchingConsent shgStitchingConsent = shgStitchingConsentRepository
+						.findByShgGroupCodeAndSessionId(shgCode, sessionId);
+				shgStitchingConsent.setApprovedBy(userProfileBean.getUser().getId());
+				shgStitchingConsent.setApprovedDate(new Date());
+				shgStitchingConsent.setIsApproved(decision);
+				shgStitchingConsent.setApproveRemark(approveRemark);
+
+				shgStitchingConsentRepository.save(shgStitchingConsent);
+			}
+		} catch (Exception e) {
+			logger.error("Exception Occured while fetching SRLM SHGs Information inisde updateSHG method :::: " + e);
+			return Constants.DEFAULT_ERROR_RESPONSE;
+		}
+		return null;
+	}*/
+//*********************************************************************************************************
+	//*****************************approval flow test********************************************************************
+		@Transactional
+		@Override
+		public String updateSHG(Map<String, String> requestMap, ProfileBean userProfileBean) {
+
+		    String shgCode = requestMap.get("shgCode");
+		    String approveRemark = requestMap.get("approveRemark");
+		    String decision = requestMap.get("decision");
+
+		    try {
+		        if (userProfileBean == null || userProfileBean.getOffice() == null) {
+		            return "User session expired or office information missing.";
+		        }
+
+		        UserBean user = userProfileBean.getUser();
+		        OfficeBean office = userProfileBean.getOffice();
+		        DemographyBean demography = office.getDemography(); 
+		        Long demographyTypeId = demography.getDemoGraphyTypeId(); 
+		        Long userId = user.getId();
+		        Timestamp now = new Timestamp(System.currentTimeMillis());
+
+		        // 1️ Fetch SHG entities
+		        SHGRegistrationDetails shg = shgRegistrationDetailsRepository.findByShgGroupCode(shgCode);
+		        SrlmSHG srlmShg = srlmShgRepository.findByShgGroupCode(shgCode);
+
+		        if (shg == null || srlmShg == null) {
+		            return "SHG not found with code: " + shgCode;
+		        }
+
+		        // 2️ Determine approval flag - 0 is default, 1 is approved, 2 is reject
+		        boolean isApproved = "Y".equalsIgnoreCase(decision);
+		        Integer approvalFlag = isApproved ? 1 : 2;
+
+		        //  Mapping: 6 = Block, 3 = District, 1 = State
+		        if (demographyTypeId == 6L) { // Block
+		            shg.setIsApprovedByBlock(approvalFlag);		            
+		            shg.setApprovedByBlockUserId(userId.toString());
+		            shg.setApprovedByBlockDate(now);
+		            shg.setRemarkByBlock(approveRemark);
+
+		        } else if (demographyTypeId == 3L) { // District
+		            shg.setIsApprovedByDistrict(approvalFlag);
+		            shg.setApprovedByDistrictUserId(userId.toString());
+		            shg.setApprovedByDistrictDate(now);
+		            shg.setRemarkByDistrict(approveRemark);
+
+		        } else if (demographyTypeId == 1L) { // State
+		            shg.setIsApprovedByState(approvalFlag);
+		            shg.setApprovedByStateUserId(userId.toString());
+		            shg.setApprovedByStateDate(now);
+		            shg.setRemarkByState(approveRemark);
+		        }
+
+		        // 3️ Audit fields for SHGRegistrationDetails
+		        shg.setModifiedBy(userId.toString());
+		        shg.setModifiedDate(now);
+		        shgRegistrationDetailsRepository.save(shg);
+
+		        // 4️ If all three levels approved, update master is_approved = 'Y'
+		        if (Integer.valueOf(1).equals(shg.getIsApprovedByBlock()) &&
+		            Integer.valueOf(1).equals(shg.getIsApprovedByDistrict()) &&
+		            Integer.valueOf(1).equals(shg.getIsApprovedByState())) {
+
+		            srlmShg.setIsApproved("Y");
+		            srlmShgRepository.save(srlmShg);
+		        }
+
+		        return "SHG approval updated successfully.";
+
+		    } catch (Exception e) {
+		        logger.error("Exception Occurred while updating SHG: {}", e.getMessage(), e);
+		        return "There was an error while updating the SHG: " + e.getMessage();
+		    }
+		}
+
+
+		
+		
+	//*******************************************************************************************************************
+
+	@Override
+	public SrlmShgBean getSrlmSHGBean(String shgGroupCode) {
+
+		SrlmShgBean srlmShgBean = null;
+		int size = 0;
+		SrlmSHG srlmShg = srlmShgRepository.findByShgGroupCode(shgGroupCode);
+		if (srlmShg != null) {
+			srlmShgBean = convertService.srlmShgEntityToBean(srlmShg);
+			srlmShgBean.setListSrlmSHGMember(fetchSrlmSHGMemberByShgGroupCode(shgGroupCode));
+			size = srlmShgBean.getListSrlmSHGMember().size();
+			srlmShgBean.setSize(size);
+		}
+
+		return srlmShgBean;
+	}
+
+	@Override
+	public SrlmShgBean getSrlmSHGBeanWithOutMember(String shgGroupCode) {
+
+		SrlmShgBean srlmShgBean = null;
+		int size = 0;
+		SrlmSHG srlmShg = srlmShgRepository.findByShgGroupCode(shgGroupCode);
+		if (srlmShg != null) {
+			srlmShgBean = convertService.srlmShgEntityToBean(srlmShg); //
+			srlmShgBean.setListSrlmSHGMember(fetchSrlmSHGMemberByShgGroupCode(shgGroupCode)); // size=
+																								// srlmShgBean.getListSrlmSHGMember().size();
+																								// //
+			srlmShgBean.setSize(size);
+		}
+
+		return srlmShgBean;
+	}
+
+
+
+	/*
+	 * @Override public SulmShgBean getSulmSHGBean(String shgGroupCode, Long
+	 * sessionId) {
+	 * 
+	 * SulmShgBean sulmShgBean = null; int size = 0; SulmSHG sulmShg =
+	 * sulmShgRepository.findByShgGroupCode(shgGroupCode); if (sulmShg != null) {
+	 * SHGStitchingConsent shgStitchingConsent = shgStitchingConsentRepository
+	 * .findByShgGroupCodeAndSessionId(shgGroupCode, sessionId); if
+	 * (shgStitchingConsent != null) {
+	 * sulmShg.setApprovedDate(shgStitchingConsent.getApprovedDate());
+	 * sulmShg.setIsApproved(shgStitchingConsent.getIsApproved());
+	 * sulmShg.setIsInterestedForStiching(shgStitchingConsent.
+	 * getIsInterestedForStiching());
+	 * sulmShg.setRequestDate(shgStitchingConsent.getRequestDate());
+	 * sulmShg.setStichingCapacity(shgStitchingConsent.getStichingCapacity());
+	 * sulmShg.setSessionId(shgStitchingConsent.getSessionId());
+	 * sulmShg.setShgContactNo(shgStitchingConsent.getMobileNo());
+	 * sulmShg.setNewShgContactNo(shgStitchingConsent.getNewMobileNo()); }
+	 * 
+	 * sulmShgBean = convertService.sulmShgEntityToBean(sulmShg); //
+	 * sulmShgBean.setSulmShgBeneficiaryDetailsBeanList(
+	 * fetchSulmSHGMemberByShgGroupCode(shgGroupCode)); //
+	 * sulmShgBean.setIsData("Yes");
+	 * sulmShgBean.setSulmShgBeneficiaryDetailsBeanList(
+	 * fetchSulmSHGMemberByShgGroupCode(shgGroupCode)); size =
+	 * sulmShgBean.getSulmShgBeneficiaryDetailsBeanList().size();
+	 * sulmShgBean.setMemberSize(size); }
+	 * 
+	 * return sulmShgBean; }
+	 */
+	/*
+	 * @Override public SulmShgBean getSulmSHGBeanWithOutMember(String shgGroupCode)
+	 * {
+	 * 
+	 * SulmShgBean sulmShgBean = null; int size = 0; SulmSHG sulmShg =
+	 * sulmShgRepository.findByShgGroupCode(shgGroupCode); if (sulmShg != null) {
+	 * sulmShgBean = convertService.sulmShgEntityToBean(sulmShg); //
+	 * sulmShgBean.setSulmShgBeneficiaryDetailsBeanList(
+	 * fetchSulmSHGMemberByShgGroupCode(shgGroupCode)); //
+	 * sulmShgBean.setIsData("Yes"); //
+	 * sulmShgBean.setSulmShgBeneficiaryDetailsBeanList(
+	 * fetchSulmSHGMemberByShgGroupCode(shgGroupCode)); // size=
+	 * sulmShgBean.getSulmShgBeneficiaryDetailsBeanList().size(); //
+	 * sulmShgBean.setMemberSize(size); }
+	 * 
+	 * return sulmShgBean; }
+	 */
+	/*
+	 * @Override public WCDShgBean getWCDSHGBeanWithOutMember(String shgGroupCode) {
+	 * 
+	 * WCDShgBean wcdShgBean = null; int size = 0; WcdSHG wcdShg =
+	 * wchSHGRepository.findByShgGroupCode1(shgGroupCode); if (wcdShg != null) {
+	 * wcdShgBean = convertService.WCDShgEntityToBean(wcdShg); //
+	 * wcdShgBean.setListWcdSHGMemberBean(fetchWcdSHGMemberByShgGroupCode(
+	 * shgGroupCode)); // size= wcdShgBean.getListWcdSHGMemberBean().size(); //
+	 * wcdShgBean.setMemberSize(size); }
+	 * 
+	 * return wcdShgBean; }
+	 */
+
+	/*
+	 * @Override public WCDShgBean getWCDSHGBean(String shgGroupCode, Long
+	 * sessionId) {
+	 * 
+	 * WCDShgBean wcdShgBean = null; int size = 0; WcdSHG wcdShg =
+	 * wchSHGRepository.findByShgGroupCode1(shgGroupCode); if (wcdShg != null) {
+	 * SHGStitchingConsent shgStitchingConsent = shgStitchingConsentRepository
+	 * .findByShgGroupCodeAndSessionId(shgGroupCode, sessionId); if
+	 * (shgStitchingConsent != null) {
+	 * wcdShg.setApprovedDate(shgStitchingConsent.getApprovedDate());
+	 * wcdShg.setIsApproved(shgStitchingConsent.getIsApproved());
+	 * wcdShg.setIsInterestedForStiching(shgStitchingConsent.
+	 * getIsInterestedForStiching());
+	 * wcdShg.setRequestDate(shgStitchingConsent.getRequestDate());
+	 * wcdShg.setStichingCapacity(shgStitchingConsent.getStichingCapacity());
+	 * wcdShg.setSessionId(shgStitchingConsent.getSessionId());
+	 * wcdShg.setShgContactNo(shgStitchingConsent.getMobileNo());
+	 * wcdShg.setNewShgContactNo(shgStitchingConsent.getNewMobileNo()); }
+	 * 
+	 * wcdShgBean = convertService.WCDShgEntityToBean(wcdShg);
+	 * wcdShgBean.setListWcdSHGMemberBean(fetchWcdSHGMemberByShgGroupCode(
+	 * shgGroupCode)); size = wcdShgBean.getListWcdSHGMemberBean().size();
+	 * wcdShgBean.setMemberSize(size); }
+	 * 
+	 * return wcdShgBean; }
+	 */
+
+	/*
+	 * @Override public Map<String, String> getSrlmOrderDetailByGroupCode(String
+	 * shgGroupCode) { //shgDAO.getSrlmOrderDetailByGroupCode(shgGroupCode); return
+	 * shgDAO.getSrlmOrderDetailByGroupCode(shgGroupCode); }
+	 *
+	 * @Override public Map<String, String> getSulmOrderDetailByGroupCode(String
+	 * shgGroupCode) { // TODO Auto-generated method stub return
+	 * shgDAO.getSulmOrderDetailByGroupCode(shgGroupCode); }
+	 */
+
+	/*
+	 * @Override public Map<String, String> getWCDOrderDetailByGroupCode(Long
+	 * subDepartmentId, String shgGroupCode, Long sessionId) { // TODO
+	 * Auto-generated method stub return
+	 * shgDAO.getWCDOrderDetailByGroupCode(subDepartmentId, shgGroupCode,
+	 * sessionId); }
+	 */
+	@Override
+	public Map<String, String> fetchSHGRegisteredMobileNo(Long departmentId, String shgCode) {
+
+		Map<String, String> responseMap = null;
+		if (departmentId != null && shgCode != null) {
+			DepartmentBean department = CommonData.getInstance().departmentBean.get(departmentId);
+			if (department.getShortCode() != null
+					&& department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+				responseMap = shgDAO.getSRLMMobileNoBySHGCode(shgCode);
+
+			} else if (department.getShortCode() != null
+					&& department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SULM)) {
+				// responseMap = shgDAO.getSULMMobileNoBySHGCode(shgCode);
+			}
+		}
+		return responseMap;
+	}
+//	 @Override
+//	 public Map<String, String> fetchSHGData(Long departmentId, String shgCode, Long sessionId) {
+//	     Map<String, String> responseMap = new HashMap<String, String>();
+//	     if(departmentId!=null && shgCode!=null) {
+//	         DepartmentBean department =CommonData.getInstance().departmentBean.get(departmentId);
+//	         if( department.getShortCode()!= null && department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+//	             SrlmSHG srlmShg = srlmShgRepository.findByShgGroupCode(shgCode);
+//
+//	             if(srlmShg!=null) {
+//			             responseMap.put("mobileNo", srlmShg.getMobileNo());
+//			             responseMap.put("newMobileNo", srlmShg.getNewMobileNo());
+//			             responseMap.put("shgOwnerName", srlmShg.getShgOwnerName());
+//			             responseMap.put("shgOwnerDesignation", srlmShg.getShgOwnerDesignation());
+//			             responseMap.put("isApproved", srlmShg.getIsApproved());
+//			             if(StringUtils.isNotBlank(srlmShg.getMobileNo())) {
+//
+//		                     String tempMobileNumber  = "*******"+StringUtils.substring(srlmShg.getMobileNo(), 7);
+//		                     responseMap.put("mobileExists", tempMobileNumber);
+//
+//		                 }
+//	             }
+//
+//
+//	         }else if( department.getShortCode()!= null && department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SULM)) {
+//	             SulmSHG sulmShg = sulmShgRepository.findByShgGroupCode(shgCode);
+//	             if(sulmShg!=null) {
+//			             responseMap.put("newMobileNo", sulmShg.getNewShgContactNo());
+//			             responseMap.put("mobileNo", sulmShg.getShgContactNo());
+//			             responseMap.put("shgOwnerName", sulmShg.getShgOwnerName());
+//			             responseMap.put("shgOwnerDesignation", sulmShg.getShgOwnerDesignation());
+//			             responseMap.put("isApproved", sulmShg.getIsApproved());
+//			             if(StringUtils.isNotBlank(sulmShg.getShgContactNo())) {
+//
+//		                     String tempMobileNumber  = "*******"+StringUtils.substring(sulmShg.getShgContactNo(), 7);
+//		                     responseMap.put("mobileExists", tempMobileNumber);
+//
+//		                 }
+//	             }
+//
+//	         }
+//	         else if( department.getShortCode()!= null && department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_WCD)) {
+//	             WcdSHG sulmShg = wchSHGRepository.findByShgGroupCode1(shgCode);
+//	             if(sulmShg!=null) {
+//			             responseMap.put("newMobileNo", sulmShg.getNewShgContactNo());
+//			             responseMap.put("mobileNo", sulmShg.getShgContactNo());
+//			             responseMap.put("shgOwnerName", sulmShg.getShgOwnerName());
+//			             responseMap.put("shgOwnerDesignation", sulmShg.getShgOwnerDesignation());
+//			             responseMap.put("isApproved", sulmShg.getIsApproved());
+//			             if(StringUtils.isNotBlank(sulmShg.getShgContactNo())) {
+//
+//		                     String tempMobileNumber  = "*******"+StringUtils.substring(sulmShg.getShgContactNo(), 7);
+//		                     responseMap.put("mobileExists", tempMobileNumber);
+//
+//		                 }
+//	             }
+//
+//	         }
+//
+//	     }
+//	     return responseMap;
+//	 }
+
+	@Override
+	public Map<String, String> fetchSHGData(Long departmentId, String shgCode, Long sessionId) {
+		Map<String, String> responseMap = new HashMap<String, String>();
+		if (departmentId != null && shgCode != null) {
+			DepartmentBean department = CommonData.getInstance().departmentBean.get(departmentId);
+
+			if (department.getShortCode() != null
+					&& department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+				SrlmSHG srlmShg = srlmShgRepository.findByShgGroupCode(shgCode);
+				responseMap.put("shgOwnerName", srlmShg.getShgOwnerName());
+				responseMap.put("shgOwnerDesignation", srlmShg.getShgOwnerDesignation());
+
+				SHGStitchingConsent shgStitchingConsent = shgStitchingConsentRepository
+						.findByShgGroupCodeAndSessionId(shgCode, sessionId);
+				responseMap.put("sessionId", sessionId.toString());
+				if (shgStitchingConsent != null) {
+					responseMap.put("mobileNo", shgStitchingConsent.getMobileNo());
+					responseMap.put("newMobileNo", shgStitchingConsent.getNewMobileNo());
+					responseMap.put("isApproved", shgStitchingConsent.getIsApproved());
+					if (StringUtils.isNotBlank(shgStitchingConsent.getMobileNo())) {
+
+						String tempMobileNumber = "*******"
+								+ StringUtils.substring(shgStitchingConsent.getMobileNo(), 7);
+						responseMap.put("mobileExists", tempMobileNumber);
+
+					}
+				}
+
+			} /*
+				 * else if (department.getShortCode() != null &&
+				 * department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SULM)) {
+				 * SulmSHG sulmShg = sulmShgRepository.findByShgGroupCode(shgCode);
+				 * responseMap.put("shgOwnerName", sulmShg.getShgOwnerName());
+				 * responseMap.put("shgOwnerDesignation", sulmShg.getShgOwnerDesignation());
+				 * 
+				 * SHGStitchingConsent shgStitchingConsent = shgStitchingConsentRepository
+				 * .findByShgGroupCodeAndSessionId(shgCode, sessionId);
+				 * responseMap.put("sessionId", sessionId.toString()); if (shgStitchingConsent
+				 * != null) { responseMap.put("mobileNo", shgStitchingConsent.getMobileNo());
+				 * responseMap.put("newMobileNo", shgStitchingConsent.getNewMobileNo());
+				 * responseMap.put("isApproved", shgStitchingConsent.getIsApproved()); if
+				 * (StringUtils.isNotBlank(shgStitchingConsent.getMobileNo())) {
+				 * 
+				 * String tempMobileNumber = "*******" +
+				 * StringUtils.substring(shgStitchingConsent.getMobileNo(), 7);
+				 * responseMap.put("mobileExists", tempMobileNumber);
+				 * 
+				 * } }
+				 * 
+				 * }
+				 */
+			/*
+			 * else if (department.getShortCode() != null &&
+			 * department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_WCD)) {
+			 * WcdSHG wcdShg = wchSHGRepository.findByShgGroupCode1(shgCode);
+			 * responseMap.put("shgOwnerName", wcdShg.getShgOwnerName());
+			 * responseMap.put("shgOwnerDesignation", wcdShg.getShgOwnerDesignation());
+			 * 
+			 * SHGStitchingConsent shgStitchingConsent = shgStitchingConsentRepository
+			 * .findByShgGroupCodeAndSessionId(shgCode, sessionId);
+			 * responseMap.put("sessionId", sessionId.toString()); if (shgStitchingConsent
+			 * != null) { responseMap.put("mobileNo", shgStitchingConsent.getMobileNo());
+			 * responseMap.put("newMobileNo", shgStitchingConsent.getNewMobileNo());
+			 * responseMap.put("isApproved", shgStitchingConsent.getIsApproved()); if
+			 * (StringUtils.isNotBlank(shgStitchingConsent.getMobileNo())) {
+			 * 
+			 * String tempMobileNumber = "*******" +
+			 * StringUtils.substring(shgStitchingConsent.getMobileNo(), 7);
+			 * responseMap.put("mobileExists", tempMobileNumber);
+			 * 
+			 * } }
+			 * 
+			 * }
+			 */
+
+		}
+		return responseMap;
+	}
+
+//    @Override
+//    public ShgBean fetchExistingShgMobile(Long departmentId, String shgCode, String newMobileNumber) {
+//        logger.info("Calling fetch SHG Menthod with departmentId= "+departmentId+"And shgGroupCode= "+shgCode);
+//
+//        ShgBean shgBean = new ShgBean();
+//
+//        boolean validFlag = true;
+//        DepartmentBean department =CommonData.getInstance().departmentBean.get(departmentId);
+//
+//        if( department.getShortCode()!= null && department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+//
+//            // SrlmShgBean srlmShgBean = getSrlmSHGBean(shgCode);
+//
+//            String sql = "select count(1) as cnt from "+Constants.tbl_srlm_shg_master+" where  shg_group_code !='"+shgCode+"' and (new_mobile_no ='"+newMobileNumber+"' or mobile_no ='" +newMobileNumber+"')";
+//
+//            int count = 0;
+//
+//            count = commonDAO.getCountTblDataWithSqlForUpdate(sql);
+//            if(count>0) {
+//                validFlag = false;
+//
+//            }
+//
+//
+//        } else if( department.getShortCode()!= null && department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SULM)) {
+//            String sql = "select count(1) as cnt from "+Constants.tbl_sulm_shg_master+" where  shg_group_code !='"+shgCode+"' and (shg_contact_no ='"+newMobileNumber+"' or new_shg_contact_no ='" +newMobileNumber+"')";
+//
+//            int count = 0;
+//
+//            count = commonDAO.getCountTblDataWithSqlForUpdate(sql);
+//            if(count>0) {
+//                validFlag = false;
+//
+//            }
+//
+//
+//
+//        }
+//        else if( department.getShortCode()!= null && department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_WCD)) {
+//            String sql = "select count(1) as cnt from "+Constants.tbl_wcd_shg_master+" where  (shg_group_code !='"+shgCode+"' and shg_contact_no !='"+shgCode+"' ) and (shg_contact_no ='"+newMobileNumber+"' or new_shg_contact_no ='" +newMobileNumber+"')";
+//
+//            int count = 0;
+//
+//            count = commonDAO.getCountTblDataWithSqlForUpdate(sql);
+//            if(count>0) {
+//                validFlag = false;
+//
+//            }
+//
+//
+//
+//        }
+//
+//        shgBean.setShgMobileValid(validFlag);
+//
+//        return shgBean;
+//    }
+
+	@Override
+	public ShgBean fetchExistingShgMobile(Long departmentId, String shgCode, String newMobileNumber, Long sessionId) {
+		logger.info("Calling fetch SHG Menthod with departmentId= " + departmentId + "And shgGroupCode= " + shgCode
+				+ "And sessionId= " + sessionId);
+
+		ShgBean shgBean = new ShgBean();
+
+		boolean validFlag = true;
+		DepartmentBean department = CommonData.getInstance().departmentBean.get(departmentId);
+
+		String sql = "select count(1) as cnt from " + Constants.tbl_shg_stitching_consent + " where  shg_group_code !='"
+				+ shgCode + "' and shg_group_code =" + sessionId + " and (new_mobile_no ='" + newMobileNumber
+				+ "' or mobile_no ='" + newMobileNumber + "')";
+
+		int count = 0;
+
+		count = commonDAO.getCountTblDataWithSqlForUpdate(sql);
+		if (count > 0) {
+			validFlag = false;
+		}
+
+		shgBean.setShgMobileValid(validFlag);
+
+		return shgBean;
+	}
+
+	/*
+	 * @Override public SulmSHG fetchSulmShgByMobile(String mobile) {
+	 * 
+	 * if (StringUtils.isNotBlank(mobile)) {
+	 * 
+	 * }
+	 * 
+	 * return null; }
+	 */
+
+	@Override
+	public void updateShgData(Long departmentId, String shgCode, String newMobileNumber, String shgOwnerName,
+			String shgOwnerDesignation) {
+		logger.info("Calling updateShgData with departmentId= " + departmentId + "And shgGroupCode= " + shgCode);
+
+		DepartmentBean department = CommonData.getInstance().departmentBean.get(departmentId);
+
+		if (department.getShortCode() != null
+				&& department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+
+			SrlmSHG srlmShg = srlmShgRepository.findByShgGroupCode(shgCode);
+			srlmShg.setNewMobileNo(newMobileNumber);
+			srlmShg.setShgOwnerName(shgOwnerName);
+			srlmShg.setShgOwnerDesignation(shgOwnerDesignation);
+			srlmShgRepository.save(srlmShg);
+
+		} /*
+			 * else if (department.getShortCode() != null &&
+			 * department.getShortCode().equalsIgnoreCase(Constants.DEPARTMENT_CODE_SULM)) {
+			 * 
+			 * SulmSHG sulmShg = sulmShgRepository.findByShgGroupCode(shgCode);
+			 * sulmShg.setNewShgContactNo(newMobileNumber);
+			 * sulmShg.setShgOwnerName(shgOwnerName);
+			 * sulmShg.setShgOwnerDesignation(shgOwnerDesignation);
+			 * sulmShgRepository.save(sulmShg);
+			 * 
+			 * }
+			 */
+
+	}
+//@Override
+//	public SulmShgBean getSULMSHGsInformationEdit(String shgCode) {
+//
+//    	SulmShgBean sulmShgBean =null;
+//		try {
+//			SulmSHG sulmSHg=sulmShgRepository.findByShgGroupCode(shgCode);
+//		}catch (Exception e) {
+//			e.printStackTrace();
+//			logger.error("Exception Occured while fetching Merchant List " + e);
+//		}
+//	return sulmShgBean;
+//	}
+
+	/*
+	 * @Override
+	 * 
+	 * @Transactional(rollbackOn = Exception.class) public String
+	 * updateShgProfileData(SulmShgBean bean) {
+	 * logger.info("Calling updateSHG Menthod with ShgBean= ");
+	 * 
+	 * if (bean != null) { try { SulmSHG entity =
+	 * sulmShgRepository.findOne(bean.getId()); if (entity != null) {
+	 * entity.setShgOwnerName((bean.getShgOwnerName()));
+	 * entity.setShgOwnerDesignation(bean.getShgOwnerDesignation());
+	 * entity.setShgName(bean.getShgName());
+	 * entity.setShgGroupCode(bean.getShgGroupCode());
+	 * entity.setShgContactNo(bean.getShgContactNo());
+	 * entity.setNewShgContactNo(bean.getNewMobileNo());
+	 * entity.setShgAddress(bean.getShgAddress()); if (bean.getBankCodeN() != null
+	 * && bean.getChangeBank() == 3) { entity.setBankCode(bean.getBankCodeN());
+	 * entity.setBranchCode(bean.getBranchCodeN());
+	 * entity.setShgAccountNo(bean.getShgAccountNoNew()); }
+	 * entity.setStichingCapacity(bean.getStichingCapacity());
+	 * entity.setPerMemberCapacity(bean.getPerMemberCapacity());
+	 * entity.setIsInterestedForStiching(bean.getIsInterestedForStiching());
+	 * entity.setDistrictDemographyId(bean.getChangeDistrict());
+	 * entity.setLocalbodyDemographyId(bean.getChangeLocalBody());
+	 * entity.setDemographyid(bean.getChangeLocalBody());
+	 * sulmShgRepository.save(entity); } } catch (Exception e) {
+	 * logger.error(Constants.ERROR_SAVING_DATA, e); return
+	 * Constants.DEFAULT_ERROR_RESPONSE; } }
+	 * 
+	 * return null; }
+	 */
+
+	@Override
+	@Transactional(rollbackOn = Exception.class)
+	public String updateSRLMShgProfileData(SrlmShgBean bean, ProfileBean userProfileBean) {
+		logger.info("Calling updateSHG Menthod with ShgBean= ");
+
+		if (bean != null) {
+			try {
+				if (StringUtils.isNotBlank(bean.getIfscCodeN())) {
+					List<SRLMBankDetails> srlmBankDetails = SRLMBankDetailsRepository
+							.findByIfscCode(bean.getIfscCodeN());
+					if (srlmBankDetails.size() <= 0) {
+						return "Please Enter Valid IFSC Code";
+					}
+				}
+				if (bean.getListSrlmSHGMember() != null) {
+
+					for (SrlmSHGMemberBean bean1 : bean.getListSrlmSHGMember()) {
+						SrlmShgMember shgMember = srlmShgMemberRepository.findByShgMemberCode(bean1.getShgMemberCode());
+						shgMember.setIsTrainingCompleted(bean1.getIsTrainingCompleted());
+						shgMember.setIsMemberCapableOfStitching(bean1.getIsMemberCapableOfStitching());
+
+						srlmShgMemberRepository.save(shgMember);
+					}
+				}
+				Optional<SrlmSHG> o = srlmShgRepository.findById(bean.getId());
+				if (o.isPresent()) {
+					SrlmSHG entity = o.get();
+					entity.setShgOwnerName((bean.getShgOwnerName()));
+					entity.setShgOwnerDesignation(bean.getShgOwnerDesignation());
+					entity.setGroupName(bean.getGroupName());
+					entity.setShgGroupCode(bean.getShgGroupCode());
+					entity.setMobileNo(bean.getMobileNo());
+					entity.setNewMobileNo(bean.getNewMobileNo());
+					// entity.setShgAddress(bean.getShgAddress());
+					if (bean.getBankCodeN() != null && bean.getChangeBank() == 3) {
+						entity.setBankCode(bean.getBankCodeN());
+						entity.setBankBranchCode(bean.getBranchCodeN());
+						entity.setBankAccountNo(bean.getShgAccountNoNew());
+					}
+					entity.setStichingCapacity(bean.getStichingCapacity());
+					entity.setPerMemberCapacity(bean.getPerMemberCapacity());
+					entity.setIsInterestedForStiching(bean.getIsInterestedForStiching());
+					entity.setBlockDemographyId(bean.getChangeBlock());
+					entity.setDistrictDemographyId(bean.getChangeDistrict());
+					entity.setDemographyid(bean.getChangeBlock());
+					// entity.setPayVendorId(bean.getPayVendorId());
+					srlmShgRepository.save(entity);
+				}
+			} catch (Exception e) {
+				logger.error(Constants.ERROR_SAVING_DATA, e);
+				return Constants.DEFAULT_ERROR_RESPONSE;
+			}
+		}
+
+		return null;
+	}
+
+	
+//*********************************************************************************************
+	/*
+	 * @Override
+	 * 
+	 * @Transactional(rollbackOn = Exception.class) public String
+	 * updateWCDShgProfileData(WCDShgBean bean) {
+	 * logger.info("Calling updateSHG Menthod with ShgBean= ");
+	 * 
+	 * if (bean != null) { try { WcdSHG entity =
+	 * wcdShgRepository.findOne(bean.getId()); if (entity != null) {
+	 * 
+	 * entity.setShgName(bean.getShgName());
+	 * entity.setShgContactNo(bean.getShgContactNo());
+	 * entity.setShgOwnerName(bean.getShgOwnerName());
+	 * entity.setShgOwnerDesignation(bean.getShgOwnerDesignation());
+	 * entity.setUnionName(bean.getUnionName());
+	 * entity.setSanghMitraName(bean.getSanghMitraName());
+	 * entity.setSanghMitraContactNo(bean.getSanghMitraContactNo());
+	 * entity.setUnionDesignation(bean.getUnionDesignation());
+	 * entity.setUnionAuthPerson(bean.getUnionAuthPerson());
+	 * entity.setUnionAuthMobile(bean.getUnionAuthMobile()); LocationBean location =
+	 * SUPUtil
+	 * .getLocationParentDemography(bean.getLocation().getVillage().getDemoGraphyId(
+	 * )); entity.setStateDemographyId( (null != location.getState()) ?
+	 * location.getState().getDemoGraphyId() : 0); entity.setDistrictDemographyId(
+	 * (null != location.getDistrict()) ? location.getDistrict().getDemoGraphyId() :
+	 * 0); entity.setLocalbodyDemographyId( (null != location.getLocalBody()) ?
+	 * location.getLocalBody().getDemoGraphyId() : 0); entity.setBlockDemographyId(
+	 * (null != location.getBlock()) ? location.getBlock().getDemoGraphyId() : 0);
+	 * entity.setPanchayatDemographyId( (null != location.getPanchayat()) ?
+	 * location.getPanchayat().getDemoGraphyId() : 0);
+	 * entity.setVillageDemographyId( (null != location.getVillage()) ?
+	 * location.getVillage().getDemoGraphyId() : 0); entity.setDemographyid( (null
+	 * != location.getVillage()) ? location.getVillage().getDemoGraphyId() : 0);
+	 * entity.setShgAddress(bean.getShgContactNo()); if (bean.getBankNameN() != null
+	 * && bean.getChangeBank() == 3) { WcdSHG wcdShg =
+	 * wcdShgRepository.findByAccountNoAndIfscCode(bean.getShgAccountNoNew(),
+	 * bean.getIfscNameNew());
+	 * 
+	 * if (wcdShg != null && wcdShg.getShgGroupCode() != null) { if
+	 * (!StringUtils.equals(bean.getShgGroupCode(), wcdShg.getShgGroupCode())) {
+	 * return "Bank Account is already registered with other SHG"; } }
+	 * entity.setBankName(bean.getBankNameN());
+	 * entity.setBranchName(bean.getBranchNameN());
+	 * entity.setAccountNo(bean.getShgAccountNoNew());
+	 * entity.setIfscCode(bean.getIfscNameNew()); }
+	 * entity.setStichingCapacity(bean.getStichingCapacity());
+	 * entity.setPerMemberCapacity(bean.getPerMemberCapacity());
+	 * entity.setIsInterestedForStiching(bean.getIsInterestedForStiching());
+	 * wcdShgRepository.save(entity); if (bean.getAddMember() == 5) { int index =
+	 * bean.getListWcdSHGMemberBean().size(); for (WcdSHGMemberBean bean1 :
+	 * bean.getListWcdSHGMemberBeanEdit()) { index++; int a =
+	 * bean.getListWcdSHGMemberBean().size(); // Into WEB_REG_PT_PERSON_DTLS table
+	 * WcdSHGMember wcdSHGMember = new WcdSHGMember();
+	 * wcdSHGMember.setShgGroupCode(entity.getShgGroupCode());
+	 * wcdSHGMember.setShgMemberCode(entity.getShgGroupCode() + "-" + index);
+	 * wcdSHGMember.setMemberName(bean1.getMemberName());
+	 * wcdSHGMember.setMemberMobile(bean1.getMemberMobile());
+	 * wcdSHGMember.setDob(SUPUtil.convertDateToStringWithFormat(bean1.getMemberdob(
+	 * ), Constants.MYSQL_DATE_FORMAT));
+	 * wcdSHGMember.setShgJoiningDate(SUPUtil.convertDateToStringWithFormat(
+	 * bean1.getShgJoiningDate(), Constants.MYSQL_DATE_FORMAT));
+	 * wcdSHGMember.setGender(bean1.getGender());
+	 * wcdSHGMember.setEducation(bean1.getEducation()); // ptRegPersonDetail =
+	 * addWCDShgMemberDetails(bean1, bean, ptRegPersonDetail);
+	 * wchSHGMemberRepository.save(wcdSHGMember); } } } } catch (Exception e) {
+	 * logger.error(Constants.ERROR_SAVING_DATA, e); return
+	 * Constants.DEFAULT_ERROR_RESPONSE; } }
+	 * 
+	 * return null; }
+	 */
+	@Override
+	public String fetchShgLocationByShgType(LocationBean location, String shgType, String shgAddress) {
+		String shgLocation = Constants.EMPTY_STRING;
+		if (null != location && StringUtils.isNotBlank(shgType)) {
+
+			if (StringUtils.equals(shgType, Constants.DEPARTMENT_CODE_SULM)
+					|| StringUtils.equals(shgType, Constants.DEPARTMENT_CODE_WCD)) {
+				if (StringUtils.isNotBlank(shgAddress)) {
+					shgLocation = shgAddress + Constants.COMMA;
+				}
+			}
+
+			if (StringUtils.equals(shgType, Constants.DEPARTMENT_CODE_SULM)) {
+				if (null != location.getLocalBody()
+						&& StringUtils.isNotBlank(location.getLocalBody().getDemoGraphyNameEnglish())) {
+					shgLocation = shgLocation + location.getLocalBody().getDemoGraphyNameEnglish() + Constants.COMMA;
+				}
+			}
+
+			if (StringUtils.equals(shgType, Constants.DEPARTMENT_CODE_SRLM)) {
+				if (null != location.getBlock()
+						&& StringUtils.isNotBlank(location.getBlock().getDemoGraphyNameEnglish())) {
+					shgLocation = shgLocation + location.getBlock().getDemoGraphyNameEnglish() + Constants.COMMA;
+				}
+			}
+
+			if (null != location.getDistrict()
+					&& StringUtils.isNotBlank(location.getDistrict().getDemoGraphyNameEnglish())) {
+				shgLocation = shgLocation + location.getDistrict().getDemoGraphyNameEnglish() + Constants.COMMA;
+			}
+
+			if (null != location.getState() && StringUtils.isNotBlank(location.getState().getDemoGraphyNameEnglish())) {
+				shgLocation = shgLocation + location.getState().getDemoGraphyNameEnglish();
+			}
+		}
+		return shgLocation;
+	}
+
+	/*
+	 * @Transactional
+	 * 
+	 * @Override public String addWCDShg(WCDShgBean bean, ProfileBean
+	 * userProfileBean) { try { WcdSHG entity =
+	 * convertService.convertWcdBeanToEntity(bean); if (userProfileBean != null &&
+	 * userProfileBean.getOffice().getSubDepartment().getSubDepartmentCode()
+	 * .equalsIgnoreCase(Constants.DEPARTMENT_CODE_WCD)) { // update for SRLM
+	 * 
+	 * // entity.setApprovedBy(userProfileBean.getUser().getId()); //
+	 * entity.setApprovedDate(new Date()); entity.setOnboardingDate(new Date());
+	 * entity.setRequestDate(new Date()); entity.setIsApproved("N"); //
+	 * if(bean.getIsInterestedForStiching()==0) { // entity.setIsApproved("N"); // }
+	 * // if(bean.getIsInterestedForStiching()==1) { // entity.setIsApproved("Y");
+	 * // } entity.setApproveRemark(null); } wchSHGRepository.save(entity); if
+	 * (bean.getListWcdSHGMemberBean() != null &&
+	 * bean.getListWcdSHGMemberBean().size() > 0) { int index = 0; for
+	 * (WcdSHGMemberBean bean1 : bean.getListWcdSHGMemberBean()) { index++; // Into
+	 * WEB_REG_PT_PERSON_DTLS table WcdSHGMember wcdSHGMember = new WcdSHGMember();
+	 * wcdSHGMember.setShgGroupCode(entity.getShgGroupCode());
+	 * wcdSHGMember.setShgMemberCode(entity.getShgGroupCode() + "-" + index);
+	 * wcdSHGMember.setMemberName(bean1.getMemberName());
+	 * wcdSHGMember.setMemberMobile(bean1.getMemberMobile()); wcdSHGMember.setDob(
+	 * SUPUtil.convertDateToStringWithFormat(bean1.getMemberdob(),
+	 * Constants.MYSQL_DATE_FORMAT));
+	 * wcdSHGMember.setShgJoiningDate(SUPUtil.convertDateToStringWithFormat(bean1.
+	 * getShgJoiningDate(), Constants.MYSQL_DATE_FORMAT));
+	 * wcdSHGMember.setGender(bean1.getGender());
+	 * wcdSHGMember.setEducation(bean1.getEducation()); // ptRegPersonDetail =
+	 * addWCDShgMemberDetails(bean1 , bean,ptRegPersonDetail ) ;
+	 * wchSHGMemberRepository.save(wcdSHGMember); } } String message =
+	 * " मध्य प्रदेश महिला एवं वित्त विकास निगम द्वारा पूर्व में संचालित तेजस्विनी कार्यक्रम के अंतर्गत पंजीकृत स्व सहायता समूह को स्व सहायता पोर्टल पर नामांकित किया गया है! "
+	 * + "आपका समूह कोड -" + entity.getShgGroupCode() + " हैं !" +
+	 * "अगर आप गणवेश सिलाई हेतु अपने समूह की सहमती प्रदान करना चाहती हैं तो कृपया दी गयी लिंक |http://shgjivika.gov.in| पर अपने  समूह कोड अथवा मोबाइल नंबर से पंजीयन करें|"
+	 * ;
+	 * 
+	 * notificationService.sendAddWCDUserNotification(entity.getShgContactNo(),
+	 * message); return null; } catch (Exception e) {
+	 * logger.error("An exception occurred.", e); return
+	 * Constants.DEFAULT_ERROR_RESPONSE; }
+	 * 
+	 * }
+	 */
+	/*
+	 * public WcdSHGMember addWCDShgMemberDetails(WcdSHGMemberBean wcdSHGMemberBean,
+	 * WCDShgBean bean ,WcdSHGMember entity ) { try {
+	 * if(bean.getListWcdSHGMemberBean()!=null) {
+	 * entity.setMemberName(wcdSHGMemberBean.getMemberName());
+	 * entity.setMemberMobile(wcdSHGMemberBean.getMemberMobile());
+	 * entity.setDob(wcdSHGMemberBean.getMemberdob());
+	 * entity.setGender(wcdSHGMemberBean.getGender());
+	 * entity.setEducation(wcdSHGMemberBean.getEducation()); } } catch (Exception e)
+	 * { logger.error("An exception occurred.", e); } return entity; }
+	 */
+
+//	public String fetchMemberCode() {
+//		WcdShgMemberCount memberCount = wcdShgMemberCountRepository.findOne(1L);
+//		if (memberCount == null) {
+//			memberCount = new WcdShgMemberCount(1L, 0L);
+//			wcdShgMemberCountRepository.save(memberCount);
+//		}
+//		long count = memberCount.getLastCount() + 1;
+//		return count + "";
+//	}
+
+	@Override
+	public SrlmPgBean getSrlmPgBean(String pgGroupCode) {
+		PGMasterEntity pGMasterEntity = srlmPgRepository.findByPgGroupCode(pgGroupCode);
+		SrlmPgBean srlmPgBean = null;
+		if (pGMasterEntity != null) {
+			srlmPgBean = convertService.convertPgMasterEntityToSrlmPgBean(pGMasterEntity);
+//			srlmPgBean.setListSrlmPgMember(fetchSrlmPgMemberByPgGroupCode(pgGroupCode));
+//			srlmPgBean.setSize(srlmPgBean.getListSrlmPgMember().size());
+		}
+		return srlmPgBean;
+	}
+
+	@Override
+	public SrlmFpoBean getSrlmFpoBean(String fpoGroupCode) {
+		FPOMasterEntity fPOMasterEntity = srlmFpoRepository.findByFpoGroupCode(fpoGroupCode);
+		SrlmFpoBean srlmFpoBean = null;
+		if (fPOMasterEntity != null) {
+			srlmFpoBean = convertService.convertFpoMasterEntityToSrlmFpoBean(fPOMasterEntity);
+//			srlmPgBean.setListSrlmPgMember(fetchSrlmPgMemberByPgGroupCode(pgGroupCode));
+//			srlmPgBean.setSize(srlmPgBean.getListSrlmPgMember().size());
+		}
+		return srlmFpoBean;
+	}
+
+	@Transactional
+	@Override
+	public String addSrlmShg(SrlmShgBean bean, ProfileBean userProfileBean) {
+		logger.info("Calling addSHG Menthod= ");
+
+		if (bean != null) {
+			try {
+				if (StringUtils.isNotBlank(bean.getIfscCodeN())) {
+					List<SRLMBankDetails> srlmBankDetails = SRLMBankDetailsRepository
+							.findByIfscCode(bean.getIfscCodeN());
+					if (srlmBankDetails.size() <= 0) {
+						return "Please Enter Valid IFSC Code";
+					}
+				}
+				SrlmSHG entity = new SrlmSHG();
+
+				entity.setShgOwnerName(bean.getShgOwnerName());
+				entity.setShgOwnerDesignation(bean.getShgOwnerDesignation());
+				entity.setGroupName(bean.getGroupName());
+				entity.setShgGroupCode(bean.getShgGroupCode());
+				entity.setMobileNo(bean.getMobileNo());
+				entity.setNewMobileNo(bean.getNewMobileNo());
+				if (bean.getBankCodeN() != null) {
+					entity.setBankCode(bean.getBankCodeN());
+					entity.setBankBranchCode(bean.getBranchCodeN());
+					entity.setBankAccountNo(bean.getShgAccountNoNew());
+				}
+				entity.setStichingCapacity(bean.getStichingCapacity());
+				entity.setPerMemberCapacity(bean.getPerMemberCapacity());
+				entity.setIsInterestedForStiching(bean.getIsInterestedForStiching());
+
+				LocationBean location = SUPUtil
+						.getLocationParentDemography(bean.getLocation().getBlock().getDemoGraphyId());
+				entity.setStateDemographyId((null != location.getState()) ? location.getState().getDemoGraphyId() : 0);
+				entity.setDistrictDemographyId(
+						(null != location.getDistrict()) ? location.getDistrict().getDemoGraphyId() : 0);
+				entity.setBlockDemographyId((null != location.getBlock()) ? location.getBlock().getDemoGraphyId() : 0);
+				entity.setDemographyid((null != location.getBlock()) ? location.getBlock().getDemoGraphyId() : 0);
+
+				entity.setGroupFormationDate(bean.getStrgroupFormationDate());
+				entity.setMeetingFrequency("W");
+				entity.setShgActive("Y");
+				entity.setCompStatus("Y");
+				entity.setIsApproved("N");
+				entity = srlmShgRepository.save(entity);
+
+				if (bean.getListSrlmSHGMember() != null) {
+
+					for (SrlmSHGMemberBean bean1 : bean.getListSrlmSHGMember()) {
+						SrlmShgMember shgMember = new SrlmShgMember();
+						shgMember.setDob(bean1.getDob());
+						shgMember.setEducation(bean1.getEducation());
+						shgMember.setGender(bean1.getGender());
+						shgMember.setMemberName(bean1.getMemberName());
+						shgMember.setBelongingName(bean1.getMemberName());
+						shgMember.setShgGroupCode(entity.getShgGroupCode());
+						shgMember.setShgJoiningDate(bean1.getShgJoiningDate());
+						shgMember.setSocialCategory(bean1.getSocialCategory());
+						shgMember.setLeader(bean1.getLeader());
+						shgMember.setShgMemberCode(bean1.getShgMemberCode());
+						srlmShgMemberRepository.save(shgMember);
+					}
+				}
+				// String message = " मध्य प्रदेश महिला एवं वित्त विकास निगम द्वारा पूर्व में
+				// संचालित तेजस्विनी कार्यक्रम के अंतर्गत पंजीकृत स्व सहायता समूह को स्व सहायता
+				// पोर्टल पर नामांकित किया गया है! "
+				// + "आपका समूह कोड -" + entity.getShgGroupCode() + " हैं !"
+				// + "अगर आप गणवेश सिलाई हेतु अपने समूह की सहमती प्रदान करना चाहती हैं तो कृपया
+				// दी गयी लिंक |http://shgjivika.gov.in| पर अपने समूह कोड अथवा मोबाइल नंबर से
+				// पंजीयन करें|";
+				// notificationService.sendAddWCDUserNotification(entity.getMobileNo(),
+				// message);
+				return null;
+			} catch (Exception e) {
+				logger.error(Constants.ERROR_SAVING_DATA, e);
+				return Constants.DEFAULT_ERROR_RESPONSE;
+			}
+		} else {
+			return "Some fields are missing";
+		}
+	}
+
+	@Override
+	public String validateSrlmShgGroupCode(String shgGroupCode) {
+		boolean validFlag = true;
+		String validStr = null;
+		try {
+			if (shgGroupCode != null) {
+
+				// SrlmShgBean srlmShgBean = getSrlmSHGBean(shgCode);
+
+				String sql = "select count(1) as cnt from " + Constants.tbl_srlm_shg_master
+						+ " where  shg_group_code ='" + shgGroupCode + "' ";
+
+				int count = 0;
+
+				count = commonDAO.getCountTblDataWithSqlForUpdate(sql);
+				if (count > 0) {
+					validFlag = false;
+				}
+			}
+
+			if (!validFlag) {
+				validStr = "SHG Group Code already exist.";
+			}
+		} catch (Exception e) {
+			return Constants.DEFAULT_ERROR_RESPONSE;
+		}
+		return validStr;
+	}
+
+	@Override
+	public String validateSrlmShgMemberGroupCode(String shgMemberGroupCode) {
+		boolean validFlag = true;
+		String validStr = null;
+		try {
+			if (shgMemberGroupCode != null) {
+
+				// SrlmShgBean srlmShgBean = getSrlmSHGBean(shgCode);
+
+				String sql = "select count(1) as cnt from " + Constants.tbl_srlm_shg_member
+						+ " where  shg_member_code ='" + shgMemberGroupCode + "' ";
+
+				int count = 0;
+
+				count = commonDAO.getCountTblDataWithSqlForUpdate(sql);
+				if (count > 0) {
+					validFlag = false;
+				}
+			}
+
+			if (!validFlag) {
+				validStr = "SHG Member Code already exist.";
+			}
+		} catch (Exception e) {
+			return Constants.DEFAULT_ERROR_RESPONSE;
+		}
+		return validStr;
+	}
+
+	@Transactional
+	@Override
+	public String addSrlmPg(SrlmPgBean bean, ProfileBean userProfileBean) {
+		logger.info("Calling add/edit PG Menthod= ");
+
+		if (bean != null) {
+			try {
+				PGMasterEntity entity = srlmPgRepository.findByPgGroupCode(bean.getPgGroupCode());
+				if (entity != null) {
+
+				} else {
+					entity = new PGMasterEntity();
+					entity.setPgGroupCode(bean.getPgGroupCode());
+				}
+
+				entity.setPgName(bean.getPgName());
+
+				entity.setPgContactNo(bean.getPgContactNo());
+
+				LocationBean location = SUPUtil
+						.getLocationParentDemography(bean.getLocation().getVillage().getDemoGraphyId());
+				entity.setStateDemographyId((null != location.getState()) ? location.getState().getDemoGraphyId() : 0);
+				entity.setDistrictDemographyId(
+						(null != location.getDistrict()) ? location.getDistrict().getDemoGraphyId() : 0);
+				entity.setBlockDemographyId((null != location.getBlock()) ? location.getBlock().getDemoGraphyId() : 0);
+				entity.setVillageDemographyId(
+						(null != location.getVillage()) ? location.getVillage().getDemoGraphyId() : 0);
+				entity.setDemographyid((null != location.getVillage()) ? location.getVillage().getDemoGraphyId() : 0);
+				// entity.setStateDemographyId(Constants.DEMOGRAPHY_TYPEID_STATE);
+				entity.setPgActive("Y");
+				entity.setIsApproved("Y");
+				entity.setApprovedBy(userProfileBean.getUser().getId());
+				entity.setApprovedDate(new Date());
+				entity = srlmPgRepository.save(entity);
+				return null;
+			} catch (Exception e) {
+				logger.error(Constants.ERROR_SAVING_DATA, e);
+				return Constants.DEFAULT_ERROR_RESPONSE;
+			}
+		} else {
+			return "Some fields are missing";
+		}
+	}
+
+	@Override
+	public String validateSrlmPgGroupCode(String pgGroupCode) {
+		boolean validFlag = true;
+		String validStr = null;
+		try {
+			if (pgGroupCode != null) {
+
+				// SrlmShgBean srlmShgBean = getSrlmSHGBean(shgCode);
+
+				String sql = "select count(1) as cnt from " + Constants.tbl_pg_master + " where  pg_group_code ='"
+						+ pgGroupCode + "' ";
+
+				int count = 0;
+
+				count = commonDAO.getCountTblDataWithSqlForUpdate(sql);
+				if (count > 0) {
+					validFlag = false;
+				}
+			}
+
+			if (!validFlag) {
+				validStr = "PG Group Code already exist.";
+			}
+		} catch (Exception e) {
+			return Constants.DEFAULT_ERROR_RESPONSE;
+		}
+		return validStr;
+	}
+
+	@Override
+	public List<SrlmPgBean> getSRLMPGsInformation(Pageable pageable, ProfileBean userProfileBean,
+			Map<String, String> requestMap) {
+		List<SrlmPgBean> beanList = new ArrayList<>();
+		try {
+			// ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user);
+			// fetch Search List
+			// DemoGraphyJson json = demographyService.getDemoGraphyNextLevel(
+			// userProfileBean.getOffice().getSubDepartment(),userProfileBean.getOffice().getDemography());
+			List<DemographyBean> DemographyBeanList = new ArrayList<DemographyBean>();// .getAaData();
+			beanList = shgDAO.getSRLMPGsInformation(pageable, userProfileBean, DemographyBeanList, requestMap);
+		} catch (Exception e) {
+			logger.error("Exception Occured while fetching SRLM PGs Information :::" + e);
+		}
+		return beanList;
+	}
+
+	@Override
+	public int getSRLMPGsInformationCounts(Pageable pageable, ProfileBean userProfileBean,
+			Map<String, String> requestMap) {
+		int rowCounts = 0;
+		try {
+			// ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user);
+			// fetch Search List
+			// DemoGraphyJson json =
+			// demographyService.getDemoGraphyByTypeId(Constants.DEMOGRAPHY_TYPEID_VILLAGE,userProfileBean.getOffice().getDemography());
+			List<DemographyBean> DemographyBeanList = new ArrayList<DemographyBean>();// json.getAaData();
+			rowCounts = shgDAO.getSRLMPGsInformationCounts(pageable, userProfileBean, DemographyBeanList, requestMap);
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("Exception Occured while fetching Merchant List " + e);
+		}
+		return rowCounts;
+	}
+
+	@Transactional
+	@Override
+	public String addSrlmFpo(SrlmFpoBean bean, ProfileBean userProfileBean) {
+		logger.info("Calling addFpo Menthod= ");
+
+		if (bean != null) {
+			try {
+				FPOMasterEntity entity = srlmFpoRepository.findByFpoGroupCode(bean.getFpoGroupCode());
+				if (entity != null) {
+
+				} else {
+					entity = new FPOMasterEntity();
+					entity.setFpoGroupCode(bean.getFpoGroupCode());
+				}
+
+				entity.setFpo(bean.getFpoName());
+				entity.setFpoContactNo(bean.getFpoContactNo());
+
+				LocationBean location = SUPUtil
+						.getLocationParentDemography(bean.getLocation().getBlock().getDemoGraphyId());
+				entity.setStateDemographyId((null != location.getState()) ? location.getState().getDemoGraphyId() : 0);
+				entity.setDistrictDemographyId(
+						(null != location.getDistrict()) ? location.getDistrict().getDemoGraphyId() : 0);
+				entity.setBlockDemographyId((null != location.getBlock()) ? location.getBlock().getDemoGraphyId() : 0);
+				entity.setDemographyid((null != location.getVillage()) ? location.getVillage().getDemoGraphyId() : 0);
+				entity.setDemographyid((null != location.getBlock()) ? location.getBlock().getDemoGraphyId() : 0);
+				// entity.setStateDemographyId(Constants.DEMOGRAPHY_TYPEID_STATE);
+				entity.setFpoActive("Y");
+				entity.setIsApproved("Y");
+				entity.setApprovedBy(userProfileBean.getUser().getId());
+				entity.setApprovedDate(new Date());
+				entity = srlmFpoRepository.save(entity);
+				return null;
+			} catch (Exception e) {
+				logger.error(Constants.ERROR_SAVING_DATA, e);
+				return Constants.DEFAULT_ERROR_RESPONSE;
+			}
+		} else {
+			return "Some fields are missing";
+		}
+	}
+
+	@Override
+	public String validateSrlmFpoGroupCode(String fpoGroupCode) {
+		boolean validFlag = true;
+		String validStr = null;
+		try {
+			if (fpoGroupCode != null) {
+
+				// SrlmShgBean srlmShgBean = getSrlmSHGBean(shgCode);
+
+				String sql = "select count(1) as cnt from " + Constants.tbl_fpo_master + " where  fpo_group_code ='"
+						+ fpoGroupCode + "' ";
+
+				int count = 0;
+
+				count = commonDAO.getCountTblDataWithSqlForUpdate(sql);
+				if (count > 0) {
+					validFlag = false;
+				}
+			}
+
+			if (!validFlag) {
+				validStr = "FPO Group Code already exist.";
+			}
+		} catch (Exception e) {
+			return Constants.DEFAULT_ERROR_RESPONSE;
+		}
+		return validStr;
+	}
+
+	@Override
+	public List<SrlmFpoBean> getSRLMFPOsInformation(Pageable pageable, ProfileBean userProfileBean,
+			Map<String, String> requestMap) {
+		List<SrlmFpoBean> beanList = new ArrayList<>();
+		try {
+			// ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user);
+			// fetch Search List
+			// DemoGraphyJson json = demographyService.getDemoGraphyNextLevel(
+			// userProfileBean.getOffice().getSubDepartment(),userProfileBean.getOffice().getDemography());
+			List<DemographyBean> DemographyBeanList = new ArrayList<DemographyBean>();// .getAaData();
+			beanList = shgDAO.getSRLMFPOsInformation(pageable, userProfileBean, DemographyBeanList, requestMap);
+		} catch (Exception e) {
+			logger.error("Exception Occured while fetching SRLM FPOs Information :::" + e);
+		}
+		return beanList;
+	}
+
+	@Override
+	public int getSRLMFPOsInformationCounts(Pageable pageable, ProfileBean userProfileBean,
+			Map<String, String> requestMap) {
+		int rowCounts = 0;
+		try {
+			// ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user);
+			// fetch Search List
+			// DemoGraphyJson json =
+			// demographyService.getDemoGraphyByTypeId(Constants.DEMOGRAPHY_TYPEID_VILLAGE,userProfileBean.getOffice().getDemography());
+			List<DemographyBean> DemographyBeanList = new ArrayList<DemographyBean>();// json.getAaData();
+			rowCounts = shgDAO.getSRLMFPOsInformationCounts(pageable, userProfileBean, DemographyBeanList, requestMap);
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("Exception Occured while fetching Merchant List " + e);
+		}
+		return rowCounts;
+	}
+
+	
+	// shg edit page 
+	
+	@Override
+	public ShgMasterRegistrationDetailsBean getShgDetailsForEditPage(String shgGroupCode) {
+	    logger.info("Fetching SHG details for group code: {}", shgGroupCode);
+
+	    ShgMasterRegistrationDetailsBean bean = new ShgMasterRegistrationDetailsBean();
+
+	    try {
+	        SHGRegistrationDetails details = shgRegistrationDetailsRepository.findByShgGroupCode(shgGroupCode);
+
+	        if (details == null) {
+	            logger.warn("No SHG record found for group code: {}", shgGroupCode);
+	            return bean; // return empty bean
+	        }
+
+	        bean.setShgGroupCode(details.getShgGroupCode());
+	        bean.setShgGroupNameRegistration(details.getShgGroupName());
+	        bean.setRegMobileNo(details.getMobileNo());
+	        bean.setAltMobileNo(details.getAltMobileNo());
+	        bean.setMobileHolderName(details.getMobileHolderName());
+	        bean.setMobileHolderDesignation(details.getMobileHolderDesignation());
+
+	    } catch (Exception e) {
+	        logger.error("Error while fetching SHG details for code {}: {}", shgGroupCode, e.getMessage(), e);
+	    }
+
+	    return bean;
+	}
+	@Override
+	public String updateShgDetailsForEditPage(ShgMasterRegistrationDetailsBean bean) {
+	    logger.info("Updating SHG details for group code: {}", bean.getShgGroupCode());
+	    String response = "Failed";
+
+	    try {
+	    	
+	    	Users user = userRepository.findByUsernameAndStatus("SHG" + bean.getShgGroupCode(),
+					Constants.STATUS_ACTIVE);
+	    	
+			if (user == null) {
+				logger.warn("No active SHG user found for code {}", bean.getShgGroupCode());
+				return "User Not Found";
+			}
+
+			if (bean.getRegMobileNo() != null) {
+				user.setMobileNo(bean.getRegMobileNo());
+				userRepository.save(user);
+			}
+			
+	        SHGRegistrationDetails shgDetails =
+	                shgRegistrationDetailsRepository.findByShgGroupCode(bean.getShgGroupCode());
+
+	        if (shgDetails == null) {
+	            logger.warn("No SHG record found for code {}.", 
+	            		bean.getShgGroupCode());
+
+	            shgDetails = new SHGRegistrationDetails();
+	            shgDetails.setShgGroupCode(bean.getShgGroupCode());
+	        }
+
+	        // Map editable fields
+	        shgDetails.setMobileHolderName(bean.getMobileHolderName());
+	        shgDetails.setMobileHolderDesignation(bean.getMobileHolderDesignation());
+	        shgDetails.setAltMobileNo(bean.getAltMobileNo());
+	        shgDetails.setMobileNo(bean.getRegMobileNo());
+	
+	        SHGRegistrationDetails saved = shgRegistrationDetailsRepository.save(shgDetails);
+
+	        if (saved != null) {
+	            response = "Success";
+	            
+	            logger.info("SHG details successfully updated for group code: {}", bean.getShgGroupCode());
+	        }
+
+	    } catch (Exception e) {
+	        logger.error("Error updating SHG details for code {}: {}", 
+	        		bean.getShgGroupCode(), e.getMessage(), e);
+	        response = "Error: " + e.getMessage();
+	    }
+
+	    return response;
+	}
+/*
+ *//***************rakesh MIS******************************************
+	@Override
+	public Page<SHGRegistrationReportDto> getFullSHGRegistrationReport(String name, Integer dist, Integer status,
+			Pageable pageable) {
+
+		List<Object[]> rows = srlmShgRepository.getAdvancedShgReportRaw(name, dist, status, pageable.getPageSize(),
+				pageable.getOffset());
+
+		long totalCount = srlmShgRepository.countAdvancedShgReport(name, dist, status);
+
+		List<SHGRegistrationReportDto> dtos = rows.stream()
+				.map(row -> new SHGRegistrationReportDto(Objects.toString(row[0], ""), Objects.toString(row[1], ""),
+						Objects.toString(row[2], ""), Objects.toString(row[3], ""), Objects.toString(row[4], ""),
+						Objects.toString(row[5], ""), Objects.toString(row[6], ""), Objects.toString(row[7], ""),
+						Objects.toString(row[8], "Not Assigned"), Objects.toString(row[9], ""),
+						row[10] != null ? ((Number) row[10]).intValue() : 0,
+						row[11] != null ? ((Number) row[11]).intValue() : 0,
+						row[12] != null ? ((Number) row[12]).doubleValue() : 0.0, Objects.toString(row[13], "N/A")))
+				.collect(Collectors.toList());
+
+		return new PageImpl<>(dtos, pageable, totalCount);
+	}
+*/
+//*********************rakesh code*************************************
+	
+	//==============================
+		@Override
+		public ShgDashboardSummaryDto getCombinedDashboardSummary() {
+		    
+		    ShgDashboardSummaryDto summary = new ShgDashboardSummaryDto();
+
+		    BigDecimal totalSale = orderRepository.getTotalSale(); 
+		    summary.setTotalSale(totalSale != null ? totalSale : BigDecimal.ZERO);
+
+		   Long activeShgs = orderRepository.getActiveShgCount();
+		    summary.setActiveShgCount(activeShgs != null ? activeShgs : 0L);
+
+		    Long totalProducts = orderRepository.getTotalProductCount();
+		    summary.setTotalProductCount(totalProducts != null ? totalProducts : 0L);
+
+		    List<Object[]> distributionData = orderRepository.getCategoryDistribution();
+		    
+		    List<ShgDashboardSummaryDto.CategoryDistributionDto> distributionList = distributionData.stream()
+		        .map(row -> {
+		            String categoryName = (String) row[0];
+		            Long productCount = 0L;
+		            
+		            if (row[1] instanceof Number) {
+		                productCount = ((Number) row[1]).longValue();
+		            }
+		            
+		            return new ShgDashboardSummaryDto.CategoryDistributionDto(categoryName, productCount); 
+		        })
+		        .collect(Collectors.toList());
+		        
+		    summary.setCategoryDistribution(distributionList);
+
+		    return summary;
+		}
+		
+		@Override
+		public long getTotalShgCount() {
+
+			try {
+				return srlmShgRepository.countDistinctShgGroupCodes();
+			} catch (Exception e) {
+				e.printStackTrace();
+				return 0L;
+			}
+		}
+		
+		// ===============SHG Onboarding & Active SHG Report============shg
+			// dashboard==================
+			@Override
+			public ShgActivityReport getShgOnboardingAndActivityReport() {
+
+				Object rawResult = srlmShgRepository.getShgActivityCounts();
+				Object[] counts = null;
+
+				if (rawResult instanceof Object[]) {
+
+					counts = (Object[]) rawResult;
+				} else if (rawResult instanceof List && !((List<?>) rawResult).isEmpty()) {
+
+					counts = (Object[]) ((List<?>) rawResult).get(0);
+				}
+
+				if (counts != null && counts.length >= 3) {
+
+					System.out.println("--- MAPPING SHG COUNTS ---");
+					System.out.println("Raw Counts: " + Arrays.toString(counts));
+
+					Long total = 0L;
+					Long active = 0L;
+					Long inactive = 0L;
+
+					if (counts[0] instanceof Number)
+						total = ((Number) counts[0]).longValue();
+					if (counts[1] instanceof Number)
+						active = ((Number) counts[1]).longValue();
+					if (counts[2] instanceof Number)
+						inactive = ((Number) counts[2]).longValue();
+
+					Long[] finalCounts = new Long[] { total, active, inactive };
+
+					return new ShgActivityReport(finalCounts);
+
+				}
+
+				return new ShgActivityReport(new Long[] { 0L, 0L, 0L });
+			}
+			
+			
+			@Override
+			public ShgActivityReport getShgOnboardingAndActivityReport(Long districtId, Long blockId) {
+
+				Object rawResult = srlmShgRepository.getShgActivityCountsFiltered(districtId, blockId);
+				Object[] counts = null;
+
+				if (rawResult instanceof Object[]) {
+
+					counts = (Object[]) rawResult;
+				} else if (rawResult instanceof List && !((List<?>) rawResult).isEmpty()) {
+
+					counts = (Object[]) ((List<?>) rawResult).get(0);
+				}
+
+				if (counts != null && counts.length >= 3) {
+
+					System.out.println("--- MAPPING SHG COUNTS ---");
+					System.out.println("Raw Counts: " + Arrays.toString(counts));
+
+					Long total = 0L;
+					Long active = 0L;
+					Long inactive = 0L;
+
+					if (counts[0] instanceof Number)
+						total = ((Number) counts[0]).longValue();
+					if (counts[1] instanceof Number)
+						active = ((Number) counts[1]).longValue();
+					if (counts[2] instanceof Number)
+						inactive = ((Number) counts[2]).longValue();
+
+					Long[] finalCounts = new Long[] { total, active, inactive };
+
+					return new ShgActivityReport(finalCounts);
+
+				}
+
+				return new ShgActivityReport(new Long[] { 0L, 0L, 0L });
+			}
+			
+  
+			@Override
+			public List<ShgProductSaleDto> getShgWiseProductSaleReport() {
+
+				List<Object[]> rawData = srlmShgRepository.getShgWiseProductSaleReport();
+
+				List<ShgProductSaleDto> reportList = rawData.stream().map(row -> {
+					try {
+
+						return new ShgProductSaleDto(row);
+					} catch (Exception e) {
+						System.err.println("Error mapping SHG product sale report row: " + e.getMessage());
+						return null;
+					}
+				})
+
+						.filter(report -> report != null).collect(Collectors.toList());
+
+				return reportList;
+			}
+
+
+	
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

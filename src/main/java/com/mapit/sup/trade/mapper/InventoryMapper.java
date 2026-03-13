@@ -1,0 +1,49 @@
+package com.mapit.sup.trade.mapper;
+
+import com.mapit.sup.trade.dto.InventoryDTO;
+import com.mapit.sup.trade.entity.Inventory;
+
+public class InventoryMapper {
+	public static InventoryDTO toDTO(Inventory e) {
+		InventoryDTO d = new InventoryDTO();
+		d.id = e.getId();
+		d.warehouseId = e.getWarehouseId();
+		d.productMasterId = e.getProductMasterId();
+		d.productMappingId = e.getProductMappingId();
+		d.categoryId = e.getCategoryId();
+		d.subCategoryId = e.getSubCategoryId();
+		d.supplierId = e.getSupplierId();
+		d.supplierEntityType = e.getSupplierEntityType();
+		d.uomId = e.getUomId();
+		d.batchNo = e.getBatchNo();
+		d.hsnCode = e.getHsnCode();
+		d.gstSgstPercent = e.getGstSgstPercent();
+		d.gstCgstPercent = e.getGstCgstPercent();
+		d.gstIgstPercent = e.getGstIgstPercent();
+		d.mrp = e.getMrp();
+		d.msp = e.getMsp();
+		d.salePrice = e.getSalePrice();
+		d.discountPercent = e.getDiscountPercent();
+		d.quantityTotal = e.getQuantityTotal();
+		d.minQuantity = e.getMinQuantity();
+		d.maxQuantity = e.getMaxQuantity();
+		d.quantityReserved = e.getQuantityReserved();
+		d.quantityAvailable = e.getQuantityAvailable();
+		
+		 d.discountAmount = e.getDiscountAmount();
+	        d.gstCgstAmount = e.getGstCgstAmount();
+	        d.gstSgstAmount = e.getGstSgstAmount();
+	        d.gstIgstAmount = e.getGstIgstAmount();
+	        d.gstTotalAmount = e.getGstTotalAmount();
+		
+		d.imageUrl1 = e.getImageUrl1();
+		d.imageUrl2 = e.getImageUrl2();
+		d.imageUrl3 = e.getImageUrl3();
+		d.imageUrl4 = e.getImageUrl4();
+		d.imageUrl5 = e.getImageUrl5();
+		
+		d.financialYearId = e.getFinancialYear().getId();
+		d.financialYear = e.getFinancialYear().getFinancialYear();
+		return d;
+	}
+}

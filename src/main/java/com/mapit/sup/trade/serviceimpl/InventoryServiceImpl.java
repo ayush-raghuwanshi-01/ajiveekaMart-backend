@@ -1,0 +1,1226 @@
+package com.mapit.sup.trade.serviceimpl;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Sort.Direction;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.mapit.sup.entity.SHGRegistrationDetails;
+import com.mapit.sup.entity.SrlmSHG;
+import com.mapit.sup.repository.ShgRegistrationDetailsRepository;
+import com.mapit.sup.repository.SrlmSHGRepository;
+import com.mapit.sup.trade.bean.ProductSupplierAttributeBean;
+import com.mapit.sup.trade.dto.ApiPage;
+import com.mapit.sup.trade.dto.InventoryDTO;
+import com.mapit.sup.trade.dto.InventoryHistoryDTO;
+import com.mapit.sup.trade.dto.InventoryListRowDTO;
+import com.mapit.sup.trade.entity.Category;
+import com.mapit.sup.trade.entity.FinancialYear;
+import com.mapit.sup.trade.entity.Inventory;
+import com.mapit.sup.trade.entity.InventoryHistory;
+import com.mapit.sup.trade.entity.InventorySnapshot;
+import com.mapit.sup.trade.entity.OrderItem;
+import com.mapit.sup.trade.entity.ProductMaster;
+import com.mapit.sup.trade.entity.ProductSupplierAttribute;
+import com.mapit.sup.trade.entity.Unit;
+import com.mapit.sup.trade.entity.Warehouse;
+import com.mapit.sup.trade.mapper.InventoryMapper;
+import com.mapit.sup.trade.repository.CategoryRepository;
+import com.mapit.sup.trade.repository.FinancialYearRepository;
+import com.mapit.sup.trade.repository.InventoryHistoryRepository;
+import com.mapit.sup.trade.repository.InventoryRepository;
+import com.mapit.sup.trade.repository.InventorySnapshotRepository;
+import com.mapit.sup.trade.repository.ProductFeedbackRepository;
+import com.mapit.sup.trade.repository.ProductMasterRepository;
+import com.mapit.sup.trade.repository.ProductSupplierAttributeRepository;
+import com.mapit.sup.trade.repository.ProductSupplierMappingRepository;
+import com.mapit.sup.trade.repository.UnitRepository;
+import com.mapit.sup.trade.repository.WarehouseRepository;
+import com.mapit.sup.trade.service.InventoryService;
+
+import jakarta.transaction.Transactional;
+
+@Service
+public class InventoryServiceImpl implements InventoryService {
+
+	public static final Logger logger = LoggerFactory.getLogger(InventoryServiceImpl.class);
+
+	@Value("${inventory.image.base-dir}")
+	private String inventoryImageBaseDir; // env-wise configurable
+
+	@Autowired
+	private CategoryRepository categoryRepository;
+
+	@Autowired
+	private ProductMasterRepository productMasterRepository;
+
+	@Autowired
+	private InventoryRepository inventoryRepository;
+
+	@Autowired
+	private InventoryHistoryRepository inventoryHistoryRepository;
+
+	@Autowired
+	private InventorySnapshotRepository inventorySnapshotRepository;
+
+	@Autowired
+	private FinancialYearRepository financialYearRepository;
+
+	@Autowired
+	private CategoryRepository catRepo;
+
+	@Autowired
+	private ProductMasterRepository pmRepo;
+
+	@Autowired
+	private SrlmSHGRepository shgRepo;
+
+	@Autowired
+	private UnitRepository unitRepo;
+
+	@Autowired
+	private WarehouseRepository wareRepo;
+
+	@Autowired
+	private ProductFeedbackRepository productFeedbackRepository;
+	
+	@Autowired
+	private ProductSupplierAttributeRepository productSupplierAttributeRepository;
+	
+	@Autowired
+	private ShgRegistrationDetailsRepository shgRepository;
+	
+	@Autowired
+	private WarehouseRepository warehouseRepository;
+	
+	
+	@Autowired
+	private ProductSupplierMappingRepository productSupplierMappingRepository;
+	
+	// MIN QTY, MAX QTY, TOTAL QTY VALIDATIONS
+	private void validateQuantities(InventoryDTO dto) {
+
+		if (dto == null) {
+			throw new IllegalArgumentException("Inventory data is required");
+		}
+
+		if (dto.getQuantityTotal() == null || dto.getQuantityTotal() < 0) {
+			throw new IllegalArgumentException("Invalid total quantity");
+		}
+		if (dto.getMinQuantity() == null || dto.getMinQuantity() < 1) {
+			throw new IllegalArgumentException("Invalid min quantity");
+		}
+		if (dto.getMaxQuantity() == null || dto.getMaxQuantity() < dto.getMinQuantity()) {
+			throw new IllegalArgumentException("Invalid max quantity");
+		}
+		if (dto.getMaxQuantity() > dto.getQuantityTotal()) {
+			throw new IllegalArgumentException("Max quantity cannot exceed total quantity");
+		}
+//		
+//		Double quantityTotal = dto.getQuantityTotal();
+//		Long minQuantity = dto.getMinQuantity();
+//		Long maxQuantity = dto.getMaxQuantity();
+
+//		// quantityTotal
+//		if (quantityTotal == null) {
+//			throw new IllegalArgumentException("Total Quantity is required.");
+//		}
+//		if (quantityTotal < 0) {
+//			throw new IllegalArgumentException("Total Quantity cannot be negative.");
+//		}
+//
+//		// minQuantity
+//		if (minQuantity == null) {
+//			throw new IllegalArgumentException("Min Quantity is required.");
+//		}
+//		if (minQuantity < 1) {
+//			throw new IllegalArgumentException("Min Quantity must be at least 1.");
+//		}
+//
+//		// maxQuantity
+//		if (maxQuantity == null) {
+//			throw new IllegalArgumentException("Max Quantity is required.");
+//		}
+//		if (maxQuantity < minQuantity) {
+//			throw new IllegalArgumentException("Max Quantity cannot be less than Min Quantity.");
+//		}
+//
+//		// cross check
+//		if (maxQuantity > quantityTotal) {
+//			throw new IllegalArgumentException("Max Quantity cannot be greater than Total Quantity.");
+//		}
+	}
+
+	@Override
+	public InventoryDTO upsert(InventoryDTO dto, String actor) {
+
+		if (dto.getSalePrice() < 0) {
+			throw new RuntimeException("Sale price cannot be negative");
+		}
+
+		validateQuantities(dto);
+
+//		Inventory e = dto.getId() != null ? inventoryRepository.findOne(dto.getId()) : null;
+		Inventory e = dto.getId() != null ? inventoryRepository.findById(dto.getId()).orElse(null) : null;
+		if (e == null) {
+			e = new Inventory();
+		}
+
+		Double prev = e.getQuantityTotal() == null ? 0d : e.getQuantityTotal();
+
+		// map fields
+		e.setWarehouseId(dto.getWarehouseId());
+		e.setProductMasterId(dto.getProductMasterId());
+		e.setProductMappingId(dto.getProductMappingId());
+		e.setCategoryId(dto.getCategoryId());
+		e.setSubCategoryId(dto.getSubCategoryId());
+		e.setSupplierId(dto.getSupplierId());
+		e.setSupplierEntityType(dto.getSupplierEntityType());
+		e.setUomId(dto.getUomId());
+		e.setBatchNo(dto.getBatchNo());
+		e.setHsnCode(dto.getHsnCode());
+		e.setGstSgstPercent(dto.getGstSgstPercent() != null ? dto.getGstSgstPercent() : 0d);
+		e.setGstCgstPercent(dto.getGstCgstPercent() != null ? dto.getGstCgstPercent() : 0d);
+		e.setGstIgstPercent(dto.getGstIgstPercent() != null ? dto.getGstIgstPercent() : 0d);
+
+		e.setMrp(dto.getMrp() != null ? dto.getMrp() : 0d);
+
+		e.setMsp(dto.getMsp() != null ? dto.getMsp() : 0d);
+
+		// e.setSalePrice(dto.getSalePrice());
+		e.setDiscountPercent(dto.getDiscountPercent() != null ? dto.getDiscountPercent() : 0d);
+
+		// e.setQuantityTotal(dto.getQuantityTotal());
+		e.setQuantityAvailable(dto.getQuantityTotal());
+		e.setMinQuantity(dto.getMinQuantity());
+		e.setMaxQuantity(dto.getMaxQuantity());
+		e.setQuantityReserved(dto.getQuantityReserved() == null ? 0d : dto.getQuantityReserved());
+		e.setIsEnabled((byte) 1);
+		e.setIsOutOfStock((byte) ((dto.getQuantityTotal() != null && dto.getQuantityTotal() > 0) ? 0 : 1));
+
+		e.setImageUrl1(dto.getImageUrl1());
+		e.setImageUrl2(dto.getImageUrl2());
+		e.setImageUrl3(dto.getImageUrl3());
+		e.setImageUrl4(dto.getImageUrl4());
+		e.setImageUrl5(dto.getImageUrl5());
+
+		Date now = new Date();
+		if (e.getId() == null) {
+			e.setCreatedBy(actor);
+			e.setCreatedDate(now);
+		} else {
+			e.setModifiedBy(actor);
+			e.setModifiedDate(now);
+		}
+
+		// **Fetch current financial year based on current date**
+//	    LocalDate td = LocalDate.now();
+//	    FinancialYear currentFy = financialYearRepository.findByDate(td);
+//
+//	    if (currentFy == null) {
+//	        throw new RuntimeException("No financial year found for current date: " + td);
+//	    }
+//
+//	    e.setFinancialYear(currentFy);
+		LocalDate td = LocalDate.now();
+		Date currentDate = java.sql.Date.valueOf(td); // convert LocalDate to java.sql.Date
+
+		FinancialYear currentFy = financialYearRepository.findByDate(currentDate);
+		if (currentFy == null) {
+			throw new RuntimeException("No financial year found for current date: " + td);
+		}
+
+		e.setFinancialYear(currentFy);
+
+// ---------------- gst amt. save logic ---------------------//
+
+//		
+//		// MSP
+//		BigDecimal msp = BigDecimal.valueOf(
+//		        e.getMsp() != null ? e.getMsp() : 0d
+//		);
+//
+//		BigDecimal discountPercent = BigDecimal.valueOf(
+//		        e.getDiscountPercent() != null ? e.getDiscountPercent() : 0d
+//		);
+//
+//		// Discount amount = CEILING( msp * discount% / 100 )
+//		BigDecimal discountAmt = msp
+//		        .multiply(discountPercent)
+//		        .divide(BigDecimal.valueOf(100), 4, RoundingMode.CEILING)
+//		        .setScale(2, RoundingMode.CEILING);
+//
+//		e.setDiscountAmount(discountAmt.doubleValue());
+//
+//		// Base amount after discount
+//		BigDecimal baseAmount = msp.subtract(discountAmt);
+//
+//		// GST %
+//		BigDecimal cgstPercent = BigDecimal.valueOf(
+//		        e.getGstCgstPercent() != null ? e.getGstCgstPercent() : 0d
+//		);
+//
+//		BigDecimal sgstPercent = BigDecimal.valueOf(
+//		        e.getGstSgstPercent() != null ? e.getGstSgstPercent() : 0d
+//		);
+//
+//		BigDecimal igstPercent = BigDecimal.valueOf(
+//		        e.getGstIgstPercent() != null ? e.getGstIgstPercent() : 0d
+//		);
+//
+//		// GST amounts (CEILING)
+//		BigDecimal cgstAmt = baseAmount
+//		        .multiply(cgstPercent)
+//		        .divide(BigDecimal.valueOf(100), 4, RoundingMode.CEILING)
+//		        .setScale(2, RoundingMode.CEILING);
+//
+//		BigDecimal sgstAmt = baseAmount
+//		        .multiply(sgstPercent)
+//		        .divide(BigDecimal.valueOf(100), 4, RoundingMode.CEILING)
+//		        .setScale(2, RoundingMode.CEILING);
+//
+//		BigDecimal igstAmt = baseAmount
+//		        .multiply(igstPercent)
+//		        .divide(BigDecimal.valueOf(100), 4, RoundingMode.CEILING)
+//		        .setScale(2, RoundingMode.CEILING);
+//
+//		// Total GST
+//		BigDecimal totalGstAmt = cgstAmt
+//		        .add(sgstAmt)
+//		        //.add(igstAmt)
+//		        .setScale(2, RoundingMode.CEILING);
+//
+//		e.setGstCgstAmount(cgstAmt != null ? cgstAmt.doubleValue() : 0d);
+//		e.setGstSgstAmount(sgstAmt != null ? sgstAmt.doubleValue() : 0d);
+//		e.setGstIgstAmount(igstAmt != null ? igstAmt.doubleValue() : 0d);
+//		e.setGstTotalAmount(totalGstAmt != null ? totalGstAmt.doubleValue() : 0d);
+//
+//
+//		// Sale price = base + GST (CEILING)
+//		BigDecimal salePrice = baseAmount
+//		        .add(totalGstAmt)
+//		        .setScale(2, RoundingMode.CEILING);
+//
+//		e.setSalePrice(salePrice != null ? salePrice.doubleValue() : 0d);
+
+		// ---------- PRICE & GST (FROM UI ONLY) ----------
+
+		e.setDiscountPercent(dto.getDiscountPercent() != null ? dto.getDiscountPercent() : 0d);
+		e.setDiscountAmount(dto.getDiscountAmount() != null ? dto.getDiscountAmount() : 0d);
+
+		e.setGstCgstPercent(dto.getGstCgstPercent() != null ? dto.getGstCgstPercent() : 0d);
+		e.setGstSgstPercent(dto.getGstSgstPercent() != null ? dto.getGstSgstPercent() : 0d);
+		e.setGstIgstPercent(dto.getGstIgstPercent() != null ? dto.getGstIgstPercent() : 0d);
+
+		e.setGstCgstAmount(dto.getGstCgstAmount() != null ? dto.getGstCgstAmount() : 0d);
+		e.setGstSgstAmount(dto.getGstSgstAmount() != null ? dto.getGstSgstAmount() : 0d);
+		e.setGstIgstAmount(dto.getGstIgstAmount() != null ? dto.getGstIgstAmount() : 0d);
+		e.setGstTotalAmount(dto.getGstTotalAmount() != null ? dto.getGstTotalAmount() : 0d);
+
+		e.setSalePrice(dto.getSalePrice() != null ? dto.getSalePrice() : 0d);
+
+		// save inventory
+		e = inventoryRepository.save(e);
+
+		// write history
+		InventoryHistory h = new InventoryHistory();
+		h.setInventoryId(e.getId());
+		h.setChangeType(dto.getId() == null ? "CREATE" : "UPDATE");
+		h.setPrevQty(prev);
+		Double newQty = e.getQuantityTotal() == null ? 0d : e.getQuantityTotal();
+		h.setNewQty(newQty);
+		h.setChangeQty(newQty - prev);
+		h.setCreatedBy(actor);
+		h.setCreatedDate(now);
+		inventoryHistoryRepository.save(h);
+
+		// snapshot (midnight date for uniqueness)
+		Calendar cal = Calendar.getInstance();
+		cal.set(Calendar.HOUR_OF_DAY, 0);
+		cal.set(Calendar.MINUTE, 0);
+		cal.set(Calendar.SECOND, 0);
+		cal.set(Calendar.MILLISECOND, 0);
+		Date today = cal.getTime();
+
+		InventorySnapshot snap = new InventorySnapshot();
+		snap.setInventoryId(e.getId());
+		snap.setSnapshotDate(today);
+		Double qt = e.getQuantityTotal() == null ? 0d : e.getQuantityTotal();
+		Double qr = e.getQuantityReserved() == null ? 0d : e.getQuantityReserved();
+		snap.setQuantityTotal(qt);
+		snap.setQuantityReserved(qr);
+		snap.setQuantityAvailable(qt - qr);
+		snap.setCreatedDate(now);
+		inventorySnapshotRepository.save(snap);
+
+		return InventoryMapper.toDTO(e);
+	}
+
+	@Override
+	public ApiPage<InventoryListRowDTO> list(Integer districtId, Integer blockId, Long categoryId, Long subCategoryId,
+			int page, int size) {
+
+		ApiPage<InventoryListRowDTO> out = new ApiPage<InventoryListRowDTO>();
+		try {
+			Sort sort =  Sort.by(Direction.DESC, "id");
+			Pageable pageable = PageRequest.of(page, size, sort);
+
+			Page<Inventory> pg = inventoryRepository.filter(districtId, blockId, categoryId, subCategoryId, pageable);
+
+			// for avg. rating
+			List<Long> inventoryIds = pg.getContent().stream().map(Inventory::getId).collect(Collectors.toList());
+
+			Map<Long, Object[]> ratingMap = new HashMap<>();
+
+			if (!inventoryIds.isEmpty()) {
+				List<Object[]> ratingData = productFeedbackRepository.findRatingsByInventoryIds(inventoryIds); // [[10,
+																												// 4.0,
+																												// 3],
+																												// [20,
+																												// 3.0,
+																												// 2]]
+
+				for (Object[] row : ratingData) {
+					Long inventoryId = (Long) row[0];
+					Double avg = (Double) row[1];
+					Long count = (Long) row[2];
+
+					ratingMap.put(inventoryId, new Object[] { avg, count });
+				}
+			}
+
+			out.content = pg.getContent().stream().map(e -> {
+				InventoryListRowDTO d = new InventoryListRowDTO();
+				d.id = e.getId();
+				d.warehouseName = String.valueOf(e.getWarehouseId());
+				d.productMasterId = e.getProductMasterId();
+				d.categoryId = e.getCategoryId();
+				d.subCategoryId = e.getSubCategoryId();
+				// Double total = e.getQuantityTotal() == null ? 0 : e.getQuantityTotal();
+				Double total = e.getQuantityAvailable() == null ? 0 : e.getQuantityAvailable();
+
+				Double res = e.getQuantityReserved() == null ? 0 : e.getQuantityReserved();
+				d.quantityAvailable = total - res;
+				d.minQuantity = e.getMinQuantity();
+				d.maxQuantity = e.getMaxQuantity();
+				d.salePrice = e.getSalePrice();
+				d.sgst = e.getGstSgstPercent();
+				d.cgst = e.getGstCgstPercent();
+				d.igst = e.getGstIgstPercent();
+
+				Double discountedMSP = calculateDiscountedMSP(e.getMsp(), e.getDiscountPercent());
+				d.discountedMSP = discountedMSP;
+				d.msp = e.getMsp();
+				d.discountPercent = e.getDiscountPercent();
+				d.discountAmount = e.getDiscountAmount();
+				d.gstCgstAmount = e.getGstCgstAmount();
+				d.gstSgstAmount = e.getGstSgstAmount();
+				d.gstIgstAmount = e.getGstIgstAmount();
+				d.gstTotalAmount = e.getGstTotalAmount();
+
+				// -------- DTO level derived pricing --------
+				Double mrp = e.getMrp() == null ? 0d : e.getMrp();
+				Double gstTotal = e.getGstTotalAmount() == null ? 0d : e.getGstTotalAmount();
+				Double discountAmount = e.getDiscountAmount() == null ? 0d : e.getDiscountAmount();
+
+				// MRP + GST (original price before discount)
+				Double mrpWithGst = mrp + gstTotal;
+
+				// Discount flag
+				boolean hasDiscount = discountAmount > 0;
+
+				// set into DTO
+				d.mrp = e.getMrp();
+				d.mrpWithGst = mrpWithGst;
+				d.hasDiscount = hasDiscount;
+
+				// Populate details for UI
+
+				// select productName from product master where id = e.getProductMasterId();
+				ProductMaster pm = productMasterRepository.findById(e.getProductMasterId()).orElse(null);
+				if (pm != null && pm.getProductName() != null) {
+					d.productName = pm.getProductName();
+					d.isEnabled = pm.getIsEnabled();
+				}
+
+				// select categoryName from trade_category where id = e.getCategoryId();
+				if(e.getCategoryId() != null) {
+					Optional<Category> c = categoryRepository.findById(e.getCategoryId());
+					if (c.isPresent() && c.get().getCategoryName() != null) {
+						d.categoryName = c.get().getCategoryName();
+					}
+				}
+				
+				String imagePath = e.getImageUrl1();
+				// System.out.println("imagePath: "+ imagePath);
+				d.sellingPrice = e.getSalePrice();
+				d.imagePath = imagePath != null ? imagePath : "images/products/" + "Product1.jpg";
+				d.inventoryId = e.getId();
+
+				d.supplierId = e.getSupplierId();
+
+				Object[] rating = ratingMap.get(e.getId());
+
+				if (rating != null) {
+					d.avgRating = (Double) rating[0];
+					d.totalReviews = (Long) rating[1];
+				} else {
+					d.avgRating = 0.0;
+					d.totalReviews = 0L;
+				}
+
+				return d;
+			}).collect(Collectors.toList());
+			out.totalElements = pg.getTotalElements();
+			out.totalPages = pg.getTotalPages();
+			out.page = page;
+			out.size = size;
+			out.message = "Data fetched successfully";
+			out.status = true;
+
+			return out;
+		} catch (Exception e2) {
+			e2.printStackTrace();
+			out.status = false;
+			out.message = "Data Fetch Failed";
+			return out;
+		}
+	}
+
+	@Override
+	public InventoryDTO get(Long id) {
+
+		Inventory inv = inventoryRepository.findById(id).orElse(null);
+		if (inv == null) {
+			throw new RuntimeException("Inventory not found: " + id);
+		}
+
+		InventoryDTO dto = InventoryMapper.toDTO(inv);
+		Double discountedMSP = calculateDiscountedMSP(dto.getMsp(), dto.getDiscountPercent());
+		dto.setDiscountedMSP(discountedMSP);
+
+		// -------- Derived pricing for customer UI --------
+		Double mrp = dto.getMrp() == null ? 0d : dto.getMrp();
+		Double gstTotal = dto.getGstTotalAmount() == null ? 0d : dto.getGstTotalAmount();
+		Double discountAmount = dto.getDiscountAmount() == null ? 0d : dto.getDiscountAmount();
+
+		// MRP + GST (original price before discount)
+		Double mrpWithGst = mrp + gstTotal;
+
+		// Discount flag
+		boolean hasDiscount = discountAmount > 0;
+
+		// set into DTO
+		dto.mrpWithGst = mrpWithGst;
+		dto.hasDiscount = hasDiscount;
+
+		List<Object[]> list = productFeedbackRepository.findRatingByInventoryId(inv.getId());
+
+		List<ProductSupplierAttribute> atr =
+		        productSupplierAttributeRepository
+		        .findByProductSupplierMappingId(inv.getProductMappingId());
+
+		List<ProductSupplierAttributeBean> attributeList = new ArrayList<>();
+
+		for(ProductSupplierAttribute a : atr){
+
+		        ProductSupplierAttributeBean bean = new ProductSupplierAttributeBean();
+		        bean.setAttributeName(a.getAttributeName());
+		        bean.setAttributeValue(a.getAttributeValue());
+
+		        attributeList.add(bean);
+		    
+		}
+		dto.setAttributes(attributeList);
+		
+		if(inv.getUomId() != null){
+		    unitRepo.findById(inv.getUomId()).ifPresent(unit -> {
+		        dto.setUnitName(unit.getName());
+		    });
+		}
+		
+		if(inv.getCategoryId() != null){
+		    categoryRepository.findById(inv.getCategoryId()).ifPresent(cat -> {
+		        dto.setCategoryName(cat.getCategoryName());
+		    });
+		}
+		
+		if(inv.getSubCategoryId() != null){
+		    categoryRepository.findById(inv.getSubCategoryId()).ifPresent(sub -> {
+		        dto.setSubCategoryName(sub.getCategoryName());
+		    });
+		}
+		
+		if(inv.getSupplierId() != null){
+		    SHGRegistrationDetails shg =
+		            shgRepository.findByShgGroupCode(inv.getSupplierId());
+
+		    if(shg != null){
+		        dto.setSupplierName(shg.getShgGroupName());
+		    }
+		}
+		
+		if(inv.getWarehouseId() != null){
+		    warehouseRepository.findById(inv.getWarehouseId()).ifPresent(w -> {
+		        dto.setWareHouseName(w.getName());
+		    });
+		}
+		
+		if(inv.getProductMasterId() != null){
+
+			pmRepo.findById(inv.getProductMasterId())
+		        .ifPresent(pm -> {
+
+		            dto.setProductName(pm.getProductName());
+
+		           
+		        });
+		}
+		
+		if(inv.getProductMappingId() != null){
+
+		    productSupplierMappingRepository
+		        .findById(inv.getProductMappingId())
+		        .ifPresent(mapping -> {
+
+		            dto.setDescription(mapping.getDescription());
+
+		        });
+		}
+		
+		if (!list.isEmpty()) {
+
+			Object[] row = list.get(0);
+
+			Double avg = row[0] != null ? ((Number) row[0]).doubleValue() : 0.0;
+
+			Long count = row[1] != null ? ((Number) row[1]).longValue() : 0L;
+
+			dto.setAvgRating(avg);
+			dto.setTotalReviews(count);
+
+		} else {
+			dto.setAvgRating(0.0);
+			dto.setTotalReviews(0L);
+		}
+		return dto;
+	}
+
+	@Override
+	public List<InventoryHistoryDTO> history(Long inventoryId) {
+		return inventoryHistoryRepository.findByInventoryIdOrderByCreatedDateDesc(inventoryId).stream().map(h -> {
+			InventoryHistoryDTO d = new InventoryHistoryDTO();
+			d.id = h.getId();
+			d.inventoryId = h.getInventoryId();
+			d.changeType = h.getChangeType();
+			d.changeQty = h.getChangeQty();
+			d.prevQty = h.getPrevQty();
+			d.newQty = h.getNewQty();
+			d.referenceType = h.getReferenceType();
+			d.referenceId = h.getReferenceId();
+			d.remark = h.getRemark();
+			d.createdDate = h.getCreatedDate();
+			return d;
+		}).collect(Collectors.toList());
+	}
+
+	// ---------- IMAGE SAVE LOGIC ----------
+//	@Override
+//	public InventoryDTO saveImages(Long inventoryId, List<MultipartFile> files, String actor) {
+//
+//		System.out.println(
+//				"saveImages() called for inventoryId=" + inventoryId + " files=" + (files == null ? 0 : files.size()));
+//
+//		Inventory inventory = inventoryRepository.findOne(inventoryId);
+//		if (inventory == null) {
+//			throw new IllegalArgumentException("Invalid inventory ID: " + inventoryId);
+//		}
+//
+//		if (files == null || files.isEmpty()) {
+//			// nothing to do
+//			return InventoryMapper.toDTO(inventory);
+//		}
+//
+//		// Directory: <baseDir>/<inventoryId>/
+//		Path dir = Paths.get(inventoryImageBaseDir, String.valueOf(inventoryId));
+//		try {
+//			Files.createDirectories(dir);
+//			System.out.println("Images dir = " + dir.toAbsolutePath());
+//		} catch (IOException e) {
+//			throw new RuntimeException("Failed to create directory for images: " + dir, e);
+//		}
+//
+//		int idx = 0;
+//		for (MultipartFile file : files) {
+//			if (file == null || file.isEmpty())
+//				continue;
+//			idx++;
+//			if (idx > 5)
+//				break; // max 5 images
+//
+//			String originalName = file.getOriginalFilename();
+//			String ext = ".jpg";
+//			if (originalName != null && originalName.contains(".")) {
+//				ext = originalName.substring(originalName.lastIndexOf('.'));
+//			}
+//
+//			String fileName = "image" + idx + ext;
+//			Path target = dir.resolve(fileName);
+//
+//			try (InputStream in = file.getInputStream()) {
+//				Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+//				System.out.println("Saved image: " + target.toAbsolutePath());
+//			} catch (IOException e) {
+//				throw new RuntimeException("Failed to save image " + fileName, e);
+//			}
+//
+//			String url = "/images/inventory/" + inventoryId + "/" + fileName;
+//
+//			switch (idx) {
+//			case 1:
+//				inventory.setImageUrl1(url);
+//				break;
+//			case 2:
+//				inventory.setImageUrl2(url);
+//				break;
+//			case 3:
+//				inventory.setImageUrl3(url);
+//				break;
+//			case 4:
+//				inventory.setImageUrl4(url);
+//				break;
+//			case 5:
+//				inventory.setImageUrl5(url);
+//				break;
+//			default:
+//				break;
+//			}
+//		}
+//
+//		// optional: last modified update
+//		inventory.setModifiedBy(actor);
+//		inventory.setModifiedDate(new Date());
+//
+//		inventory = inventoryRepository.save(inventory);
+//
+//		System.out.println("Image URLs saved for inventory " + inventoryId + " => " + inventory.getImageUrl1() + ", "
+//				+ inventory.getImageUrl2());
+//
+//		return InventoryMapper.toDTO(inventory);
+//	}
+
+	@Override
+	public InventoryDTO saveImages(Long inventoryId, List<MultipartFile> files, List<Integer> indexes, String actor)
+			throws IOException {
+
+		Inventory inventory = inventoryRepository.findById(inventoryId).orElse(null);
+
+		Path dir = Paths.get(inventoryImageBaseDir, String.valueOf(inventoryId));
+		Files.createDirectories(dir);
+
+		for (int i = 0; i < files.size(); i++) {
+
+			MultipartFile file = files.get(i);
+			Integer idx = indexes.get(i); // 🔥 real slot number
+
+			if (file == null || file.isEmpty())
+				continue;
+			if (idx < 1 || idx > 5)
+				continue;
+
+			String ext = ".jpg";
+			String originalName = file.getOriginalFilename();
+			if (originalName != null && originalName.contains(".")) {
+				ext = originalName.substring(originalName.lastIndexOf('.'));
+			}
+
+			String fileName = "image" + idx + ext;
+			Path target = dir.resolve(fileName);
+
+			Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+
+			String url = "/images/inventory/" + inventoryId + "/" + fileName;
+
+			switch (idx) {
+			case 1:
+				inventory.setImageUrl1(url);
+				break;
+			case 2:
+				inventory.setImageUrl2(url);
+				break;
+			case 3:
+				inventory.setImageUrl3(url);
+				break;
+			case 4:
+				inventory.setImageUrl4(url);
+				break;
+			case 5:
+				inventory.setImageUrl5(url);
+				break;
+			}
+		}
+
+		inventory.setModifiedBy(actor);
+		inventory.setModifiedDate(new Date());
+
+		return InventoryMapper.toDTO(inventoryRepository.save(inventory));
+	}
+
+	@Override
+	public void reduceInventoryAfterOrder2(List<OrderItem> orderItems) {
+
+		if (orderItems == null || orderItems.isEmpty()) {
+			throw new IllegalArgumentException("Order items list is null or empty");
+		}
+		logger.info("Reducing inventory for {} order items", orderItems.size());
+		try {
+			for (OrderItem item : orderItems) {
+
+				if (item == null) {
+					throw new IllegalStateException("OrderItem is null");
+				}
+
+				if (item.getQuantity() == null || item.getQuantity() <= 0) {
+					throw new IllegalStateException("Invalid quantity for orderItemId=" + item.getOrderItemId());
+				}
+				if (item.getProductMappingId() == null || item.getWarehouseId() == null
+						|| item.getInventoryId() == null) {
+
+					throw new IllegalStateException(
+							"Missing inventory identifiers for orderItemId=" + item.getOrderItemId());
+				}
+				logger.info(
+						"Reducing inventory | orderItemId={}, productMappingId={}, warehouseId={}, inventoryId={}, qty={}",
+						item.getOrderItemId(), item.getProductMappingId(), item.getWarehouseId(), item.getInventoryId(),
+						item.getQuantity());
+
+				// Load inventory
+				List<Inventory> invList = inventoryRepository.findByProductMappingIdAndWarehouseIdAndId(
+						item.getProductMappingId(), item.getWarehouseId(), item.getInventoryId());
+
+				if (invList == null || invList.isEmpty()) {
+					throw new RuntimeException("Inventory not found for product mapping Id="
+							+ item.getProductMappingId() + ", warehouseId=" + item.getWarehouseId() + ", inventory id= "
+							+ item.getInventoryId());
+				}
+
+				// Reduce quantity
+				for (Inventory inv : invList) {
+					Double availableQty = inv.getQuantityAvailable() == null ? 0d : inv.getQuantityAvailable();
+
+					if (availableQty < item.getQuantity()) {
+						throw new IllegalStateException("Insufficient inventory | inventoryId=" + inv.getId()
+								+ ", available=" + availableQty + ", required=" + item.getQuantity());
+					}
+
+					Double updatedQty = availableQty - item.getQuantity();
+					inv.setQuantityAvailable(updatedQty);
+
+					inventoryRepository.save(inv);
+					logger.info("Inventory updated | inventoryId={}, oldQty={}, newQty={}", inv.getId(), availableQty,
+							updatedQty);
+				}
+			}
+		} catch (Exception e) {
+			throw e;
+		}
+
+	}
+
+	@Override
+	@Transactional
+	public void findByMappingAndWarehouseAndInventory(Long productMappingId, Long inventoryId, Long warehouseId,
+			Double quantity) {
+
+		logger.info("Product mapping id: {}, warehouseid: {}, inventoryid: {}", productMappingId, warehouseId,
+				inventoryId);
+
+		// Now returns List<Inventory>, not single Inventory
+		List<Inventory> inventoryList = inventoryRepository.findByMappingAndWarehouseAndInventory(productMappingId,
+				inventoryId, warehouseId);
+
+		if (inventoryList == null || inventoryList.isEmpty()) {
+			return; // No inventory → nothing to release
+		}
+
+		double qtyToRelease = quantity == null ? 0d : quantity;
+
+		for (Inventory inv : inventoryList) {
+
+			double reserved = inv.getQuantityReserved() == null ? 0d : inv.getQuantityReserved();
+
+			if (reserved >= qtyToRelease) {
+				inv.setQuantityReserved(reserved - qtyToRelease);
+			} else {
+				inv.setQuantityReserved(0d); // cannot go negative
+			}
+
+			inventoryRepository.save(inv);
+		}
+	}
+
+	@Override
+	public InventoryDTO updateByProductMappingWithImages(InventoryDTO dto, String actor) {
+
+		if (dto.getProductMappingId() == null) {
+			throw new RuntimeException("productMappingId is required");
+		}
+
+		Inventory inventory = inventoryRepository.findByProductMappingId(dto.getProductMappingId());
+
+		if (inventory == null) {
+			throw new RuntimeException("Inventory not found for productMappingId : " + dto.getProductMappingId());
+		}
+
+		inventory.setMrp(dto.getMrp() != null ? dto.getMrp() : 0d);
+		inventory.setMsp(dto.getMsp() != null ? dto.getMsp() : 0d);
+		inventory.setSalePrice(dto.getSalePrice() != null ? dto.getSalePrice() : 0d);
+		inventory.setQuantityAvailable(dto.getQuantityAvailable() != null ? dto.getQuantityAvailable() : 0d);
+		inventory.setDiscountPercent(dto.getDiscountPercent() != null ? dto.getDiscountPercent() : 0d);
+
+		inventory.setGstCgstPercent(dto.getGstCgstPercent() != null ? dto.getGstCgstPercent() : 0d);
+		inventory.setGstIgstPercent(dto.getGstIgstPercent() != null ? dto.getGstIgstPercent() : 0d);
+		inventory.setGstSgstPercent(dto.getGstSgstPercent() != null ? dto.getGstSgstPercent() : 0d);
+
+//		
+//		BigDecimal msp = inventory.getMsp() != null
+//		        ? BigDecimal.valueOf(inventory.getMsp())
+//		        : BigDecimal.ZERO;
+//
+//		BigDecimal discountPercent = inventory.getDiscountPercent() != null
+//		        ? BigDecimal.valueOf(inventory.getDiscountPercent())
+//		        : BigDecimal.ZERO;
+//
+//		// discountAmt = (msp * discountPercent) / 100
+//		BigDecimal discountAmt = msp
+//		        .multiply(discountPercent)
+//		        .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+//
+//		inventory.setDiscountAmount(discountAmt.doubleValue());
+//
+//		// Base amount
+//		BigDecimal baseAmount = msp.subtract(discountAmt);
+//
+//		// GST %
+//		BigDecimal cgstPercent = inventory.getGstCgstPercent() != null
+//		        ? BigDecimal.valueOf(inventory.getGstCgstPercent())
+//		        : BigDecimal.ZERO;
+//
+//		BigDecimal sgstPercent = inventory.getGstSgstPercent() != null
+//		        ? BigDecimal.valueOf(inventory.getGstSgstPercent())
+//		        : BigDecimal.ZERO;
+//
+//		BigDecimal igstPercent = inventory.getGstIgstPercent() != null
+//		        ? BigDecimal.valueOf(inventory.getGstIgstPercent())
+//		        : BigDecimal.ZERO;
+//
+//		// GST amounts (same formula)
+//		BigDecimal cgstAmt = baseAmount
+//		        .multiply(cgstPercent)
+//		        .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+//
+//		BigDecimal sgstAmt = baseAmount
+//		        .multiply(sgstPercent)
+//		        .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+//
+//		BigDecimal igstAmt = baseAmount
+//		        .multiply(igstPercent)
+//		        .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+//
+//		// total GST
+////		BigDecimal totalGstAmt = cgstAmt.add(sgstAmt).add(igstAmt);
+//		BigDecimal totalGstAmt = cgstAmt.add(sgstAmt);
+//
+//		// Round GST values (2 decimal – same place as Math.ceil earlier)
+//		cgstAmt = cgstAmt.setScale(2, RoundingMode.HALF_UP);
+//		sgstAmt = sgstAmt.setScale(2, RoundingMode.HALF_UP);
+//		igstAmt = igstAmt.setScale(2, RoundingMode.HALF_UP);
+//		totalGstAmt = totalGstAmt.setScale(2, RoundingMode.HALF_UP);
+//
+//		inventory.setGstCgstAmount(cgstAmt.doubleValue());
+//		inventory.setGstSgstAmount(sgstAmt.doubleValue());
+//		inventory.setGstIgstAmount(igstAmt.doubleValue());
+//		inventory.setGstTotalAmount(totalGstAmt.doubleValue());
+//
+//		// Sale price = base + GST
+//		BigDecimal salePrice = baseAmount.add(totalGstAmt)
+//		        .setScale(2, RoundingMode.HALF_UP);
+//
+//		inventory.setSalePrice(salePrice.doubleValue());
+
+		inventory.setDiscountAmount(dto.getDiscountAmount() != null ? dto.getDiscountAmount() : 0d);
+		inventory.setGstCgstAmount(dto.getGstCgstAmount() != null ? dto.getGstCgstAmount() : 0d);
+		inventory.setGstSgstAmount(dto.getGstSgstAmount() != null ? dto.getGstSgstAmount() : 0d);
+		inventory.setGstIgstAmount(dto.getGstIgstAmount() != null ? dto.getGstIgstAmount() : 0d);
+		inventory.setGstTotalAmount(dto.getGstTotalAmount() != null ? dto.getGstTotalAmount() : 0d);
+
+		MultipartFile[] images = { dto.getImage1(), dto.getImage2(), dto.getImage3(), dto.getImage4(),
+				dto.getImage5() };
+
+		Path dir = Paths.get(inventoryImageBaseDir, String.valueOf(inventory.getId()));
+
+		try {
+			Files.createDirectories(dir);
+		} catch (IOException e) {
+			throw new RuntimeException("Unable to create image directory", e);
+		}
+
+		for (int i = 0; i < images.length; i++) {
+
+			MultipartFile file = images[i];
+			if (file == null || file.isEmpty())
+				continue;
+
+			String originalName = file.getOriginalFilename();
+			String ext = ".jpg";
+			if (originalName != null && originalName.contains(".")) {
+				ext = originalName.substring(originalName.lastIndexOf('.'));
+			}
+
+			String fileName = "image" + (i + 1) + ext;
+			Path target = dir.resolve(fileName);
+
+			try (InputStream in = file.getInputStream()) {
+				Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+			} catch (IOException e) {
+				throw new RuntimeException("Failed to save " + fileName, e);
+			}
+
+			String url = "/images/inventory/" + inventory.getId() + "/" + fileName;
+
+			switch (i + 1) {
+			case 1:
+				inventory.setImageUrl1(url);
+				break;
+			case 2:
+				inventory.setImageUrl2(url);
+				break;
+			case 3:
+				inventory.setImageUrl3(url);
+				break;
+			case 4:
+				inventory.setImageUrl4(url);
+				break;
+			case 5:
+				inventory.setImageUrl5(url);
+				break;
+			}
+		}
+
+		inventory.setModifiedBy(actor);
+		inventory.setModifiedDate(new Date());
+
+		try {
+			inventoryRepository.save(inventory);
+
+		} catch (Exception e) {
+			// TODO: handle exception
+			e.getMessage();
+		}
+
+		return InventoryMapper.toDTO(inventory);
+	}
+
+	public boolean isProductMappingExist(Long pmsId) {
+		return inventoryRepository.existsByProductMappingId(pmsId);
+	}
+
+	@Override
+	public InventoryDTO getByProductMappingId(Long pmsId) {
+		if (pmsId == null) {
+			throw new IllegalArgumentException("productMappingId is required");
+		}
+
+		Inventory inventory = inventoryRepository.findByProductMappingId(pmsId);
+		if (inventory == null) {
+			return null;
+		}
+
+		InventoryDTO dto = InventoryMapper.toDTO(inventory);
+
+		String supplierIdStr = dto.getSupplierId();
+		Long supplierId = null;
+		if (supplierIdStr != null && !supplierIdStr.isEmpty()) {
+			try {
+				supplierId = Long.parseLong(supplierIdStr);
+			} catch (NumberFormatException e) {
+				supplierId = null;
+			}
+		}
+
+		Category category = (dto.getCategoryId() != null) ? catRepo.findById(dto.getCategoryId()).get() : null;
+		Category subCategory = (dto.getSubCategoryId() != null) ? catRepo.findById(dto.getSubCategoryId()).get() : null;
+		ProductMaster productMaster = (dto.getProductMasterId() != null) ? pmRepo.findById(dto.getProductMasterId()).orElse(null)
+				: null;
+		SrlmSHG srlmShg = (supplierId != null) ? shgRepo.findById(supplierId).orElse(null) : null;
+		Unit unit = (dto.getUomId() != null) ? unitRepo.findById(dto.getUomId()).orElse(null) : null;
+		Warehouse wareHouse = (dto.getWarehouseId() != null) ? wareRepo.findById(dto.getWarehouseId()).orElse(null) : null;
+
+		dto.setCategoryName(category != null ? category.getCategoryName() : "NA");
+		dto.setSubCategoryName(subCategory != null ? subCategory.getCategoryName() : "NA");
+		dto.setProductName(productMaster != null ? productMaster.getProductName() : "NA");
+		dto.setSupplierName(srlmShg != null ? srlmShg.getGroupName() : "NA");
+		dto.setUnitName(unit != null ? unit.getName() : "NA");
+		dto.setWareHouseName(wareHouse != null ? wareHouse.getName() : "NA");
+
+		Double discountedMSP = calculateDiscountedMSP(dto.getMsp(), dto.getDiscountPercent());
+		dto.setDiscountedMSP(discountedMSP);
+
+		return dto;
+	}
+
+	@Override
+	public InventoryDTO updateQuantityAvailable(Long inventoryId, Double quantity, String actor) {
+
+		if (quantity < 0) {
+			throw new IllegalArgumentException("Quantity cannot be negative");
+		}
+
+		Inventory inventory = inventoryRepository.findById(inventoryId)
+				.orElseThrow(() -> new RuntimeException("Inventory not found"));
+
+		inventory.setQuantityAvailable(inventory.getQuantityAvailable() + quantity);
+		inventory.setModifiedBy(actor);
+		inventory.setModifiedDate(new Date());
+
+		Inventory saved = inventoryRepository.save(inventory);
+
+		return mapToDto(saved);
+	}
+
+	private InventoryDTO mapToDto(Inventory inventory) {
+		InventoryDTO dto = new InventoryDTO();
+		dto.setId(inventory.getId());
+		dto.setQuantityAvailable(inventory.getQuantityAvailable());
+		return dto;
+	}
+
+	public static Double calculateDiscountedMSP(Double mspDouble, Double discountPercentDouble) {
+		if (mspDouble == null)
+			return null;
+
+		BigDecimal msp = BigDecimal.valueOf(mspDouble);
+		BigDecimal discountPercent = discountPercentDouble != null ? BigDecimal.valueOf(discountPercentDouble)
+				: BigDecimal.ZERO;
+
+		if (discountPercent.compareTo(BigDecimal.ZERO) <= 0) {
+			return msp.setScale(2, RoundingMode.HALF_UP).doubleValue();
+		}
+
+		BigDecimal discountAmount = msp.multiply(discountPercent).divide(BigDecimal.valueOf(100), 4,
+				RoundingMode.HALF_UP);
+
+		BigDecimal discountedMSP = msp.subtract(discountAmount).setScale(2, RoundingMode.HALF_UP);
+
+		return discountedMSP.doubleValue();
+	}
+
+	public List<InventoryDTO> getInventoryByShgCode(String supplierId, Long categoryId, Long subCategoryId, String search) {
+		List<Inventory> list = inventoryRepository.filterInventoryForSHG(
+	            supplierId, categoryId, subCategoryId, search);
+		
+		List<InventoryDTO> dtoList = new ArrayList<>();
+
+		for (Inventory i : list) {
+
+			InventoryDTO dto = new InventoryDTO();
+
+			// Basic fields
+			dto.setId(i.getId());
+			dto.setWarehouseId(i.getWarehouseId());
+			dto.setProductMasterId(i.getProductMasterId());
+			dto.setProductMappingId(i.getProductMappingId());
+			dto.setCategoryId(i.getCategoryId());
+			dto.setSubCategoryId(i.getSubCategoryId());
+			dto.setSupplierId(i.getSupplierId());
+			dto.setSupplierEntityType(i.getSupplierEntityType());
+			dto.setUomId(i.getUomId());
+			dto.setBatchNo(i.getBatchNo());
+			dto.setHsnCode(i.getHsnCode());
+			
+			
+			Optional<ProductMaster> p = pmRepo.findById(i.getProductMasterId());
+			if(p.isPresent()) {
+				dto.setProductName(p.get().getProductName());
+			}
+			// Pricing
+			dto.setMrp(i.getMrp());
+			dto.setMsp(i.getMsp());
+			dto.setSalePrice(i.getSalePrice());
+			dto.setDiscountPercent(i.getDiscountPercent());
+			dto.setDiscountAmount(i.getDiscountAmount());
+
+			// GST
+			dto.setGstCgstPercent(i.getGstCgstPercent());
+			dto.setGstSgstPercent(i.getGstSgstPercent());
+			dto.setGstIgstPercent(i.getGstIgstPercent());
+			dto.setGstCgstAmount(i.getGstCgstAmount());
+			dto.setGstSgstAmount(i.getGstSgstAmount());
+			dto.setGstIgstAmount(i.getGstIgstAmount());
+			dto.setGstTotalAmount(i.getGstTotalAmount());
+
+			// Quantity
+			dto.setQuantityTotal(i.getQuantityTotal());
+			dto.setQuantityReserved(i.getQuantityReserved());
+
+			// Compute available manually (safe)
+			Double total = i.getQuantityTotal() == null ? 0d : i.getQuantityTotal();
+			Double reserved = i.getQuantityReserved() == null ? 0d : i.getQuantityReserved();
+			dto.setQuantityAvailable(total - reserved);
+
+			dto.setMinQuantity(i.getMinQuantity());
+			dto.setMaxQuantity(i.getMaxQuantity());
+
+			// Images
+			dto.setImageUrl1(i.getImageUrl1());
+			dto.setImageUrl2(i.getImageUrl2());
+			dto.setImageUrl3(i.getImageUrl3());
+			dto.setImageUrl4(i.getImageUrl4());
+			dto.setImageUrl5(i.getImageUrl5());
+
+			// Financial Year (IMPORTANT – prevents lazy serialization issue)
+			if (i.getFinancialYear() != null) {
+				dto.setFinancialYearId(i.getFinancialYear().getId());
+			}
+
+			// Derived fields
+			if (i.getMrp() != null && i.getGstTotalAmount() != null) {
+				dto.setMrpWithGst(i.getMrp() + i.getGstTotalAmount());
+			}
+
+			dto.setHasDiscount(i.getDiscountPercent() != null);
+
+			dtoList.add(dto);
+		}
+		return dtoList;
+
+	}
+
+
+
+}

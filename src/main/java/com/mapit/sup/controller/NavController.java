@@ -1,0 +1,119 @@
+package com.mapit.sup.controller;
+ 
+import java.util.*;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import com.mapit.sup.entity.DepartmentFeature;
+import com.mapit.sup.service.DepartmentFeatureService;
+
+@RestController
+@RequestMapping("/api/nav")
+public class NavController {
+
+    @Autowired
+    private DepartmentFeatureService departmentFeatureService;
+
+    @GetMapping("/sidebar")
+    public Map<String, Object> sidebar(Authentication auth) {
+        if (auth == null) {
+            return fail("NOT_AUTHENTICATED", "No active session");
+        }
+        String username = auth.getName();
+
+        // Fetch role-wise features
+        List<DepartmentFeature> sidebar = departmentFeatureService.getSidebarByUsername(username);
+        List<DepartmentFeature> options = departmentFeatureService.getOptions(username);
+        List<DepartmentFeature> addOptions = departmentFeatureService.getAdditionalOptions(username);
+
+        // Split MENU vs SUBMENU (type comes from your entity)
+        List<Map<String,Object>> menus = sidebar.stream()
+                .filter(df -> "MENU".equalsIgnoreCase(safeType(df)))
+                .sorted(Comparator.comparingInt(this::safeOrder))
+                .map(this::toDto)
+                .collect(Collectors.toList());
+
+        List<Map<String,Object>> submenus = sidebar.stream()
+                .filter(df -> "SUBMENU".equalsIgnoreCase(safeType(df)))
+                .sorted(Comparator.comparingInt(this::safeOrder))
+                .map(this::toDto)
+                .collect(Collectors.toList());
+
+        List<Map<String,Object>> opts = options.stream()
+                .sorted(Comparator.comparingInt(this::safeOrder))
+                .map(this::toDto)
+                .collect(Collectors.toList());
+
+        List<Map<String,Object>> addOpts = addOptions.stream()
+                .sorted(Comparator.comparingInt(this::safeOrder))
+                .map(this::toDto)
+                .collect(Collectors.toList());
+
+        Map<String,Object> payload = new LinkedHashMap<>();
+        payload.put("messageCode", "NAV_SUCCESS");
+        payload.put("status", "SUCCESS");
+        payload.put("menus", menus);
+        payload.put("submenus", submenus);
+        payload.put("options", opts);
+        payload.put("additionalOptions", addOpts);
+
+        return payload;
+    }
+
+    // ---------- helpers ----------
+
+    private Map<String,Object> fail(String code, String message) {
+        Map<String,Object> m = new LinkedHashMap<>();
+        m.put("messageCode", code);
+        m.put("status", "FAIL");
+        m.put("message", message);
+        return m;
+    }
+
+    private String safeType(DepartmentFeature df) {
+        try { return df.getType(); } catch (Exception e) { return null; }
+    }
+
+    private int safeOrder(DepartmentFeature df) {
+        try { return df.getOrderBy(); } catch (Exception e) { return Integer.MAX_VALUE; }
+    }
+
+    // Minimal, robust DTO builder (works even if some getters don’t exist)
+    private Map<String,Object> toDto(DepartmentFeature df) {
+        Map<String,Object> m = new LinkedHashMap<>();
+        // id
+        m.put("id", invoke(df, "getId"));
+        // name/title
+        Object name = firstNonNull(
+                invoke(df, "getFeatureName"),
+                invoke(df, "getName"),
+                invoke(df, "getTitle")
+        );
+        m.put("name", name);
+        // url
+        m.put("url", safe(df, "getActionUrl"));
+        // icon (optional)
+        m.put("icon", safe(df, "getIcon"));
+        // type/order/parent
+        m.put("type", safe(df, "getType"));
+        m.put("order", invoke(df, "getOrderBy"));
+        m.put("parentId", firstNonNull(invoke(df, "getParentId"), invoke(df, "getParent")));
+        return m;
+    }
+
+    private Object firstNonNull(Object... arr) {
+        for (Object o : arr) if (o != null) return o;
+        return null;
+    }
+    private Object invoke(Object target, String method) {
+        try { return target.getClass().getMethod(method).invoke(target); }
+        catch (Exception e) { return null; }
+    }
+    private String safe(Object target, String method) {
+        Object o = invoke(target, method);
+        return (o == null ? null : String.valueOf(o));
+    }
+}
+
