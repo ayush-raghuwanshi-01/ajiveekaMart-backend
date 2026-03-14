@@ -27,7 +27,7 @@ stages:
     - script: |
         cd $(Build.SourcesDirectory)/aajiveekamart-web
         npm install
-        npm run build
+        npm run build:staging
       displayName: 'Build React Application'
 
     # 3. React ke build folder ko Spring Boot ke static folder mein copy karna
