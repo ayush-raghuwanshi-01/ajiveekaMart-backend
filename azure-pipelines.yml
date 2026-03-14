@@ -1,0 +1,58 @@
+trigger:
+- main
+
+resources:
+  repositories:
+  - repository: react_repo
+    type: git
+    name: "SRLM - Panchayat and Rural Development/aajiveekamart-web"
+  - repository: spring_repo
+    type: git
+    name: "SRLM - Panchayat and Rural Development/aajiveekamart"
+
+stages:
+- stage: Build
+  jobs:
+  - job: BuildJob
+    pool:
+      vmImage: 'ubuntu-latest'
+    steps:
+    
+    # 1. React Repo ko download (checkout) karna
+    - checkout: react_repo
+    - checkout: spring_repo
+      # self matlab main repo (spring boot wali)
+
+    # 2. React project build karna
+    - script: |
+        cd $(Build.SourcesDirectory)/aajiveekamart-web
+        npm install
+        npm run build
+      displayName: 'Build React Application'
+
+    # 3. React ke build folder ko Spring Boot ke static folder mein copy karna
+    - task: CopyFiles@2
+      displayName: 'Copy React Build to Spring Boot'
+      inputs:
+        SourceFolder: '$(Build.SourcesDirectory)/aajiveekamart-web/build'
+        Contents: '**'
+        TargetFolder: '$(Build.SourcesDirectory)/aajiveekamart/src/main/resources/static'
+
+    # 4. Spring Boot project ki WAR file banana
+    - task: Maven@4
+      displayName: 'Generate WAR File'
+      inputs:
+        mavenPomFile: '$(Build.SourcesDirectory)/aajiveekamart/pom.xml'
+        goals: 'clean package'
+        options: '-DskipTests'
+        publishJUnitResults: false
+        javaHomeOption: 'JDKVersion'
+        jdkVersionOption: '1.17'
+
+    # 5. WAR file ko Artifacts mein save karna taki Release pipeline use kar sake
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish Artifact'
+      inputs:
+        PathtoPublish: '$(Build.SourcesDirectory)/aajiveekamart/target'
+        ArtifactName: 'drop'
+        publishLocation: 'Container'
