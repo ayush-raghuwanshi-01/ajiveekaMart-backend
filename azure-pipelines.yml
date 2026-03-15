@@ -12,47 +12,59 @@ resources:
 
 stages:
 - stage: Build
+  displayName: 'Build and Package Stage'
   jobs:
   - job: BuildJob
+    displayName: 'Maven and Node Build Job'
     pool:
       vmImage: 'ubuntu-latest'
     steps:
     
-    # 1. React Repo ko download (checkout) karna
-    - checkout: react_repo
-    - checkout: spring_repo
-      # self matlab main repo (spring boot wali)
+    # Install Node.js tool to ensure environment consistency
+    - task: NodeTool@0
+      inputs:
+        versionSpec: '18.x'
+      displayName: 'Install Node.js'
 
-    # 2. React project build karna
+    # Checkout both repositories into designated subdirectories to avoid workspace conflicts
+    - checkout: react_repo
+      path: sethiya_workspace/frontend
+      displayName: 'Checkout Frontend Repository'
+      
+    - checkout: spring_repo
+      path: sethiya_workspace/backend
+      displayName: 'Checkout Backend Repository'
+
+    # Build the React application and generate production-ready static assets
     - script: |
-        cd $(Build.SourcesDirectory)/aajiveekamart-web
+        cd $(Build.SourcesDirectory)/sethiya_workspace/frontend
         npm install
         npm run build:staging
-      displayName: 'Build React Application'
+      displayName: 'Build React Application (Staging)'
 
-    # 3. React ke build folder ko Spring Boot ke static folder mein copy karna
+    # Transfer React build artifacts to the Spring Boot static resources directory
     - task: CopyFiles@2
-      displayName: 'Copy React Build to Spring Boot'
+      displayName: 'Sync Frontend Build to Spring Boot Static Folder'
       inputs:
-        SourceFolder: '$(Build.SourcesDirectory)/aajiveekamart-web/build'
+        SourceFolder: '$(Build.SourcesDirectory)/sethiya_workspace/frontend/build'
         Contents: '**'
-        TargetFolder: '$(Build.SourcesDirectory)/aajiveekamart/src/main/resources/static'
+        TargetFolder: '$(Build.SourcesDirectory)/sethiya_workspace/backend/src/main/resources/static'
 
-    # 4. Spring Boot project ki WAR file banana
+    # Compile Spring Boot application and package it into a WAR file
     - task: Maven@4
-      displayName: 'Generate WAR File'
+      displayName: 'Maven Package (Generate WAR)'
       inputs:
-        mavenPomFile: '$(Build.SourcesDirectory)/aajiveekamart/pom.xml'
+        mavenPomFile: '$(Build.SourcesDirectory)/sethiya_workspace/backend/pom.xml'
         goals: 'clean package'
         options: '-DskipTests'
         publishJUnitResults: false
         javaHomeOption: 'JDKVersion'
         jdkVersionOption: '1.17'
 
-    # 5. WAR file ko Artifacts mein save karna taki Release pipeline use kar sake
+    # Upload the generated WAR file as a Build Artifact for the Release Pipeline
     - task: PublishBuildArtifacts@1
-      displayName: 'Publish Artifact'
+      displayName: 'Publish Build Artifacts'
       inputs:
-        PathtoPublish: '$(Build.SourcesDirectory)/aajiveekamart/target'
+        PathtoPublish: '$(Build.SourcesDirectory)/sethiya_workspace/backend/target'
         ArtifactName: 'drop'
         publishLocation: 'Container'
