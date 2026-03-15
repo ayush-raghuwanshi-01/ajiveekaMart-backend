@@ -12,51 +12,51 @@ resources:
 
 stages:
 - stage: Build
-  displayName: 'Build and Package Stage'
   jobs:
   - job: BuildJob
     pool:
       vmImage: 'ubuntu-latest'
     steps:
-    
     - task: NodeTool@0
       inputs:
         versionSpec: '18.x'
       displayName: 'Install Node.js'
 
-    # Checkout folders directly under $(Build.SourcesDirectory)
+    # Checkout using simple folder names
     - checkout: react_repo
-      path: frontend
+      path: react_app
     - checkout: spring_repo
-      path: backend
+      path: spring_app
 
-    # Step 3: Build React
+    # Debug + Build
     - script: |
-        cd $(Build.SourcesDirectory)/frontend
+        echo "Current Directory: $(pwd)"
+        echo "Listing Agent Directory content:"
+        ls $(Agent.BuildDirectory)
+        
+        # Azure usually puts them here: $(Agent.BuildDirectory)/react_app
+        cd $(Agent.BuildDirectory)/react_app
         npm install
         npm run build:staging
       displayName: 'Build React Application'
 
-    # Step 4: Copy to Spring
     - task: CopyFiles@2
-      displayName: 'Sync React Build to Spring'
+      displayName: 'Copy Build to Spring'
       inputs:
-        SourceFolder: '$(Build.SourcesDirectory)/frontend/build'
+        SourceFolder: '$(Agent.BuildDirectory)/react_app/build'
         Contents: '**'
-        TargetFolder: '$(Build.SourcesDirectory)/backend/src/main/resources/static'
+        TargetFolder: '$(Agent.BuildDirectory)/spring_app/src/main/resources/static'
 
-    # Step 5: Maven Package
     - task: Maven@4
       displayName: 'Generate WAR'
       inputs:
-        mavenPomFile: '$(Build.SourcesDirectory)/backend/pom.xml'
+        mavenPomFile: '$(Agent.BuildDirectory)/spring_app/pom.xml'
         goals: 'clean package'
         options: '-DskipTests'
         jdkVersionOption: '1.17'
 
-    # Step 6: Publish
     - task: PublishBuildArtifacts@1
-      displayName: 'Publish Artifact'
+      displayName: 'Publish'
       inputs:
-        PathtoPublish: '$(Build.SourcesDirectory)/backend/target'
+        PathtoPublish: '$(Agent.BuildDirectory)/spring_app/target'
         ArtifactName: 'drop'
