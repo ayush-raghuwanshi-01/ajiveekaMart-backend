@@ -15,56 +15,48 @@ stages:
   displayName: 'Build and Package Stage'
   jobs:
   - job: BuildJob
-    displayName: 'Maven and Node Build Job'
     pool:
       vmImage: 'ubuntu-latest'
     steps:
     
-    # Install Node.js tool to ensure environment consistency
     - task: NodeTool@0
       inputs:
         versionSpec: '18.x'
       displayName: 'Install Node.js'
 
-    # Checkout both repositories into designated subdirectories to avoid workspace conflicts
+    # Checkout folders directly under $(Build.SourcesDirectory)
     - checkout: react_repo
-      path: sethiya_workspace/frontend
-      displayName: 'Checkout Frontend Repository'
-      
+      path: frontend
     - checkout: spring_repo
-      path: sethiya_workspace/backend
-      displayName: 'Checkout Backend Repository'
+      path: backend
 
-    # Build the React application and generate production-ready static assets
+    # Step 3: Build React
     - script: |
-        cd $(Build.SourcesDirectory)/sethiya_workspace/frontend
+        cd $(Build.SourcesDirectory)/frontend
         npm install
         npm run build:staging
-      displayName: 'Build React Application (Staging)'
+      displayName: 'Build React Application'
 
-    # Transfer React build artifacts to the Spring Boot static resources directory
+    # Step 4: Copy to Spring
     - task: CopyFiles@2
-      displayName: 'Sync Frontend Build to Spring Boot Static Folder'
+      displayName: 'Sync React Build to Spring'
       inputs:
-        SourceFolder: '$(Build.SourcesDirectory)/sethiya_workspace/frontend/build'
+        SourceFolder: '$(Build.SourcesDirectory)/frontend/build'
         Contents: '**'
-        TargetFolder: '$(Build.SourcesDirectory)/sethiya_workspace/backend/src/main/resources/static'
+        TargetFolder: '$(Build.SourcesDirectory)/backend/src/main/resources/static'
 
-    # Compile Spring Boot application and package it into a WAR file
+    # Step 5: Maven Package
     - task: Maven@4
-      displayName: 'Maven Package (Generate WAR)'
+      displayName: 'Generate WAR'
       inputs:
-        mavenPomFile: '$(Build.SourcesDirectory)/sethiya_workspace/backend/pom.xml'
+        mavenPomFile: '$(Build.SourcesDirectory)/backend/pom.xml'
         goals: 'clean package'
         options: '-DskipTests'
-        publishJUnitResults: false
-        javaHomeOption: 'JDKVersion'
         jdkVersionOption: '1.17'
 
-    # Upload the generated WAR file as a Build Artifact for the Release Pipeline
+    # Step 6: Publish
     - task: PublishBuildArtifacts@1
-      displayName: 'Publish Build Artifacts'
+      displayName: 'Publish Artifact'
       inputs:
-        PathtoPublish: '$(Build.SourcesDirectory)/sethiya_workspace/backend/target'
+        PathtoPublish: '$(Build.SourcesDirectory)/backend/target'
         ArtifactName: 'drop'
-        publishLocation: 'Container'
