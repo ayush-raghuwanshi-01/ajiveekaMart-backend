@@ -3,7 +3,7 @@ trigger:
 
 # Using the Local Windows Agent (Your Laptop)
 pool:
-  name: 'Default' 
+  name: 'StagingPool' 
 
 variables:
   # In paths ko apne agent ke folder structure ke hisaab se check kar lena
