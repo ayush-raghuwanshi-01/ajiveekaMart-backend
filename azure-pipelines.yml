@@ -1,5 +1,5 @@
 trigger:
-- main
+- none
 
 # Using the Local Windows Agent (Your Laptop)
 pool:
