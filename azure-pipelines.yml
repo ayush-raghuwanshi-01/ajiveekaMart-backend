@@ -6,8 +6,9 @@ pool:
   name: 'Default' 
 
 variables:
-  reactPath: '$(Agent.BuildDirectory)\react_app'
-  springPath: '$(Agent.BuildDirectory)\spring_app'
+  # In paths ko apne agent ke folder structure ke hisaab se check kar lena
+  reactPath: '$(Build.SourcesDirectory)\react_app'
+  springPath: '$(Build.SourcesDirectory)\spring_app'
 
 stages:
 - stage: Build_And_Deploy_Local
@@ -16,18 +17,18 @@ stages:
   - job: WindowsJob
     displayName: 'Windows Agent Build Job'
     steps:
-    # Step 1: Download source code from repositories
+    # Step 1: Checkout Code
     - checkout: self
       displayName: '1. Fetching Source Code'
 
-    # Step 2: Build the React Frontend application
+    # Step 2: Build React Frontend
     - powershell: |
         cd $(reactPath)
         npm install
         npm run build:staging
       displayName: '2. Build React Frontend'
 
-    # Step 3: Copy React production build to Spring Boot static resources
+    # Step 3: Copy React build to Spring static resources
     - task: CopyFiles@2
       displayName: '3. Integrate Frontend with Backend'
       inputs:
@@ -35,7 +36,17 @@ stages:
         Contents: '**'
         TargetFolder: '$(springPath)\src\main\resources\static'
 
-    # Step 4: Package the application into a WAR file using Maven
+    # --- NAYA STEP: STAGING CONFIG REPLACE ---
+    # Step 3.5: Replace Local properties with Staging properties
+    - task: CopyFiles@2
+      displayName: '3.5. Inject Staging Configuration'
+      inputs:
+        SourceFolder: '$(springPath)\config_files\staging'
+        Contents: 'application.properties'
+        TargetFolder: '$(springPath)\src\main\resources'
+        OverWrite: true
+
+    # Step 4: Package WAR (Ab koi -P profile dene ki zaroorat nahi)
     - task: Maven@4
       displayName: '4. Generate Executable WAR'
       inputs:
@@ -44,13 +55,12 @@ stages:
         options: '-DskipTests'
         jdkVersionOption: '1.17'
 
-    # Step 5: Transfer the generated WAR file to the Linux Staging Server via SSH
+    # Step 5: Transfer WAR to Linux Staging Server
     - task: CopyFilesOverSSH@0
       displayName: '5. Deploy to Staging Server via SSH'
       inputs:
-        sshEndpoint: 'Staging_SSH_Connection' # Ensure this matches your Service Connection name
+        sshEndpoint: 'Staging_SSH_Connection' 
         contents: '$(springPath)\target\*.war'
-        # Update this path to your actual Tomcat webapps directory on the Linux server
         targetFolder: '/tomcat8085/webapps' 
         readyTimeout: '30000'
         overwrite: true
