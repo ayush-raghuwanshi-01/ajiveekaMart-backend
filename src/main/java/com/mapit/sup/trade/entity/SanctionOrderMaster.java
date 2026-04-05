@@ -1,78 +1,89 @@
 package com.mapit.sup.trade.entity;
 
 import jakarta.persistence.*;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
+@Table(name = "sanction_order_master")
 public class SanctionOrderMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private String sanctionOrderNumber;
+    @Column(name = "sanction_order_number", nullable = false, unique = true)
+    private Long sanctionOrderNumber;
 
-    @Column(name = "order_item_id")
-    private Long orderItemId;
-
-    @Column(name = "order_id")
-    private Long orderId;
-
-    @Column(name = "order_no")
-    private String orderNo;
-
-    @Column(name = "sanction_order_status_id")
-    private Long sanctionOrderStatusId;
-
-    @Column(name = "shg_code")
-    private String shgCode;
-
-    @Column(name = "shg_name")
-    private String shgName;
-
-    @Column(name = "shg_mobile")
-    private String shgMobile;
-
-    @Column(name = "members_count")
-    private Long membersCount;
-
-    @Column(name = "psm_id")
-    private Long psmId;
-
-    @Column(name = "product_name")
-    private String productName;
-
-//    @Column(name = "hindi_name")
-//    private String hindiName;
-
-    @Column(name = "total_amount")
-    private BigDecimal totalAmount;
-
-    @Column(name = "state_id")
-    private Long stateId;
-
-    @Column(name = "district_id")
+    private Long warehouseId;
+    private Long schemeId;
+    private Integer paymentMode;
+    private Integer soType;
+    private Integer frequencyValue;
+    private Integer paymentYear;
+    private String categoryId;
+    private String subCategoryId;
     private Long districtId;
-
-    @Column(name = "block_id")
+    private Long stateId;
     private Long blockId;
+    private Integer totalOrderItems;
+    private Integer totalBeneficiaries;
+    private BigDecimal totalAmount;
+    private String localStatus;
+    private String pushStatus;
+    private String paymentStatus;
 
-    @Column(name = "date_created", insertable = false, updatable = false)
-    private LocalDateTime dateCreated;
+    private String requestXml;
+    private String unipayMessage;
+    private String responseJson;
+    private String remarks;
+    
+    @Column(length = 200)
+    private String unipayStatus;
 
-    @Column(name = "date_updated", insertable = false)
-    private LocalDateTime dateUpdated;
+    @Column(length = 1000)
+    private String lastValidationMessage;
 
-    //getter and setters
+    @Lob
+    private String plainRequestXml;
 
+    @Lob
+    private String encryptedRequestPayload;
 
-    public String getSanctionOrderNumber() {
-        return sanctionOrderNumber;
+    private String requestChecksum;
+
+    @Lob
+    private String unipayAckJson;
+
+    @Lob
+    private String unipayStatusJson;
+
+    @Lob
+    private String unipayResponseJson;
+
+    private LocalDateTime pushedAt;
+    private LocalDateTime lastStatusSyncAt;
+    private LocalDateTime lastResponseSyncAt;
+    private String createdBy;
+    private LocalDateTime createdAt;
+    private String modifiedBy;
+    private LocalDateTime modifiedAt;
+    private Boolean isActive;
+
+    @PrePersist
+    public void prePersist() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+        if (isActive == null) {
+            isActive = Boolean.TRUE;
+        }
     }
 
-    public void setSanctionOrderNumber(String sanctionOrderNumber) {
-        this.sanctionOrderNumber = sanctionOrderNumber;
+    @PreUpdate
+    public void preUpdate() {
+        modifiedAt = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -83,108 +94,76 @@ public class SanctionOrderMaster {
         this.id = id;
     }
 
-    public Long getOrderItemId() {
-        return orderItemId;
+    public Long getSanctionOrderNumber() {
+        return sanctionOrderNumber;
     }
 
-    public void setOrderItemId(Long orderItemId) {
-        this.orderItemId = orderItemId;
+    public void setSanctionOrderNumber(Long sanctionOrderNumber) {
+        this.sanctionOrderNumber = sanctionOrderNumber;
     }
 
-    public Long getOrderId() {
-        return orderId;
+    public Long getWarehouseId() {
+        return warehouseId;
     }
 
-    public void setOrderId(Long orderId) {
-        this.orderId = orderId;
+    public void setWarehouseId(Long warehouseId) {
+        this.warehouseId = warehouseId;
     }
 
-    public String getOrderNo() {
-        return orderNo;
+    public Long getSchemeId() {
+        return schemeId;
     }
 
-    public void setOrderNo(String orderNo) {
-        this.orderNo = orderNo;
+    public void setSchemeId(Long schemeId) {
+        this.schemeId = schemeId;
     }
 
-    public Long getSanctionOrderStatusId() {
-        return sanctionOrderStatusId;
+    public Integer getPaymentMode() {
+        return paymentMode;
     }
 
-    public void setSanctionOrderStatusId(Long sanctionOrderStatusId) {
-        this.sanctionOrderStatusId = sanctionOrderStatusId;
+    public void setPaymentMode(Integer paymentMode) {
+        this.paymentMode = paymentMode;
     }
 
-    public String getShgCode() {
-        return shgCode;
+    public Integer getSoType() {
+        return soType;
     }
 
-    public void setShgCode(String shgCode) {
-        this.shgCode = shgCode;
+    public void setSoType(Integer soType) {
+        this.soType = soType;
     }
 
-    public String getShgName() {
-        return shgName;
+    public Integer getFrequencyValue() {
+        return frequencyValue;
     }
 
-    public void setShgName(String shgName) {
-        this.shgName = shgName;
+    public void setFrequencyValue(Integer frequencyValue) {
+        this.frequencyValue = frequencyValue;
     }
 
-    public String getShgMobile() {
-        return shgMobile;
+    public Integer getPaymentYear() {
+        return paymentYear;
     }
 
-    public void setShgMobile(String shgMobile) {
-        this.shgMobile = shgMobile;
+    public void setPaymentYear(Integer paymentYear) {
+        this.paymentYear = paymentYear;
     }
 
-    public Long getMembersCount() {
-        return membersCount;
+    public String getCategoryId() {
+        return categoryId;
     }
 
-    public void setMembersCount(Long membersCount) {
-        this.membersCount = membersCount;
+    public void setCategoryId(String categoryId) {
+        this.categoryId = categoryId;
     }
 
-    public Long getPsmId() {
-        return psmId;
+    public String getSubCategoryId() {
+        return subCategoryId;
     }
 
-    public void setPsmId(Long psmId) {
-        this.psmId = psmId;
-    }
-
-    public String getProductName() {
-        return productName;
-    }
-
-    public void setProductName(String productName) {
-        this.productName = productName;
-    }
-
-//    public String getHindiName() {
-//        return hindiName;
-//    }
-//
-//    public void setHindiName(String hindiName) {
-//        this.hindiName = hindiName;
-//    }
-
-    public BigDecimal getTotalAmount() {
-        return totalAmount;
-    }
-
-    public void setTotalAmount(BigDecimal totalAmount) {
-        this.totalAmount = totalAmount;
-    }
-
-    public Long getStateId() {
-        return stateId;
-    }
-
-    public void setStateId(Long stateId) {
-        this.stateId = stateId;
+    public void setSubCategoryId(String subCategoryId) {
+        this.subCategoryId = subCategoryId;
     }
 
     public Long getDistrictId() {
@@ -195,6 +174,14 @@ public class SanctionOrderMaster {
         this.districtId = districtId;
     }
 
+    public Long getStateId() {
+        return stateId;
+    }
+
+    public void setStateId(Long stateId) {
+        this.stateId = stateId;
+    }
+
     public Long getBlockId() {
         return blockId;
     }
@@ -203,19 +190,212 @@ public class SanctionOrderMaster {
         this.blockId = blockId;
     }
 
-    public LocalDateTime getDateCreated() {
-        return dateCreated;
+    public Integer getTotalOrderItems() {
+        return totalOrderItems;
     }
 
-    public void setDateCreated(LocalDateTime dateCreated) {
-        this.dateCreated = dateCreated;
+    public void setTotalOrderItems(Integer totalOrderItems) {
+        this.totalOrderItems = totalOrderItems;
     }
 
-    public LocalDateTime getDateUpdated() {
-        return dateUpdated;
+    public Integer getTotalBeneficiaries() {
+        return totalBeneficiaries;
     }
 
-    public void setDateUpdated(LocalDateTime dateUpdated) {
-        this.dateUpdated = dateUpdated;
+    public void setTotalBeneficiaries(Integer totalBeneficiaries) {
+        this.totalBeneficiaries = totalBeneficiaries;
     }
+
+    public BigDecimal getTotalAmount() {
+        return totalAmount;
+    }
+
+    public void setTotalAmount(BigDecimal totalAmount) {
+        this.totalAmount = totalAmount;
+    }
+
+    public String getLocalStatus() {
+        return localStatus;
+    }
+
+    public void setLocalStatus(String localStatus) {
+        this.localStatus = localStatus;
+    }
+
+    public String getPushStatus() {
+        return pushStatus;
+    }
+
+    public void setPushStatus(String pushStatus) {
+        this.pushStatus = pushStatus;
+    }
+
+    public String getPaymentStatus() {
+        return paymentStatus;
+    }
+
+    public void setPaymentStatus(String paymentStatus) {
+        this.paymentStatus = paymentStatus;
+    }
+
+    public String getUnipayStatus() {
+        return unipayStatus;
+    }
+
+    public void setUnipayStatus(String unipayStatus) {
+        this.unipayStatus = unipayStatus;
+    }
+
+    public String getLastValidationMessage() {
+        return lastValidationMessage;
+    }
+
+    public void setLastValidationMessage(String lastValidationMessage) {
+        this.lastValidationMessage = lastValidationMessage;
+    }
+
+    public String getPlainRequestXml() {
+        return plainRequestXml;
+    }
+
+    public void setPlainRequestXml(String plainRequestXml) {
+        this.plainRequestXml = plainRequestXml;
+    }
+
+    public String getEncryptedRequestPayload() {
+        return encryptedRequestPayload;
+    }
+
+    public void setEncryptedRequestPayload(String encryptedRequestPayload) {
+        this.encryptedRequestPayload = encryptedRequestPayload;
+    }
+
+    public String getRequestChecksum() {
+        return requestChecksum;
+    }
+
+    public void setRequestChecksum(String requestChecksum) {
+        this.requestChecksum = requestChecksum;
+    }
+
+    public String getUnipayAckJson() {
+        return unipayAckJson;
+    }
+
+    public void setUnipayAckJson(String unipayAckJson) {
+        this.unipayAckJson = unipayAckJson;
+    }
+
+    public String getUnipayStatusJson() {
+        return unipayStatusJson;
+    }
+
+    public void setUnipayStatusJson(String unipayStatusJson) {
+        this.unipayStatusJson = unipayStatusJson;
+    }
+
+    public String getUnipayResponseJson() {
+        return unipayResponseJson;
+    }
+
+    public void setUnipayResponseJson(String unipayResponseJson) {
+        this.unipayResponseJson = unipayResponseJson;
+    }
+
+    public LocalDateTime getPushedAt() {
+        return pushedAt;
+    }
+
+    public void setPushedAt(LocalDateTime pushedAt) {
+        this.pushedAt = pushedAt;
+    }
+
+    public LocalDateTime getLastStatusSyncAt() {
+        return lastStatusSyncAt;
+    }
+
+    public void setLastStatusSyncAt(LocalDateTime lastStatusSyncAt) {
+        this.lastStatusSyncAt = lastStatusSyncAt;
+    }
+
+    public LocalDateTime getLastResponseSyncAt() {
+        return lastResponseSyncAt;
+    }
+
+    public void setLastResponseSyncAt(LocalDateTime lastResponseSyncAt) {
+        this.lastResponseSyncAt = lastResponseSyncAt;
+    }
+
+    public String getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(String createdBy) {
+        this.createdBy = createdBy;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public String getModifiedBy() {
+        return modifiedBy;
+    }
+
+    public void setModifiedBy(String modifiedBy) {
+        this.modifiedBy = modifiedBy;
+    }
+
+    public LocalDateTime getModifiedAt() {
+        return modifiedAt;
+    }
+
+    public void setModifiedAt(LocalDateTime modifiedAt) {
+        this.modifiedAt = modifiedAt;
+    }
+
+    public Boolean getIsActive() {
+        return isActive;
+    }
+
+    public void setIsActive(Boolean active) {
+        isActive = active;
+    }
+
+	public String getRequestXml() {
+		return requestXml;
+	}
+
+	public void setRequestXml(String requestXml) {
+		this.requestXml = requestXml;
+	}
+
+	public String getUnipayMessage() {
+		return unipayMessage;
+	}
+
+	public void setUnipayMessage(String unipayMessage) {
+		this.unipayMessage = unipayMessage;
+	}
+
+	public String getResponseJson() {
+		return responseJson;
+	}
+
+	public void setResponseJson(String responseJson) {
+		this.responseJson = responseJson;
+	}
+
+	public String getRemarks() {
+		return remarks;
+	}
+
+	public void setRemarks(String remarks) {
+		this.remarks = remarks;
+	}
+    
 }

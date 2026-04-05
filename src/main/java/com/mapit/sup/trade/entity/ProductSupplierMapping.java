@@ -107,6 +107,19 @@ public class ProductSupplierMapping extends Auditable implements Serializable {
 	@Column(name="remark_by_state")
 	private String remarkByState;
 	
+	@Column(name = "financial_year_id")
+	private Integer financialYearId;
+	
+	
+	
+	public Integer getFinancialYearId() {
+		return financialYearId;
+	}
+
+	public void setFinancialYearId(Integer financialYearId) {
+		this.financialYearId = financialYearId;
+	}
+
 	public String getRemarkByBlock() {
 		return remarkByBlock;
 	}

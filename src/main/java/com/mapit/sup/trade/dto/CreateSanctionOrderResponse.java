@@ -1,26 +1,18 @@
 package com.mapit.sup.trade.dto;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 public class CreateSanctionOrderResponse {
 
-    private int membersCount;
     private boolean success;
     private String message;
-    private Integer sanctionOrderNumber;
-
-
-
-
-   // private List<String> createdSanctionedNumbersList;
-
-    public int getMembersCount() {
-        return membersCount;
-    }
-
-    public void setMembersCount(int membersCount) {
-        this.membersCount = membersCount;
-    }
+    private Long sanctionOrderNumber;
+    private Integer orderItemsCount;
+    private Integer membersCount;
+    private BigDecimal totalAmount;
+    private List<String> warnings = new ArrayList<>();
 
     public boolean isSuccess() {
         return success;
@@ -38,11 +30,43 @@ public class CreateSanctionOrderResponse {
         this.message = message;
     }
 
-    public Integer getSanctionOrderNumber() {
+    public Long getSanctionOrderNumber() {
         return sanctionOrderNumber;
     }
 
-    public void setSanctionOrderNumber(Integer sanctionOrderNumber) {
+    public void setSanctionOrderNumber(Long sanctionOrderNumber) {
         this.sanctionOrderNumber = sanctionOrderNumber;
+    }
+
+    public Integer getOrderItemsCount() {
+        return orderItemsCount;
+    }
+
+    public void setOrderItemsCount(Integer orderItemsCount) {
+        this.orderItemsCount = orderItemsCount;
+    }
+
+    public Integer getMembersCount() {
+        return membersCount;
+    }
+
+    public void setMembersCount(Integer membersCount) {
+        this.membersCount = membersCount;
+    }
+
+    public BigDecimal getTotalAmount() {
+        return totalAmount;
+    }
+
+    public void setTotalAmount(BigDecimal totalAmount) {
+        this.totalAmount = totalAmount;
+    }
+
+    public List<String> getWarnings() {
+        return warnings;
+    }
+
+    public void setWarnings(List<String> warnings) {
+        this.warnings = warnings;
     }
 }

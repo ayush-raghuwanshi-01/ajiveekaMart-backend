@@ -12,7 +12,7 @@ import com.mapit.sup.trade.entity.Warehouse;
 public interface WarehouseService {
 WarehouseDTO create(WarehouseDTO dto);
 WarehouseDTO get(Long id);
-ApiPage<WarehouseDTO> list(Integer districtId, Integer blockId, int page, int size);
+ApiPage<WarehouseDTO> list(Integer districtId, Integer blockId, int page, int size, Long warehouseId);
 
 //******************************rakesh***************************
    List<WarehouseSaleReportDto> getWarehouseWiseSaleReport();

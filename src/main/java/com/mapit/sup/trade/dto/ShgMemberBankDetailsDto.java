@@ -1,33 +1,35 @@
 package com.mapit.sup.trade.dto;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-
-import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
 public class ShgMemberBankDetailsDto {
-
 
     private String shgMemberCode;
     private String memberName;
     private String gender;
     private String socialCategory;
-
     private String accountNumber;
     private String bankName;
     private String branchName;
     private String ifscCode;
-
-
-    //Getter and setters
-
+    private String mobileNo;
+    private String emailId;
+    private String address;
+    private boolean valid = true;
+    private List<String> validationErrors = new ArrayList<>();
 
     public ShgMemberBankDetailsDto() {
     }
 
-    public ShgMemberBankDetailsDto(String shgMemberCode, String memberName, String gender, String socialCategory, String accountNumber, String bankName, String branchName, String ifscCode) {
+    public ShgMemberBankDetailsDto(String shgMemberCode,
+                                   String memberName,
+                                   String gender,
+                                   String socialCategory,
+                                   String accountNumber,
+                                   String bankName,
+                                   String branchName,
+                                   String ifscCode) {
         this.shgMemberCode = shgMemberCode;
         this.memberName = memberName;
         this.gender = gender;
@@ -61,7 +63,6 @@ public class ShgMemberBankDetailsDto {
     public void setGender(String gender) {
         this.gender = gender;
     }
-
 
     public String getSocialCategory() {
         return socialCategory;
@@ -101,5 +102,45 @@ public class ShgMemberBankDetailsDto {
 
     public void setIfscCode(String ifscCode) {
         this.ifscCode = ifscCode;
+    }
+
+    public String getMobileNo() {
+        return mobileNo;
+    }
+
+    public void setMobileNo(String mobileNo) {
+        this.mobileNo = mobileNo;
+    }
+
+    public String getEmailId() {
+        return emailId;
+    }
+
+    public void setEmailId(String emailId) {
+        this.emailId = emailId;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public boolean isValid() {
+        return valid;
+    }
+
+    public void setValid(boolean valid) {
+        this.valid = valid;
+    }
+
+    public List<String> getValidationErrors() {
+        return validationErrors;
+    }
+
+    public void setValidationErrors(List<String> validationErrors) {
+        this.validationErrors = validationErrors;
     }
 }

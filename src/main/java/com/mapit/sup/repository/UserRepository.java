@@ -12,45 +12,40 @@ import org.springframework.data.repository.query.Param;
 
 import com.mapit.sup.entity.Users;
 
+public interface UserRepository extends JpaRepository<Users, Long> {
 
-
-public interface UserRepository  extends JpaRepository<Users, Long> {
-    
 	Users findByMobileNo(String mobileNo);
-	
+
 	Users findByEmailId(String emailId);
-	
+
 	Users findByEmailIdAndStatus(String emailId, String status);
-	
+
 	Users findByUsernameAndStatus(String username, String status);
-	
+
 	Users findByUsernameAndStatusNot(String username, String status);
-	
+
 	Page<Users> findByNameContainingAndStatusNotIn(Pageable pageable, String name, String[] status);
-	
+
 	Page<Users> findByStatusNotIn(Pageable pageable, String[] status);
-	
+
 	long countByStatusNotIn(String[] status);
-	
+
 	Users findByEmailIdAndStatusNot(String emailId, String status);
-	
+
 	Users findByIdAndVerificationRandomString(Long id, String verificationRandomString);
 
-	
 	@Query("from Users u where (u.name like %:name%) and (u.status = COALESCE(:status,u.status) "
 			+ "and (u.username = COALESCE(:username,u.username)) and (u.emailId= COALESCE( :emailId, u.emailId)))")
-	Page<Users> findByNameContainingAndStatusAndUsernameAndEmailId(Pageable pageable, 
-			@Param("name")String name, @Param("status")String status, 
-			@Param("username")String username, @Param("emailId")String emailId);
+	Page<Users> findByNameContainingAndStatusAndUsernameAndEmailId(Pageable pageable,
+			@Param("name") String name, @Param("status") String status,
+			@Param("username") String username, @Param("emailId") String emailId);
 
 	@Query("from Users u where u.status = COALESCE(:status,u.status) "
 			+ "and (u.username = COALESCE(:username,u.username)) and (u.emailId= COALESCE(:emailId, u.emailId))")
-	Page<Users> findByStatusAndUsernameAndEmailId(Pageable pageable, 
-			@Param("status")String status, @Param("username")String username, @Param("emailId")String emailId);
+	Page<Users> findByStatusAndUsernameAndEmailId(Pageable pageable,
+			@Param("status") String status, @Param("username") String username, @Param("emailId") String emailId);
 
 	List<Users> findByMobileNoAndStatus(String mobileNo, String status);
-
-	// Users findById(Long mobileNo);
 
 	Optional<Users> findById(Long id);
 
@@ -59,26 +54,24 @@ public interface UserRepository  extends JpaRepository<Users, Long> {
 	Users findById(String approvedBy);
 
 	List<Users> findByUsernameOrMobileNo(String userName, String mobileNo);
-		
+
 	@Query("from Users u where 1=1 and id in(1153,1155) ")
 	List<Users> getUsersPasssowrdSet();
-	
-	Users findByTokenId(String tokenId);
-	Users findByTokenIdAndTokenGeneratedOn(String tokenId,Date tokenGeneratedDate);
 
-	
+	Users findByTokenId(String tokenId);
+
+	Users findByTokenIdAndTokenGeneratedOn(String tokenId, Date tokenGeneratedDate);
 
 	Users findByUsername(String myId);
-	
-	//******************rakesh*************************
-		Long countByStatus(String status);
-		
 
-		@Query("SELECT COUNT(u.id) FROM Users u")
-		Long getTotalUsers();
-		
-		
-		@Query(value = "SELECT d.demography_name_eng AS districtName, COUNT(u.id) AS districtActiveUsers, (SELECT COUNT(u_total.id) FROM USERS u_total JOIN demography d_total ON u_total.DISTRICT = d_total.demographyid WHERE u_total.status = 'ACTIVE' AND d_total.parentdemographyid <> 0) AS grandTotalActiveUsers, ROUND((COUNT(u.id) * 1.0 / (SELECT COUNT(u_total.id) FROM USERS u_total JOIN demography d_total ON u_total.DISTRICT = d_total.demographyid WHERE u_total.status = 'ACTIVE' AND d_total.parentdemographyid <> 0)) * 100, 2) AS contributionPercentage FROM USERS u JOIN demography d ON u.DISTRICT = d.demographyid WHERE u.status = 'ACTIVE' AND d.parentdemographyid <> 0 GROUP BY d.demography_name_eng, d.demographyid ORDER BY contributionPercentage DESC", nativeQuery = true)
-		List<Object[]> findDistrictContributionRawData();
-	
+	Long countByStatus(String status);
+
+	@Query("SELECT COUNT(u.id) FROM Users u")
+	Long getTotalUsers();
+
+	@Query(value = "SELECT d.demography_name_eng AS districtName, COUNT(u.id) AS districtActiveUsers, (SELECT COUNT(u_total.id) FROM USERS u_total JOIN demography d_total ON u_total.DISTRICT = d_total.demographyid WHERE u_total.status = 'ACTIVE' AND d_total.parentdemographyid <> 0) AS grandTotalActiveUsers, ROUND((COUNT(u.id) * 1.0 / (SELECT COUNT(u_total.id) FROM USERS u_total JOIN demography d_total ON u_total.DISTRICT = d_total.demographyid WHERE u_total.status = 'ACTIVE' AND d_total.parentdemographyid <> 0)) * 100, 2) AS contributionPercentage FROM USERS u JOIN demography d ON u.DISTRICT = d.demographyid WHERE u.status = 'ACTIVE' AND d.parentdemographyid <> 0 GROUP BY d.demography_name_eng, d.demographyid ORDER BY contributionPercentage DESC", nativeQuery = true)
+	List<Object[]> findDistrictContributionRawData();
+
+	@Query("from Users u where u.username = :username and upper(coalesce(u.status,'ACTIVE')) = 'ACTIVE'")
+	Users findActiveByUsername(@Param("username") String username);
 }

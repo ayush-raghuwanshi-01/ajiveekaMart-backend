@@ -206,7 +206,7 @@ public class UniPayPaymentController {
 							 
 							 String mobileNo = cxBean.get().getMobileNo();
 							 String userName = cxBean.get().getFirstName();
-							 String orderNo = String.valueOf(orderId);
+							 String orderNo = String.valueOf(order.getOrderNumber());
 							 log.info("mob: {}", mobileNo);
 							 log.info("userName: {}", userName);
 							 log.info("orderNo: {}", orderNo);

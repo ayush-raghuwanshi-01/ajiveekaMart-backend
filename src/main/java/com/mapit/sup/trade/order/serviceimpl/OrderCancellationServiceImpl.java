@@ -269,7 +269,7 @@ public class OrderCancellationServiceImpl implements OrderCancellationService {
 				
 				String mobileNo = cxBean.get().getMobileNo();
 				String userName = cxBean.get().getFirstName();
-				String orderNo = String.valueOf(req.getOrderId());
+				String orderNo = String.valueOf(order.getOrderNumber());
 				log.info("mob: {}", mobileNo);
 				log.info("userName: {}", userName);
 				log.info("orderNo: {}", orderNo);
@@ -362,7 +362,7 @@ public class OrderCancellationServiceImpl implements OrderCancellationService {
 		// Cancel each requested item
 		List<ItemCancelDetail> items = req.getItems();
 		
-		
+		String cancelledItemNameAndId = null;
 					/////harish---------
 				BigDecimal subtotalDeduct = BigDecimal.ZERO;
 				BigDecimal discountDeduct = BigDecimal.ZERO;
@@ -472,6 +472,11 @@ public class OrderCancellationServiceImpl implements OrderCancellationService {
 					item.setItemStatus(cancelledStatus);
 					item.setUpdatedAt(LocalDateTime.now());
 					orderItemRepository.save(item);
+					
+					String itemName = item.getProductName();
+					Long itemId = item.getOrderItemId();
+
+					cancelledItemNameAndId = itemName + " (Order Item id -" + itemId + ")";
 
 				} catch (Exception itemEx) {
 					logger.error("Failed to cancel item {} in order {}: {}", d.getOrderItemId(), orderId,
@@ -511,7 +516,34 @@ public class OrderCancellationServiceImpl implements OrderCancellationService {
 
 		order.setUpdatedAt(LocalDateTime.now());
 		orderRepository.save(order);
+		
+		/////////whatsapp sms////////// 
+		if (cancelledItemNameAndId != null) {
 
+		    Optional<Customer> cxBean = customerRepository.findByUsersId(order.getUserId());
+
+		    if (cxBean.isPresent()) {
+
+		        String mobileNo = cxBean.get().getMobileNo();
+		        String userName = cxBean.get().getFirstName();
+
+		        logger.info(
+		            "sendWhatsappMessage CALLED | event={} | mobile={} | vars={}",
+		            WhatsappEvent.ORDER_CANCELLED,
+		            mobileNo,
+		            Arrays.asList(userName, cancelledItemNameAndId)
+		        );
+
+		        sendWhatsappMessageNotifications.sendWhatsappMessage(
+		            WhatsappEvent.ORDER_CANCELLED,
+		            "en",
+		            mobileNo,
+		            Arrays.asList(userName, cancelledItemNameAndId)
+		        );
+		    }
+		}
+		
+		
 		// Update Invoice data 
 		if (invoice != null) {
 

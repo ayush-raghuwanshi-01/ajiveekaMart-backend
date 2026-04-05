@@ -53,16 +53,16 @@ public class SaleServiceImpl implements SaleService {
 
         String sql =  
                         "SELECT c.name AS category_name, " +
-                        "COUNT(oi.order_item_id) AS total_orders, " +
-                        "ROUND((COUNT(oi.order_item_id) * 100.0 / " +
+                        "COUNT(o.order_item_id) AS total_orders, " +
+                        "ROUND((COUNT(o.order_item_id) * 100.0 / " +
                         "      (SELECT COUNT(*) FROM tbl_order_items WHERE item_status_id IN (2,6))), 2) AS percentage " +
-                        "FROM tbl_order_items oi " +
-                        "LEFT JOIN tbl_shg_registration_details shg ON oi.seller_id = shg.shg_group_code " +
+                        "FROM tbl_order_items o " +
+                        "LEFT JOIN tbl_shg_registration_details shg ON o.seller_id = shg.shg_group_code " +
                         "LEFT JOIN demography d ON shg.district_id = d.demographyid " +
                         "LEFT JOIN demography dm ON shg.block_id = dm.demographyid " +
-                        "JOIN trade_product_master pm ON oi.product_id = pm.id " +
+                        "JOIN trade_product_master pm ON o.product_id = pm.id " +
                         "JOIN trade_category c ON pm.category_id = c.id " +
-                        "WHERE oi.item_status_id IN (2,6) " +
+                        "WHERE o.item_status_id IN (2,6) " +
                         compQuery + " " +
                         "GROUP BY c.name " +
                         "ORDER BY total_orders DESC";

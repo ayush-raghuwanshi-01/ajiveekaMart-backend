@@ -39,7 +39,8 @@ public class ShgRegistrationReportRepository {
         sql.append("   sr.shg_group_name AS shgName, ");
         sql.append("   d_dist.demography_name_eng AS district, ");
         sql.append("   d_blk.demography_name_eng AS block, ");
-        sql.append("   sr.registration_date AS registrationDate, ");
+        //sql.append("   sr.registration_date AS registrationDate, ");
+        sql.append(" DATE(sr.registration_date) AS registrationDate, ");
         sql.append("   sr.mobile_holder_name AS contactPerson, ");
         sql.append("   COALESCE(sr.mobile_no, sr.alt_mobile_no) AS mobileNumber, ");
 
@@ -61,9 +62,10 @@ public class ShgRegistrationReportRepository {
         sql.append(" FROM tbl_shg_registration_details sr ");
         sql.append(" LEFT JOIN demography d_dist ON sr.district_id = d_dist.demographyid");
         sql.append(" LEFT JOIN demography d_blk ON sr.block_id = d_blk.demographyid");
-        sql.append(" LEFT JOIN (SELECT supplier_id, COUNT(*) AS total_products_published FROM trade_product_supplier_mapping GROUP BY supplier_id) prod ON prod.supplier_id = sr.shg_group_code ");
+        //sql.append(" LEFT JOIN (SELECT supplier_id, COUNT(*) AS total_products_published FROM trade_product_supplier_mapping GROUP BY supplier_id) prod ON prod.supplier_id = sr.shg_group_code ");
+        sql.append(" LEFT JOIN (SELECT supplier_id, COUNT(*) AS total_products_published FROM trade_product_supplier_mapping WHERE status = '7' GROUP BY supplier_id) prod ON prod.supplier_id = sr.shg_group_code ");
         //sql.append(" LEFT JOIN (SELECT seller_id, COUNT(*) AS total_orders_received, SUM(total_price) AS total_revenue FROM tbl_order_items GROUP BY seller_id) ord ON ord.seller_id = sr.shg_group_code ");
-        sql.append(" LEFT JOIN (SELECT seller_id, COUNT(*) AS total_orders_received FROM tbl_order_items GROUP BY seller_id) ord ON ord.seller_id = sr.shg_group_code ");
+        sql.append(" LEFT JOIN (SELECT seller_id, COUNT(*) AS total_orders_received FROM tbl_order_items where item_status_id in(2,6) GROUP BY seller_id) ord ON ord.seller_id = sr.shg_group_code ");
         sql.append(" LEFT JOIN (SELECT seller_id,  SUM(total_price) AS total_revenue FROM tbl_order_items where item_status_id in (2,6) GROUP BY seller_id) ordi ON ordi.seller_id = sr.shg_group_code ");
         sql.append(" WHERE 1=1 ");
        //****************************************************** 
@@ -118,8 +120,9 @@ public class ShgRegistrationReportRepository {
         countSql.append("SELECT COUNT(*) FROM tbl_shg_registration_details sr ");
         countSql.append(" LEFT JOIN demography d_dist ON sr.district_id = d_dist.demographyid ");
         countSql.append(" LEFT JOIN demography d_blk ON sr.block_id = d_blk.demographyid ");
-        countSql.append(" LEFT JOIN (SELECT supplier_id, COUNT(*) AS total_products_published FROM trade_product_supplier_mapping GROUP BY supplier_id) prod ON prod.supplier_id = sr.shg_group_code ");
-        countSql.append(" LEFT JOIN (SELECT seller_id, COUNT(*) AS total_orders_received, SUM(total_price) AS total_revenue FROM tbl_order_items GROUP BY seller_id) ord ON ord.seller_id = sr.shg_group_code ");
+        //countSql.append(" LEFT JOIN (SELECT supplier_id, COUNT(*) AS total_products_published FROM trade_product_supplier_mapping GROUP BY supplier_id) prod ON prod.supplier_id = sr.shg_group_code ");
+        countSql.append(" LEFT JOIN (SELECT supplier_id, COUNT(*) AS total_products_published FROM trade_product_supplier_mapping WHERE status = '7' GROUP BY supplier_id) prod ON prod.supplier_id = sr.shg_group_code ");
+        countSql.append(" LEFT JOIN (SELECT seller_id, COUNT(*) AS total_orders_received, SUM(total_price) AS total_revenue FROM tbl_order_items where item_status_id in (2,6) GROUP BY seller_id) ord ON ord.seller_id = sr.shg_group_code ");
         countSql.append(" WHERE 1=1 ");
         
         //**************************************************

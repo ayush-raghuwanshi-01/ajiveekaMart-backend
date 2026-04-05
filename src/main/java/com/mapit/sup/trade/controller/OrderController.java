@@ -14,11 +14,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import com.mapit.sup.repository.UserDepartmentRepository;
 import com.mapit.sup.trade.dto.ApiResponse;
 import com.mapit.sup.trade.dto.OrderResponseDTO;
 import com.mapit.sup.trade.entity.Order;
 import com.mapit.sup.trade.entity.OrderItem;
+import com.mapit.sup.trade.repository.WarehouseRepository;
 import com.mapit.sup.trade.service.OrderService;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * 
@@ -27,6 +33,12 @@ import com.mapit.sup.trade.service.OrderService;
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController {
+	
+	@Autowired
+	UserDepartmentRepository userDepartmentRepository;
+	
+	@Autowired
+	WarehouseRepository warehouseRepository;
 
 	public static final Logger logger = LoggerFactory.getLogger(OrderController.class);
 
@@ -245,6 +257,104 @@ public class OrderController {
 		return response;
 	}
 
+	//****************************getallorderitems*********************************
+	@GetMapping("/getAllOrderItems")
+	public Map<String, Object> getAllOrderItems(@RequestParam Map<String, String> params,HttpServletRequest request) {
+		logger.info("getAllOrders called");
+		
+		String userIdStr = params.getOrDefault("userId", "").trim();
+	    String role = params.getOrDefault("role", "").trim();
+	    
+	    logger.info("user id is {}", userIdStr);
+	    logger.info("user role is {}", role);
+	    
+	    Long userId = null;
+	    if (!userIdStr.isEmpty()) {
+	        userId = Long.parseLong(userIdStr);
+	    }
+        
+	    Long officeId= userDepartmentRepository.findOfficeIdByUserId(userId);
+	    logger.info("user office id is {}", officeId);
+	    
+	    Long warehouseId = warehouseRepository.findWarehouseIdbyOfficeId(officeId);
+	    logger.info("warehouse id is {}", warehouseId);
+	
+
+	    String search = params.getOrDefault("sSearch", "").trim();
+		String orderStatus = params.getOrDefault("orderStatus", "");
+		String itemStatus = params.getOrDefault("itemStatus", "");
+		
+		int start = Integer.parseInt(params.getOrDefault("iDisplayStart", "0"));
+		int length = Integer.parseInt(params.getOrDefault("iDisplayLength", "10"));
+
+		
+		System.out.println(orderStatus + "," + itemStatus);
+
+		List<OrderItem> allOrders = orderService.getAllOrderItems(warehouseId);
+		if (allOrders == null) {
+			allOrders = new ArrayList<>();
+		}
+
+		
+		// =============================
+		// 1️⃣ Filter by orderStatus AND itemStatus AND search
+		// =============================
+		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+		List<OrderItem> filteredItems = allOrders.stream()
+		    .filter(item ->
+		        // Order Status Filter
+		        (orderStatus == null || orderStatus.isEmpty() ||
+		            (item.getOrder().getOrderStatus() != null &&
+		             String.valueOf(item.getOrder().getOrderStatus().getStatusId()).equals(orderStatus)))
+		        &&
+		        // Item Status Filter
+		        (itemStatus == null || itemStatus.isEmpty() ||
+		            (item.getItemStatus() != null &&
+		             String.valueOf(item.getItemStatus().getStatusId()).equals(itemStatus)))
+		        &&
+		        // Search Filter
+		        (search == null || search.isEmpty() ||
+		            String.valueOf(item.getOrder().getOrderId()).contains(search) ||
+		            item.getOrder().getOrderNumber().toLowerCase().contains(search.toLowerCase()) ||
+		            (item.getProductName() != null &&
+		             item.getProductName().toLowerCase().contains(search.toLowerCase())) ||
+		            item.getOrder().getOrderDate().format(formatter).contains(search) ||
+		            (item.getBatchNo() != null && item.getBatchNo().contains(search))
+		        )
+		    )
+		    .collect(Collectors.toList());
+
+		int totalRecords = allOrders.size();       
+		int totalDisplayRecords = filteredItems.size(); 
+		int end = Math.min(start + length, filteredItems.size());
+		List<OrderItem> paginatedItems = start > end
+		    ? Collections.emptyList()
+		    : filteredItems.subList(start, end);
+
+		// Group paginated items back by order
+		Map<Long, Order> groupedOrders = new LinkedHashMap<>();
+		for (OrderItem item : paginatedItems) {
+		    Order originalOrder = item.getOrder();
+		    if (!groupedOrders.containsKey(originalOrder.getOrderId())) {
+		        Order newOrder = new Order();
+		        BeanUtils.copyProperties(originalOrder, newOrder);
+		        newOrder.setItems(new ArrayList<>());
+		        groupedOrders.put(originalOrder.getOrderId(), newOrder);
+		    }
+		    groupedOrders.get(originalOrder.getOrderId()).getItems().add(item);
+		}
+
+		Map<String, Object> response = new HashMap<>();
+		response.put("sEcho", params.getOrDefault("sEcho", "1"));
+		response.put("iTotalRecords", totalRecords);
+		response.put("iTotalDisplayRecords", totalDisplayRecords);
+		response.put("aaData", new ArrayList<>(groupedOrders.values()));
+		return response;
+	}
+
+	//*****************************************************************************
+	
 	@PutMapping("/{orderId}/status/{statusId}")
 	public OrderResponseDTO updateStatus(@PathVariable Long orderId, @PathVariable Long statusId,
 			@RequestParam Long changedBy) {

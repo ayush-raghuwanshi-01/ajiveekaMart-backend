@@ -118,7 +118,7 @@ public class SpringSecurityConfig {
 		CorsConfiguration cfg = new CorsConfiguration();
 
 		cfg.setAllowedOrigins(Arrays.asList(
-			"http://raman-coe.mapit.gov.in:8080",
+			"https://raman-coe.mp.gov.in",
 			"https://sarabhai-coe.mapit.gov.in",
 			"https://react.aajiveekamart.in",
 			"http://localhost:3000",
@@ -201,8 +201,8 @@ public class SpringSecurityConfig {
 					"/captcha", "/forgotpassword", "/welcome/**", "/test/**", "/fetchShg/**",
 					"/api/inventory", "/api/inventory/**",
 					"/api/order/**", "/api/orders/**",
-					"/api/cancellation/**", "/api/nav/**", "/api/warehouses/**",
-					"/api/payments/unipay/**"
+					"/api/cancellation/**", "/api/nav/**", "/api/warehouses/**" , "/api/unipay/**","/api/Payments/**",
+					"/api/sanctionOrder/**","/api/payments/unipay/**"
 				).permitAll()
 				.requestMatchers(SWAGGER_WHITELIST).permitAll()
 				.requestMatchers(
@@ -229,19 +229,19 @@ public class SpringSecurityConfig {
 			.addHeaderWriter(new StaticHeadersWriter("X-Download-Options", "noopen"))
 			.addHeaderWriter(new StaticHeadersWriter("X-Permitted-Cross-Domain-Policies", "none"))
 			.addHeaderWriter(new StaticHeadersWriter(
-				    "Content-Security-Policy",
-				    "default-src 'self'; " +
-				    "base-uri 'self'; " +
-				    "object-src 'none'; " +
-				    "frame-ancestors 'none'; " +
-				    "img-src 'self' data: blob: https://chambal.mp.gov.in; " +
-				    "style-src 'self' 'unsafe-inline'; " +
-				    "script-src 'self' 'unsafe-inline' https://chambal.mp.gov.in; " +
-				    "connect-src 'self' https: http:; " +
-				    "font-src 'self' data:; " +
-				    "form-action 'self' https://chambal.mp.gov.in https://raman-coe.mp.gov.in; " +
-				    "frame-src https://chambal.mp.gov.in https://raman-coe.mp.gov.in;"
-				))
+			        "Content-Security-Policy",
+			        "default-src 'self'; " +
+			        "base-uri 'self'; " +
+			        "object-src 'none'; " +
+			        "frame-ancestors 'none'; " +
+			        "img-src 'self' data: blob: https://chambal.mp.gov.in; " +
+			        "style-src 'self' 'unsafe-inline'; " +
+			        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://chambal.mp.gov.in; " +
+			        "connect-src 'self' https: http:; " +
+			        "font-src 'self' data:; " +
+			        "form-action 'self' https://chambal.mp.gov.in https://raman-coe.mp.gov.in; " +
+			        "frame-src https://chambal.mp.gov.in https://raman-coe.mp.gov.in;"
+			))
 		);
 
 		return http.build();
@@ -255,7 +255,8 @@ public class SpringSecurityConfig {
 		return web -> web.ignoring()
 			.requestMatchers(
 				"/css/**", "/js/**", "/img/**", "/angular/**", "/index.html", "/favicon.ico",
-				"/manifest.json", "/asset-manifest.json", "/static/**", "/assets/**", "/images/**", "/aajiveekamart/**"
+				"/manifest.json", "/asset-manifest.json", "/static/**", "/assets/**", "/images/**"
+				//, "/aajiveekamart/**"
 			)
 			.requestMatchers(SWAGGER_WHITELIST);
 	}

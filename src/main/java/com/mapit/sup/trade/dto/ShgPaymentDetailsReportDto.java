@@ -1,47 +1,41 @@
 package com.mapit.sup.trade.dto;
 
-
 import com.fasterxml.jackson.annotation.JsonFormat;
-
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.Date;
+import java.util.ArrayList;
 import java.util.List;
 
 public class ShgPaymentDetailsReportDto {
 
-    //from order
     private Long orderId;
     private String orderNumber;
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy HH:mm:ss")
     private LocalDateTime orderDate;
+
     private Long orderStatusId;
     private String paymentStatus;
     private BigDecimal totalAmount;
     private Boolean isCancelled;
 
-    //from order_item
     private Long orderItemId;
     private String productSku;
     private String productName;
     private Long quantity;
-    private BigDecimal unitPrice; //
+    private BigDecimal unitPrice;
     private BigDecimal itemTotal;
 
-    //from product_master
     private String productCode;
     private String masterProductName;
     private String hindiName;
 
-
-    //from product_suppleir_mapping
     private Long psmId;
     private BigDecimal priceMsp;
     private BigDecimal priceMrp;
     private String supplierEntityType;
 
-    //from tbl_shg_registration_details
     private String shgGroupCode;
     private String shgGroupName;
     private String shgMobile;
@@ -50,57 +44,13 @@ public class ShgPaymentDetailsReportDto {
     private Long blockId;
     private Long warehouseId;
 
-    //is orderItemId exist in SanctionOrderMaster table;
-
     private Boolean isSanctioned;
-
-    private List<ShgMemberBankDetailsDto> memberBankDetailsDtoList;
-
-    public ShgPaymentDetailsReportDto() {
-    }
-
-    public ShgPaymentDetailsReportDto(Long orderId, String orderNumber, LocalDateTime orderDate, Long orderStatusId, String paymentStatus, BigDecimal totalAmount, Boolean isCancelled, Long orderItemId, String productSku, String productName, Long quantity, BigDecimal unitPrice, BigDecimal itemTotal, String productCode, String masterProductName, String hindiName, Long psmId, BigDecimal priceMsp, BigDecimal priceMrp, String supplierEntityType, String shgGroupCode, String shgGroupName, String shgMobile, Long stateId, Long districtId, Long blockId, Long warehouseId, Boolean isSanctioned, List<ShgMemberBankDetailsDto> memberBankDetailsDtoList) {
-        this.orderId = orderId;
-        this.orderNumber = orderNumber;
-        this.orderDate = orderDate;
-        this.orderStatusId = orderStatusId;
-        this.paymentStatus = paymentStatus;
-        this.totalAmount = totalAmount;
-        this.isCancelled = isCancelled;
-        this.orderItemId = orderItemId;
-        this.productSku = productSku;
-        this.productName = productName;
-        this.quantity = quantity;
-        this.unitPrice = unitPrice;
-        this.itemTotal = itemTotal;
-        this.productCode = productCode;
-        this.masterProductName = masterProductName;
-        this.hindiName = hindiName;
-        this.psmId = psmId;
-        this.priceMsp = priceMsp;
-        this.priceMrp = priceMrp;
-        this.supplierEntityType = supplierEntityType;
-        this.shgGroupCode = shgGroupCode;
-        this.shgGroupName = shgGroupName;
-        this.shgMobile = shgMobile;
-        this.stateId = stateId;
-        this.districtId = districtId;
-        this.blockId = blockId;
-        this.warehouseId = warehouseId;
-        this.isSanctioned = isSanctioned;
-        this.memberBankDetailsDtoList = memberBankDetailsDtoList;
-    }
-
-    //getter and setters
-
-
-    public Long getPsmId() {
-        return psmId;
-    }
-
-    public void setPsmId(Long psmId) {
-        this.psmId = psmId;
-    }
+    private Integer memberCount;
+    private Integer invalidMemberCount;
+    private BigDecimal payableAmount;
+    private Boolean eligibleForSanction = Boolean.FALSE;
+    private List<String> validationErrors = new ArrayList<>();
+    private List<ShgMemberBankDetailsDto> memberBankDetailsDtoList = new ArrayList<>();
 
     public Long getOrderId() {
         return orderId;
@@ -230,6 +180,14 @@ public class ShgPaymentDetailsReportDto {
         this.hindiName = hindiName;
     }
 
+    public Long getPsmId() {
+        return psmId;
+    }
+
+    public void setPsmId(Long psmId) {
+        this.psmId = psmId;
+    }
+
     public BigDecimal getPriceMsp() {
         return priceMsp;
     }
@@ -302,6 +260,13 @@ public class ShgPaymentDetailsReportDto {
         this.blockId = blockId;
     }
 
+    public Long getWarehouseId() {
+        return warehouseId;
+    }
+
+    public void setWarehouseId(Long warehouseId) {
+        this.warehouseId = warehouseId;
+    }
 
     public Boolean getSanctioned() {
         return isSanctioned;
@@ -311,19 +276,51 @@ public class ShgPaymentDetailsReportDto {
         isSanctioned = sanctioned;
     }
 
+    public Integer getMemberCount() {
+        return memberCount;
+    }
+
+    public void setMemberCount(Integer memberCount) {
+        this.memberCount = memberCount;
+    }
+
+    public Integer getInvalidMemberCount() {
+        return invalidMemberCount;
+    }
+
+    public void setInvalidMemberCount(Integer invalidMemberCount) {
+        this.invalidMemberCount = invalidMemberCount;
+    }
+
+    public BigDecimal getPayableAmount() {
+        return payableAmount;
+    }
+
+    public void setPayableAmount(BigDecimal payableAmount) {
+        this.payableAmount = payableAmount;
+    }
+
+    public Boolean getEligibleForSanction() {
+        return eligibleForSanction;
+    }
+
+    public void setEligibleForSanction(Boolean eligibleForSanction) {
+        this.eligibleForSanction = eligibleForSanction;
+    }
+
+    public List<String> getValidationErrors() {
+        return validationErrors;
+    }
+
+    public void setValidationErrors(List<String> validationErrors) {
+        this.validationErrors = validationErrors;
+    }
+
     public List<ShgMemberBankDetailsDto> getMemberBankDetailsDtoList() {
         return memberBankDetailsDtoList;
     }
 
     public void setMemberBankDetailsDtoList(List<ShgMemberBankDetailsDto> memberBankDetailsDtoList) {
         this.memberBankDetailsDtoList = memberBankDetailsDtoList;
-    }
-
-    public Long getWarehouseId() {
-        return warehouseId;
-    }
-
-    public void setWarehouseId(Long warehouseId) {
-        this.warehouseId = warehouseId;
     }
 }

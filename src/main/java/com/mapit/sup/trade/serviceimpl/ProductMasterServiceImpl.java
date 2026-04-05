@@ -2,6 +2,7 @@ package com.mapit.sup.trade.serviceimpl;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,7 @@ import com.mapit.sup.trade.dto.InventoryProductDTO;
 import com.mapit.sup.trade.dto.ProductMasterDTO;
 import com.mapit.sup.trade.entity.ActivityListEntity;
 import com.mapit.sup.trade.entity.Category;
+import com.mapit.sup.trade.entity.FinancialYear;
 import com.mapit.sup.trade.entity.ProductMaster;
 import com.mapit.sup.trade.entity.ProductSHGMemberMapping;
 import com.mapit.sup.trade.entity.ProductSupplierAttribute;
@@ -44,6 +46,7 @@ import com.mapit.sup.trade.entity.Unit;
 import com.mapit.sup.trade.mapper.ProductMasterMapper;
 import com.mapit.sup.trade.repository.ActivityListRepository;
 import com.mapit.sup.trade.repository.CategoryRepository;
+import com.mapit.sup.trade.repository.FinancialYearRepository;
 import com.mapit.sup.trade.repository.InventoryRepository;
 import com.mapit.sup.trade.repository.MemberActivityRepository;
 import com.mapit.sup.trade.repository.ProductFeedbackRepository;
@@ -88,6 +91,10 @@ public class ProductMasterServiceImpl implements ProductMasterService {
 	@Autowired
 	MemberActivityRepository memberActivityRepository;
 
+	
+	@Autowired
+	private FinancialYearRepository financialYearRepository;
+	
 	@Autowired
 	private ProductFeedbackRepository productFeedbackRepository;
 
@@ -165,6 +172,14 @@ public class ProductMasterServiceImpl implements ProductMasterService {
 
 		if (productMappingBean.getProductId() != null) {
 			ProductSupplierMapping psmEntity = new ProductSupplierMapping();
+			
+	        // 🔽 ADD THIS BLOCK
+	        Date today = new Date();
+	        FinancialYear fy = financialYearRepository.findByDate(today);
+	        if (fy != null) {
+	            psmEntity.setFinancialYearId(fy.getId().intValue());
+	        }
+	        
 			psmEntity.setSubDepartmentId(1L);
 			psmEntity.setDescription(productMappingBean.getProductDescription());
 			psmEntity.setIsEnabled(false);

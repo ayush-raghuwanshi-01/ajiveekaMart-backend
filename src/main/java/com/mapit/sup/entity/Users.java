@@ -43,6 +43,12 @@ public class Users extends Auditable implements Serializable {
 
 	@Column(name = "DISTRICT")
 	private String district;
+	
+	@Column(name = "unipay_user_key")
+	private String unipayUserKey;
+
+	@Column(name = "unipay_signatory_user_key")
+	private String unipaySignatoryUserKey;
 
 	@Column(name = "token_id")
 	private String tokenId;
@@ -188,4 +194,21 @@ public class Users extends Auditable implements Serializable {
 	public void setForcePasswordChange(String forcePasswordChange) {
 		this.forcePasswordChange = forcePasswordChange;
 	}
+
+	public String getUnipayUserKey() {
+		return unipayUserKey;
+	}
+
+	public void setUnipayUserKey(String unipayUserKey) {
+		this.unipayUserKey = unipayUserKey;
+	}
+
+	public String getUnipaySignatoryUserKey() {
+		return unipaySignatoryUserKey;
+	}
+
+	public void setUnipaySignatoryUserKey(String unipaySignatoryUserKey) {
+		this.unipaySignatoryUserKey = unipaySignatoryUserKey;
+	}
+	
 }

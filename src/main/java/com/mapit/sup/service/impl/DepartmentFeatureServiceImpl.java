@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.stereotype.Service;
 
 import com.mapit.sup.bean.DemographyBean;
@@ -27,6 +28,7 @@ import com.mapit.sup.repository.DepartmentSubRoleMappingRepository;
 import com.mapit.sup.repository.SubDepartmentRepository;
 import com.mapit.sup.repository.UserDepartmentRepository;
 import com.mapit.sup.repository.UserRepository;
+import com.mapit.sup.service.CommonService;
 import com.mapit.sup.service.ConvertService;
 import com.mapit.sup.service.DepartmentFeatureService;
 
@@ -55,16 +57,20 @@ public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
 
 	@Autowired
 	UserRepository userRepository;
+	
+	@Autowired
+	private CommonService commonService;
 
 	@Override
 	public List<DepartmentFeature> findAllByDepartmentId(ProfileBean userProfileBean, Users userEntity) {
 		List<DepartmentFeature> DepartmentFeatureList = new ArrayList<DepartmentFeature>();
 		List<DepartmentFeature> sortedList = new ArrayList<DepartmentFeature>();
 		try {
+			//String role=sessionUser.getAuthorities().toString();
 			Long userId = userEntity.getId();
 			UserDepartment departmentUser = userDepartmentRepository.findByUserId(userId);
 			UserDepartmentBean userDepartmentBean = convertService.convertUserDepartmentEntityToBean(departmentUser);
-
+          
 			// DemographyBean demographyBean=
 			// userDepartmentBean.getOffice().getDemography();
 			List<DepartmentSubroleFeatureMapping> asfmList = new ArrayList<>();
@@ -305,6 +311,53 @@ public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
 			    }
 			}
 			
+			//if ( role.contains(Constants.ROLE_WAREHOUSE)) {
+			if ( userEntity.getUsername().contains("WR")) {
+				DepartmentFeatureList.clear();
+				DepartmentFeature df1 = DepartmentFeatureRepository
+			            .findByActionUrl("#addinventory");
+			    if (df1 != null) {
+			        DepartmentFeatureList.add(df1);
+			    }
+
+			    DepartmentFeature df2 = DepartmentFeatureRepository
+			            .findByActionUrl("#viewinventory");
+			    if (df2 != null) {
+			        DepartmentFeatureList.add(df2);
+			    }
+			    /*DepartmentFeature df3 = DepartmentFeatureRepository
+			    		.findByActionUrl("#viewWarehouse");                                
+			    if (df3 != null) {
+			    	DepartmentFeatureList.add(df3);
+			    }*/
+			    DepartmentFeature df4 = DepartmentFeatureRepository
+			    		.findByActionUrl("#dashboard");
+			    if (df4 != null) {
+			    	DepartmentFeatureList.add(df4);
+			    }
+			    DepartmentFeature df5 = DepartmentFeatureRepository
+			    		.findByActionUrl("#viewAllReceipt");
+			    if (df5 != null) {
+			    	DepartmentFeatureList.add(df5);
+			    }
+			    DepartmentFeature df6 = DepartmentFeatureRepository
+			    		.findByActionUrl("#shgPaymentDetails");
+			    if (df6 != null) {
+			    	DepartmentFeatureList.add(df6);
+			    }
+			    DepartmentFeature df7 = DepartmentFeatureRepository
+			    		.findByActionUrl("#sanctionOrders");
+			    if (df7 != null) {
+			    	DepartmentFeatureList.add(df7);
+			    }
+			    DepartmentFeature df8 = DepartmentFeatureRepository
+			    		.findByActionUrl("#requirementListUser");
+			    if (df8 != null) {
+			    	DepartmentFeatureList.add(df8);
+			    }
+			}
+			
+			
 			sortedList = DepartmentFeatureList.stream().sorted(Comparator.comparingInt(DepartmentFeature::getOrderBy))
 					.collect(Collectors.toList());
 			
@@ -404,12 +457,12 @@ public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
 	    if (departmentUser == null) return java.util.Collections.emptyList();
 
 	    UserDepartmentBean userDepartmentBean = convertService.convertUserDepartmentEntityToBean(departmentUser);
-
+       
 	    // Minimal ProfileBean: set office + userDepartment (that’s what your code uses)
 	    ProfileBean profile = new ProfileBean();
 	    profile.setOffice(userDepartmentBean.getOffice());
 	    profile.setUserDepartment(userDepartmentBean);
-
+	    
 	    // Reuse your existing heavy-lifting method (applies all those conditions)
 	    return findAllByDepartmentId(profile, user);
 	}

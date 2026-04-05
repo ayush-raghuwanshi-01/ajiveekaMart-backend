@@ -10,9 +10,11 @@ public interface ReceiptService {
 
      List<ReceiptResponseDto> addReceipt(ReceiptRequestDto receiptRequestDto);
 
-     List<ReceiptResponseDto> getAllReceiptReport();
+     List<ReceiptResponseDto> getAllReceiptReport(Long warehouseId , Boolean isWarehouseUser);
 
      List<ReceiptResponseDto> getReceiptByReceiptNo(Long receiptNo);
+
+     List<ReceiptResponseDto> getReceiptByPsmId(Long psmId ,Long warehouseId);
 
 //     byte[] generateReceiptPdf(Long receiptNo);
 

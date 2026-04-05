@@ -34,6 +34,8 @@ public interface OrderService {
 	void cancelOrder(Long orderId, String reason, Long cancelledBy);
 
     List<Order> getAllOrders();
+    
+    List<OrderItem> getAllOrderItems(Long warehouseId);
 
 	OrderItem updateOrderItemStatus(OrderItem orderItem);
 

@@ -148,5 +148,6 @@ public interface SHGService {
 	 ShgActivityReport getShgOnboardingAndActivityReport(Long districtId, Long blockId);
 	 List<ShgProductSaleDto> getShgWiseProductSaleReport();
 	 ShgDashboardSummaryDto getCombinedDashboardSummary();
+		public long getTotalShgCount(String userType, Long demoId);
 
 }

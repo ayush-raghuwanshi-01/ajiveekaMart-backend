@@ -34,7 +34,9 @@ public interface UserService {
 	Users findById(Long userName);
 	
 	Users addSeller(UserBean userBean) throws SUPBusinessException;
-	
+
+	Users addServiceProvider(UserBean userBean) throws SUPBusinessException;
+
 	//**********************rakesh code*********************************
 	  Long countTotalActiveUsers();
 	 List<DistrictActiveUserStats> getDistrictContributionStats();

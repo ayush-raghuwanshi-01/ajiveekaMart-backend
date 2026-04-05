@@ -2213,6 +2213,14 @@ public class SHGServiceImpl implements SHGService {
 
 
 	
+			public long getTotalShgCount(String userType, Long demoId) {
+
+			    if (userType == null) {
+			        userType = "STATE";
+			    }
+
+			    return shgRegistrationDetailsRepository.countShgByUserType(userType, demoId);
+			}
 }
 
 

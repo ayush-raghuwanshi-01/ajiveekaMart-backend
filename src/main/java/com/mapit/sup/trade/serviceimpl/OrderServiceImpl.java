@@ -5,12 +5,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-
-import jakarta.persistence.EntityNotFoundException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +19,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.mapit.sup.constants.Constants;
 import com.mapit.sup.exception.InvalidOrderStatusException;
 import com.mapit.sup.trade.dto.ConversionDTO;
 import com.mapit.sup.trade.dto.OrderDetailDTO;
@@ -28,20 +28,27 @@ import com.mapit.sup.trade.dto.OrderRequestDTO;
 import com.mapit.sup.trade.dto.OrderResponseDTO;
 import com.mapit.sup.trade.dto.ShgDashboardSummaryCountsDto;
 import com.mapit.sup.trade.entity.CartEntity;
+import com.mapit.sup.trade.entity.Customer;
 import com.mapit.sup.trade.entity.Order;
 import com.mapit.sup.trade.entity.OrderItem;
 import com.mapit.sup.trade.entity.OrderItemStatus;
 import com.mapit.sup.trade.entity.OrderStatus;
 import com.mapit.sup.trade.entity.OrderStatusHistory;
+import com.mapit.sup.trade.enums.WhatsappEvent;
 import com.mapit.sup.trade.exception.ResourceNotFoundException;
 import com.mapit.sup.trade.repository.CartRepository;
+import com.mapit.sup.trade.repository.CustomerRepository;
 import com.mapit.sup.trade.repository.InventoryRepository;
 import com.mapit.sup.trade.repository.OrderItemRepository;
 import com.mapit.sup.trade.repository.OrderItemStatusRepository;
 import com.mapit.sup.trade.repository.OrderRepository;
 import com.mapit.sup.trade.repository.OrderStatusHistoryRepository;
 import com.mapit.sup.trade.repository.OrderStatusRepository;
+import com.mapit.sup.trade.repository.WarehouseRepository;
 import com.mapit.sup.trade.service.OrderService;
+import com.mapit.sup.trade.service.SendWhatsappMessageNotifications;
+
+import jakarta.persistence.EntityNotFoundException;
 
 @Service
 public class OrderServiceImpl implements OrderService {
@@ -71,6 +78,13 @@ public class OrderServiceImpl implements OrderService {
 
 	@Autowired
 	private OrderStatusHistoryRepository orderStatusHistoryRepository;
+	
+	@Autowired
+	private SendWhatsappMessageNotifications sendWhatsappMessageNotifications;
+
+	@Autowired
+	private CustomerRepository customerRepository;
+	
 
 	private static final int STATUS_CONFIRMED_ID = 2;
 	private static final int STATUS_CANCELLED_ID = 6;
@@ -233,8 +247,14 @@ public class OrderServiceImpl implements OrderService {
 	@Override
 	public List<Order> getAllOrders() {
 		List<Order> orders = orderRepository.findAll();
-		return orders;
-	}
+				return orders;
+			}
+	@Override
+	public List<OrderItem> getAllOrderItems(Long warehouseId) {
+		List<OrderItem> orders = orderItemRepository.findAllByWarehouseId(warehouseId);
+				return orders;
+			}
+	
 
 	@Override
 	@Transactional
@@ -281,9 +301,44 @@ public class OrderServiceImpl implements OrderService {
 		if (orderItem.getItemStatus() == null) {
 			throw new IllegalArgumentException("Item status cannot be null");
 		}
-
+//
+//		existing.setItemStatus(orderItem.getItemStatus());
+//		return orderItemRepository.save(existing);
 		existing.setItemStatus(orderItem.getItemStatus());
-		return orderItemRepository.save(existing);
+		OrderItem saved = orderItemRepository.save(existing);
+
+		if (saved.getItemStatus() != null && saved.getItemStatus().getStatusId() == 6) {
+		    Long itemId = saved.getOrderItemId();
+		    String itemName = saved.getProductName();
+		    
+		    Order orderObj = saved.getOrder();
+		    Long userId = orderObj.getUserId();
+
+		    Optional<Customer> cxBean = customerRepository.findByUsersId(userId);
+
+		    if (cxBean.isPresent()) {
+
+		        String mobileNo = cxBean.get().getMobileNo();
+		        String userName = cxBean.get().getFirstName();
+		        String orderItemNameAndId = String.valueOf(itemName)+" (Order Item id -" + String.valueOf(itemId)+")";
+
+		        logger.info(
+		            "sendWhatsappMessage CALLED | event={} | mobile={} | vars={}",
+		            WhatsappEvent.Order_Delivered,
+		            mobileNo,
+		            Arrays.asList(userName, orderItemNameAndId)
+		        );
+
+		        sendWhatsappMessageNotifications.sendWhatsappMessage(
+		            WhatsappEvent.Order_Delivered,
+		            "en",
+		            mobileNo,
+		            Arrays.asList(userName, orderItemNameAndId)
+		        );
+		    }
+		}
+
+		return saved;
 	}
 
 	@Override
@@ -624,56 +679,56 @@ public class OrderServiceImpl implements OrderService {
 	            + " UNION ALL "
 
 	            + " SELECT 'Order Placed', "
-	            + " (SELECT COUNT(*) FROM tbl_order_items oi "
+	            + " (SELECT COUNT(*) FROM tbl_order_items o "
 	            + " LEFT JOIN tbl_shg_registration_details sr "
-	            + "   ON CAST(oi.seller_id AS CHAR) = sr.shg_group_code "
+	            + "   ON CAST(o.seller_id AS CHAR) = sr.shg_group_code "
 	            + " LEFT JOIN demography d ON d.demographyid = sr.district_id "
 	            + " LEFT JOIN demography dm ON dm.demographyid = sr.block_id "
-	            + " WHERE oi.item_status_id in(2,6) "
+	            + " WHERE o.item_status_id in(2,6) "
 	            + compQuery + ") "
 
 	            + " UNION ALL "
 
 	            + " SELECT 'Deliver Order', "
-	            + " (SELECT COUNT(*) FROM tbl_order_items oi "
+	            + " (SELECT COUNT(*) FROM tbl_order_items o "
 	            + " LEFT JOIN tbl_shg_registration_details sr "
-	            + "   ON CAST(oi.seller_id AS CHAR) = sr.shg_group_code "
+	            + "   ON CAST(o.seller_id AS CHAR) = sr.shg_group_code "
 	            + " LEFT JOIN demography d ON d.demographyid = sr.district_id "
 	            + " LEFT JOIN demography dm ON dm.demographyid = sr.block_id "
-	            + " WHERE oi.item_status_id = 6 "
+	            + " WHERE o.item_status_id = 6 "
 	            + compQuery + ") "
 
 	            + " UNION ALL "
 
 	            + " SELECT 'Return Order', "
-	            + " (SELECT COUNT(*) FROM tbl_order_items oi "
+	            + " (SELECT COUNT(*) FROM tbl_order_items o "
 	            + " LEFT JOIN tbl_shg_registration_details sr "
-	            + "   ON CAST(oi.seller_id AS CHAR) = sr.shg_group_code "
+	            + "   ON CAST(o.seller_id AS CHAR) = sr.shg_group_code "
 	            + " LEFT JOIN demography d ON d.demographyid = sr.district_id "
 	            + " LEFT JOIN demography dm ON dm.demographyid = sr.block_id "
-	            + " WHERE oi.item_status_id = 8 "
+	            + " WHERE o.item_status_id = 8 "
 	            + compQuery + ") "
 
 	            + " UNION ALL "
 
 	            + " SELECT 'Cancel Order', "
-	            + " (SELECT COUNT(*) FROM tbl_order_items oi "
+	            + " (SELECT COUNT(*) FROM tbl_order_items o "
 	            + " LEFT JOIN tbl_shg_registration_details sr "
-	            + "   ON CAST(oi.seller_id AS CHAR) = sr.shg_group_code "
+	            + "   ON CAST(o.seller_id AS CHAR) = sr.shg_group_code "
 	            + " LEFT JOIN demography d ON d.demographyid = sr.district_id "
 	            + " LEFT JOIN demography dm ON dm.demographyid = sr.block_id "
-	            + " WHERE oi.item_status_id = 9 "
+	            + " WHERE o.item_status_id = 9 "
 	            + compQuery + ") "
 
 	            + " UNION ALL "
 
 	            + " SELECT 'Pending Order', "
-	            + " (SELECT COUNT(*) FROM tbl_order_items oi "
+	            + " (SELECT COUNT(*) FROM tbl_order_items o "
 	            + " LEFT JOIN tbl_shg_registration_details sr "
-	            + "   ON CAST(oi.seller_id AS CHAR) = sr.shg_group_code "
+	            + "   ON CAST(o.seller_id AS CHAR) = sr.shg_group_code "
 	            + " LEFT JOIN demography d ON d.demographyid = sr.district_id "
 	            + " LEFT JOIN demography dm ON dm.demographyid = sr.block_id "
-	            + " WHERE oi.item_status_id = 1 "
+	            + " WHERE o.item_status_id = 1 "
 	            + compQuery + ") "
 
 	            + ") AS result";
@@ -713,12 +768,12 @@ public class OrderServiceImpl implements OrderService {
 			}
 			logger.info("compQuery is: {}", compQuery);
 
-			String sql = "SELECT o.order_number, " + "       o.total_amount AS amount, "
-					+ "       CAST(NULL AS CHAR) AS reason " + "FROM tbl_orders o "
-					+ "LEFT JOIN tbl_shg_registration_details sr ON o.seller_id = sr.shg_group_code "
+			String sql = "SELECT or.order_number, " + "       or.total_amount AS amount, "
+					+ "       CAST(NULL AS CHAR) AS reason " + "FROM tbl_orders or "
+					+ "LEFT JOIN tbl_shg_registration_details sr ON or.seller_id = sr.shg_group_code "
 					+ "LEFT JOIN demography d ON d.demographyid = sr.district_id "
 					+ "LEFT JOIN demography dm ON dm.demographyid = sr.block_id " + "WHERE 1=1 " + compQuery + " "
-					+ "AND o.order_status_id = 2 " + "ORDER BY o.created_at DESC";
+					+ "AND or.order_status_id = 2 " + "ORDER BY or.created_at DESC";
 
 			List<OrderDetailDTO> orders = jdbcTemplate.query(sql, ORDER_DETAIL_MAPPER);
 			return orders != null ? orders : new ArrayList<>();
@@ -738,12 +793,12 @@ public class OrderServiceImpl implements OrderService {
 				compQuery = "";
 			}
 			logger.info("compQuery is: {}", compQuery);
-			String sql = "SELECT o.order_number, " + "       o.total_amount AS amount, "
-					+ "       o.cancelled_reason AS reason " + "FROM tbl_orders o "
-					+ "LEFT JOIN tbl_shg_registration_details sr ON o.seller_id = sr.shg_group_code "
+			String sql = "SELECT or.order_number, " + "       or.total_amount AS amount, "
+					+ "       or.cancelled_reason AS reason " + "FROM tbl_orders or "
+					+ "LEFT JOIN tbl_shg_registration_details sr ON or.seller_id = sr.shg_group_code "
 					+ "LEFT JOIN demography d ON d.demographyid = sr.district_id "
 					+ "LEFT JOIN demography dm ON dm.demographyid = sr.block_id " + "WHERE 1=1 " + compQuery + " "
-					+ "AND o.order_status_id = 6 " + "ORDER BY o.updated_at DESC";
+					+ "AND or.order_status_id = 6 " + "ORDER BY or.updated_at DESC";
 
 			return jdbcTemplate.query(sql, ORDER_DETAIL_MAPPER);
 
@@ -760,12 +815,12 @@ public class OrderServiceImpl implements OrderService {
 				compQuery = "";
 			}
 			logger.info("compQuery is: {}", compQuery);
-			String sql = "SELECT o.order_number, o.total_amount AS amount, o.cancelled_reason AS reason "
-					+ "FROM tbl_orders o "
-					+ "LEFT JOIN tbl_shg_registration_details sr ON o.seller_id = sr.shg_group_code "
+			String sql = "SELECT or.order_number, or.total_amount AS amount, or.cancelled_reason AS reason "
+					+ "FROM tbl_orders or "
+					+ "LEFT JOIN tbl_shg_registration_details sr ON or.seller_id = sr.shg_group_code "
 					+ "LEFT JOIN demography d ON d.demographyid = sr.district_id "
-					+ "LEFT JOIN demography dm ON dm.demographyid = sr.block_id " + "WHERE o.order_status_id = 7 "
-					+ compQuery + " ORDER BY o.updated_at DESC";
+					+ "LEFT JOIN demography dm ON dm.demographyid = sr.block_id " + "WHERE or.order_status_id = 7 "
+					+ compQuery + " ORDER BY or.updated_at DESC";
 
 			return jdbcTemplate.query(sql, ORDER_DETAIL_MAPPER);
 

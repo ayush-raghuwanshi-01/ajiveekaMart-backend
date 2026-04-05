@@ -34,7 +34,6 @@ import com.mapit.sup.trade.repository.UserPasswordHistoryRepository;
 import com.mapit.sup.trade.service.SendWhatsappMessageNotifications;
 import com.mapit.sup.trade.service.UserPasswordHistoryService;
 import com.mapit.sup.util.SHAHashingUtil;
-import com.mapit.sup.util.SUPUtil;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -314,6 +313,35 @@ public class UserServiceImpl implements UserService {
 		}
 		return user;
 	}
+
+	@Override
+	public Users addServiceProvider(UserBean userBean) throws SUPBusinessException {
+		Users user = new Users();
+		try {
+			//Users user = userRepository.findByEmailIdAndStatusNot(userBean.getEmailId(), Constants.STATUS_DELETED);
+			//Users user = userRepository.findByUsernameAndStatusNot(userBean.getUsername(), Constants.STATUS_DELETED);
+
+			if (userBean != null) {
+
+				user = convertUserBeanToEntity(user, userBean);
+				String verificationRandomString = SHAHashingUtil.encryptPassword(userBean.getPassword()).toString();
+				user.setVerificationRandomString(verificationRandomString);
+				Set<Role> roles = new HashSet<>();
+				roles.add(roleRepository.findById(Constants.ROLE_SERVICE_PROVIDER).get());
+				user.setRoles(roles);
+				user.setStatus(Constants.STATUS_ACTIVE);
+				user= userRepository.save(user);
+				//return user;
+			}
+		} catch (Exception e) {
+			logger.error("An exception occurred.", e);
+			//throw new SUPBusinessException(e.getMessage());
+			throw new SUPBusinessException("There is some issue while processing your request, please try again later.");
+		}
+		return user;
+	}
+
+
 	
 	//*********************rakesh*********************************
 	@Override

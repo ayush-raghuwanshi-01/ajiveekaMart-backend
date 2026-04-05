@@ -686,7 +686,172 @@ public class CartServiceImpl implements CartService {
 		}
 
 	}
+//**********************create order buy now**************************************
+	@Override
+	@Transactional
+	public Order createOrderFromBuyNow(Long userId, Long paymentMode, Long inventoryId,Long quantity, Long shippingAddressId) {
 
+		logger.info("Starting order creation for userId={}", userId);
+
+
+		try {
+
+			BigDecimal subtotal = BigDecimal.ZERO;       // MRP total
+			BigDecimal discountTotal = BigDecimal.ZERO; // Discount total
+			BigDecimal taxTotal = BigDecimal.ZERO;      // GST total
+			BigDecimal saleTotal = BigDecimal.ZERO;     // Sale price total
+			BigDecimal shipping = BigDecimal.ZERO;
+
+			
+
+			    Inventory inventory = inventoryRepository
+			            .findById(inventoryId)
+			            .orElseThrow(() -> new RuntimeException(
+			                    "Inventory not found for id " + inventoryId));
+
+
+			    subtotal = subtotal.add(
+			            BigDecimal.valueOf(inventory.getMrp())
+			                    .multiply(BigDecimal.valueOf(quantity)));
+
+			    discountTotal = discountTotal.add(
+			            BigDecimal.valueOf(inventory.getDiscountAmount())
+			                    .multiply(BigDecimal.valueOf(quantity)));
+
+			    taxTotal = taxTotal.add(
+			            BigDecimal.valueOf(inventory.getGstTotalAmount())
+			                    .multiply(BigDecimal.valueOf(quantity)));
+
+			    saleTotal = saleTotal.add(
+			            BigDecimal.valueOf(inventory.getSalePrice())
+			                    .multiply(BigDecimal.valueOf(quantity)));
+			
+
+			
+			OrderStatus status = orderStatusRepository.findByStatusId(1L)
+					.orElseThrow(() -> new IllegalStateException("Order status not found"));
+
+			OrderItemStatus defaultStatus = orderItemStatusRepository.findByStatusId(1L);
+			if (defaultStatus == null) {
+				throw new IllegalStateException("Order item status not found");
+			}
+
+
+			Order order = new Order();
+			order.setOrderNumber("ORD-" + System.currentTimeMillis());
+			order.setUserId(userId);
+//			order.setSellerId(cartItems.get(0).getSupplierId());	//FIXME- Remove supplier id from order table
+
+//			OrderStatus status = orderStatusRepository.findByStatusId(1L) // pending or initiated status
+//					.orElseThrow(() -> new RuntimeException("Order status not found"));
+
+			order.setOrderStatus(status);
+//			order.setWarehouseId(cartItems.get(0).getWarehouseId());	//FIXME- Remove warehouse id from order table
+			order.setSubtotalAmount(subtotal);
+			order.setTaxAmount(taxTotal);
+			order.setShippingAmount(shipping);
+			order.setDiscountAmount(discountTotal);
+			//order.setTotalAmount(total);
+			order.setTotalAmount(
+			        saleTotal.add(shipping)
+			);
+			
+			if(shippingAddressId != null) {
+				order.setShippingAddressId(shippingAddressId);
+				
+			}
+			
+			order.setCreatedBy("system");
+			order.setFinancialYearId(1L);
+			order.setOrderDate(LocalDateTime.now());
+			order.setPaymentStatus("Initiated");
+			//order.setPaymentMethodId(1L);// FIXME - fetch it from mst_payment_master
+			order.setPaymentMethodId(paymentMode);// FIXME - fetch it from mst_payment_master
+
+//			OrderItemStatus defaultStatus = orderItemStatusRepository.findByStatusId(1L);
+			// .orElseThrow(() -> new RuntimeException("Item status not found"));
+
+			
+				OrderItem item = new OrderItem();
+
+				item.setOrder(order);
+				item.setProductId(inventory.getProductMasterId());
+				item.setProductVariantId(inventory.getProductMappingId());
+				//item.setProductSku(cart.getSku());
+				//item.setSellerId(inventory.getSupplierId());
+				item.setSellerId(Long.parseLong(inventory.getSupplierId()));
+			
+				String productName="unknown Product";
+				Optional<ProductMaster> pm = productMasterRepository.findById(inventory.getProductMasterId());
+
+				if (pm.isPresent() && pm.get().getProductName() != null) {
+					productName = pm.get().getProductName();
+				} else {
+					logger.warn("ProductMaster not found or productName null for productMasterId={}",
+							inventory.getProductMasterId());
+				}
+				item.setProductName(productName);
+
+				//item.setQuantity(quantity);
+				item.setQuantity(quantity.intValue());
+
+				
+
+				item.setUnitPrice(BigDecimal.valueOf(inventory.getMrp()));
+
+				item.setTotalPrice(
+				        BigDecimal.valueOf(inventory.getSalePrice())
+				                .multiply(BigDecimal.valueOf(quantity))
+				);
+
+				item.setDiscountAmount(
+				        BigDecimal.valueOf(inventory.getDiscountAmount())
+				                .multiply(BigDecimal.valueOf(quantity))
+				);
+
+				item.setTaxAmount(
+				        BigDecimal.valueOf(inventory.getGstTotalAmount())
+				                .multiply(BigDecimal.valueOf(quantity))
+				);
+
+				item.setGstRate(
+				        bd(inventory.getGstCgstPercent())
+				                .add(bd(inventory.getGstSgstPercent()))
+				                .add(bd(inventory.getGstIgstPercent()))
+				);
+
+
+				item.setItemStatus(defaultStatus);
+
+				item.setWarehouseId(inventory.getWarehouseId());
+				item.setInventoryId(inventoryId);
+//				item.setInventoryReservationId(inventoryReservationId);
+
+				item.setBatchNo(inventory.getBatchNo());
+				//item.setExpiryDate(cart.getExpiryDate());
+				item.setDeliveryDate(null);
+				item.setProductMappingId(inventory.getProductMappingId());
+
+				order.addItem(item);
+			
+
+			// ----------------------------------------
+			// 4️ Save Order
+			// ----------------------------------------
+			Order savedOrder = orderRepository.save(order);
+			logger.info("Order created successfully. orderId={}, userId={}", savedOrder.getOrderId(), userId);
+
+			return savedOrder;
+		} catch (Exception e) {
+			logger.error("Error in createOrderFromCart");
+			e.printStackTrace();
+			throw new RuntimeException("Order creation failed: " + e.getMessage(), e);
+		}
+
+	}
+	
+	
+//********************************************************************************
 
 	@Override
 	@Transactional
@@ -807,5 +972,43 @@ public class CartServiceImpl implements CartService {
 	private BigDecimal bd(Number val) {
 	    return val == null ? BigDecimal.ZERO : BigDecimal.valueOf(val.doubleValue());
 	}
+//********************validate buy now cart inventory**********************************
+	
+	public void validateBuyNowInventory(Long inventoryId,Long quantity) {
+	    Inventory inventory = inventoryRepo.findById(inventoryId)
+	        .orElseThrow(() -> new RuntimeException("Inventory not found"));
+	    String productName="unknown Product";
+		Optional<ProductMaster> pm = productMasterRepository.findById(inventory.getProductMasterId());
 
+		if (pm.isPresent() && pm.get().getProductName() != null) {
+			productName = pm.get().getProductName();
+		} else {
+			logger.warn("ProductMaster not found or productName null for productMasterId={}",
+					inventory.getProductMasterId());
+		}
+	    validateSingleInventoryItem(inventory, quantity, productName);
+	}
+	
+	private void validateSingleInventoryItem(Inventory inventory, Long cartQty, String productName) {
+	    Long availableQty = inventory.getQuantityAvailable() != null
+	            ? inventory.getQuantityAvailable().longValue() : 0L;
+	    Long maxQty = inventory.getMaxQuantity();   // assuming getter exists
+	    Long minQty = inventory.getMinQuantity();   // assuming getter exists
+
+	    if (availableQty == 0)
+	        throw new RuntimeException("Product '" + productName + "' is currently out of stock.");
+
+	    if (minQty != null && availableQty < minQty)
+	        throw new RuntimeException("Product '" + productName + "' is temporarily unavailable. Only " + availableQty + " left.");
+
+	    if (minQty != null && cartQty < minQty)
+	        throw new RuntimeException("Product '" + productName + "' requires minimum quantity of " + minQty + ".");
+
+	    if (maxQty != null && cartQty > maxQty)
+	        throw new RuntimeException("Product '" + productName + "' allows maximum quantity of " + maxQty + ".");
+
+	    if (cartQty > availableQty)
+	        throw new RuntimeException("Only " + availableQty + " item(s) available for '" + productName + "'.");
+	}
+//*************************************************************************************
 }

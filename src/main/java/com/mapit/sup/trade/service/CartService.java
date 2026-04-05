@@ -47,5 +47,9 @@ public interface CartService {
 	//******************************************
 	 public void validateCartInventory(Long userId);
     //******************************************
+	 
+	 public Order createOrderFromBuyNow(Long userId, Long paymentMode, Long inventoryId,Long quantity, Long shippingAddressId);
+	 
+	 public void validateBuyNowInventory(Long inventoryId, Long quantity);
 
 }

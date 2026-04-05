@@ -41,7 +41,7 @@ public class ProductPublishedReportRepository {
            .append(" (SELECT demography_name_eng FROM demography dm WHERE dm.demographyid = shg.block_id) AS block, ")
            .append(" tc.name AS category, ")
            .append(" inv.mrp AS mrp, ")
-           .append(" inv.msp AS sellingPrice, ")
+           .append(" inv.sale_price AS sellingPrice, ")
            .append(" inv.created_date AS listingDate, ")
            .append(" CASE tps.status ")
            .append("   WHEN 0 THEN 'Pending at Block' ")

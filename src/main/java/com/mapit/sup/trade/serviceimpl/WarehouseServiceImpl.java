@@ -71,7 +71,7 @@ public class WarehouseServiceImpl implements WarehouseService {
                 .orElseThrow(() -> new RuntimeException("Warehouse not found: " + id));
         return WarehouseMapper.toDTO(e);
     }
-
+/*
     @Override
     public ApiPage<WarehouseDTO> list(final Integer districtId, final Integer blockId, int page, int size) {
         
@@ -103,26 +103,63 @@ public class WarehouseServiceImpl implements WarehouseService {
         out.size = size;
         return out;
     }
+  */  
     
+    @Override
+    public ApiPage<WarehouseDTO> list(final Integer districtId, final Integer blockId, 
+                                       int page, int size, final Long warehouseId) {
+
+        Sort sort = Sort.by(Direction.DESC, "id");
+        Pageable pageable = PageRequest.of(page, size, sort);
+
+        Specification<Warehouse> spec = new Specification<Warehouse>() {
+            @Override
+            public Predicate toPredicate(Root<Warehouse> root, CriteriaQuery<?> q, CriteriaBuilder cb) {
+                Predicate pred = cb.conjunction();
+
+                if (districtId != null) {
+                    pred = cb.and(pred, cb.equal(root.get("districtDemographyId"), districtId));
+                }
+                if (blockId != null) {
+                    pred = cb.and(pred, cb.equal(root.get("blockDemographyId"), blockId));
+                }
+                //  Restrict to logged-in warehouse user's warehouse only
+                if (warehouseId != null) {
+                    pred = cb.and(pred, cb.equal(root.get("id"), warehouseId));
+                }
+
+                return pred;
+            }
+        };
+
+        Page<Warehouse> data = warehouseRepository.findAll(spec, pageable);
+        ApiPage<WarehouseDTO> out = new ApiPage<>();
+        out.content = data.getContent().stream().map(WarehouseMapper::toDTO).collect(Collectors.toList());
+        out.totalElements = data.getTotalElements();
+        out.totalPages = data.getTotalPages();
+        out.page = page;
+        out.size = size;
+        return out;
+    }
     //***********************rakesh********************************
     public List<WarehouseSaleReportDto> getWarehouseWiseSaleReport() {
             
-            // Native Query को कॉल करें
+            
             List<Object[]> rawData = warehouseRepository.getWarehouseWiseSalesReport();
             
-            // rawData को DTOs की List में मैप करें
+            
             List<WarehouseSaleReportDto> reportList = rawData.stream()
                 .map(row -> {
                     try {
-                        // DTO कंस्ट्रक्टर में मैपिंग
+                        
                         return new WarehouseSaleReportDto(row);
                     } catch (Exception e) {
                         System.err.println("Error mapping warehouse report row: " + e.getMessage());
-                        // Mapping विफल होने पर null या खाली ऑब्जेक्ट वापस करें
+                        
                         return null;
                     }
                 })
-                // सुनिश्चित करें कि कोई null मान स्ट्रीम में न जाए
+               
                 .filter(report -> report != null)
                 .collect(Collectors.toList());
 

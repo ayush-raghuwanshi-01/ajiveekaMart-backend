@@ -39,7 +39,7 @@ public class EmailServiceImpl {
 	@Value("${mail.username}")
 	private String userName;
 
-	@Value("${mail.password}")
+	@Value("${mail.password:}")
 	private String password;
 
 	public String getHost() {

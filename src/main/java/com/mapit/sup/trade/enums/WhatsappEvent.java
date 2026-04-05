@@ -7,8 +7,10 @@ public enum WhatsappEvent {
 	ORDER_RETURNED("Order_Returned"),
 	SHG_REGISTRATION_SUCCESSFUL("SHG_Registration_Successful"),
 	PASSWORD_CHANGE_SUCCESSFUL("Password_Change_successful"),
-	SHG_PRODUCT_PUBLISHED("SHG_Product_Published");
-
+	SHG_PRODUCT_PUBLISHED("SHG_Product_Published"),
+	Order_Delivered("Order_Delivered"),
+	//CUSTOMER_REGISTRATION_COMPLETE("Customer_Registration_Complete"),
+	Change_Profile("Change_profile");
     private final String dbValue;
 
     WhatsappEvent(String dbValue) {

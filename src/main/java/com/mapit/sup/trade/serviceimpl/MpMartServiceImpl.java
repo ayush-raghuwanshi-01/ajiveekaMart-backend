@@ -546,12 +546,14 @@ public class MpMartServiceImpl implements MpMartService {
 			bean.setProductCreators(entity.getCreatedBy());
 
 			String description = (entity.getDescription() != null) ? entity.getDescription() : "";
-
-			if (entity.getProductMaster().getMetaDescription() != null) {
-				bean.setProductDescription(description + "  " + entity.getProductMaster().getMetaDescription());
-			} else {
-				bean.setProductDescription(description);
+			if(description != null) {
+			bean.setProductDescription(description);
 			}
+//			if (entity.getProductMaster().getMetaDescription() != null) {
+//				bean.setProductDescription(description + "  " + entity.getProductMaster().getMetaDescription());
+//			} else {
+//				bean.setProductDescription(description);
+//			}
 
 			bean.setProductMRP(entity.getPriceMRP() + "");
 			bean.setProductMSP(entity.getPriceMSP() + "");

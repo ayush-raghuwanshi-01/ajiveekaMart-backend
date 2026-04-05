@@ -36,7 +36,11 @@ public class ReceiptResponseDto {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")
     private LocalDateTime dateRecieved;
 
+    private Long warehouseId;
+
     private List<String> shgMembersName;
+
+    private Long productMappingId; // product_supplier_mapping_id
 
 
     //getter and setters
@@ -193,5 +197,21 @@ public class ReceiptResponseDto {
 
     public void setTotalAmount(BigDecimal totalAmount) {
         this.totalAmount = totalAmount;
+    }
+
+    public Long getWarehouseId() {
+        return warehouseId;
+    }
+
+    public void setWarehouseId(Long warehouseId) {
+        this.warehouseId = warehouseId;
+    }
+
+    public Long getProductMappingId() {
+        return productMappingId;
+    }
+
+    public void setProductMappingId(Long productMappingId) {
+        this.productMappingId = productMappingId;
     }
 }

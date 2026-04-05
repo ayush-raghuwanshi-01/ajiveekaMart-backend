@@ -175,10 +175,10 @@ public class ReceiptServiceImpl implements ReceiptService {
     }
 
     @Override
-    public List<ReceiptResponseDto> getAllReceiptReport() {
+    public List<ReceiptResponseDto> getAllReceiptReport(Long warehouseId ,Boolean isWarehouseUser) {
 
         List<Object[]> rows =
-                receiptRepository.getAllReceiptReport();
+                receiptRepository.getLatestReceiptReport(warehouseId ,isWarehouseUser);
 
         return mapRowsToReceiptResponseDto(rows);
     }
@@ -196,6 +196,15 @@ public class ReceiptServiceImpl implements ReceiptService {
         }
 
         return mapRowsToReceiptResponseDto(rows);
+    }
+
+    @Override
+    public List<ReceiptResponseDto> getReceiptByPsmId(Long psmId, Long warehouseId) {
+
+        List<Object[]> rows =receiptRepository.getReceiptReportByPsmId(psmId ,warehouseId);
+
+        return  mapRowsToReceiptResponseDto(rows);
+
     }
 
 
@@ -302,6 +311,18 @@ public class ReceiptServiceImpl implements ReceiptService {
         res.setTotalAmount(totalAmount);
 
         res.setDateRecieved((LocalDateTime) row[18]);
+
+        Long warehouseId = row[19] != null
+                ? ((Number) row[19]).longValue()
+                : null;
+
+        res.setWarehouseId(warehouseId);
+
+        Long psmId = row[20] != null
+                ? ((Number) row[20]).longValue()
+                : null;
+
+        res.setProductMappingId(psmId);
 
         return res;
     }

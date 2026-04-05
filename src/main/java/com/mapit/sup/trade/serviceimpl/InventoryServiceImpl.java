@@ -23,10 +23,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Sort.Direction;
+import org.springframework.jdbc.core.BeanPropertyRowMapper;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -121,6 +124,9 @@ public class InventoryServiceImpl implements InventoryService {
 	
 	@Autowired
 	private ProductSupplierMappingRepository productSupplierMappingRepository;
+	
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
 	
 	// MIN QTY, MAX QTY, TOTAL QTY VALIDATIONS
 	private void validateQuantities(InventoryDTO dto) {
@@ -382,7 +388,7 @@ public class InventoryServiceImpl implements InventoryService {
 	}
 
 	@Override
-	public ApiPage<InventoryListRowDTO> list(Integer districtId, Integer blockId, Long categoryId, Long subCategoryId,
+	public ApiPage<InventoryListRowDTO> list(String compQuery,Integer districtId, Integer blockId, Long categoryId, Long subCategoryId,
 			int page, int size) {
 
 		ApiPage<InventoryListRowDTO> out = new ApiPage<InventoryListRowDTO>();
@@ -390,7 +396,7 @@ public class InventoryServiceImpl implements InventoryService {
 			Sort sort =  Sort.by(Direction.DESC, "id");
 			Pageable pageable = PageRequest.of(page, size, sort);
 
-			Page<Inventory> pg = inventoryRepository.filter(districtId, blockId, categoryId, subCategoryId, pageable);
+			Page<Inventory> pg = filter(compQuery, districtId, blockId, categoryId, subCategoryId, pageable);
 
 			// for avg. rating
 			List<Long> inventoryIds = pg.getContent().stream().map(Inventory::getId).collect(Collectors.toList());
@@ -417,7 +423,13 @@ public class InventoryServiceImpl implements InventoryService {
 			out.content = pg.getContent().stream().map(e -> {
 				InventoryListRowDTO d = new InventoryListRowDTO();
 				d.id = e.getId();
-				d.warehouseName = String.valueOf(e.getWarehouseId());
+				//d.warehouseName = String.valueOf(e.getWarehouseId());
+				if (e.getWarehouseId() != null) {
+				    warehouseRepository.findById(e.getWarehouseId())
+				        .ifPresent(w -> d.warehouseName = w.getName());
+				} else {
+				    d.warehouseName = "-";
+				}
 				d.productMasterId = e.getProductMasterId();
 				d.categoryId = e.getCategoryId();
 				d.subCategoryId = e.getSubCategoryId();
@@ -1185,13 +1197,13 @@ public class InventoryServiceImpl implements InventoryService {
 			dto.setGstTotalAmount(i.getGstTotalAmount());
 
 			// Quantity
-			dto.setQuantityTotal(i.getQuantityTotal());
-			dto.setQuantityReserved(i.getQuantityReserved());
+			dto.setQuantityAvailable(i.getQuantityAvailable());
+			//dto.setQuantityReserved(i.getQuantityReserved());
 
 			// Compute available manually (safe)
-			Double total = i.getQuantityTotal() == null ? 0d : i.getQuantityTotal();
-			Double reserved = i.getQuantityReserved() == null ? 0d : i.getQuantityReserved();
-			dto.setQuantityAvailable(total - reserved);
+			//Double total = i.getQuantityTotal() == null ? 0d : i.getQuantityTotal();
+			//Double reserved = i.getQuantityReserved() == null ? 0d : i.getQuantityReserved();
+			//dto.setQuantityAvailable(total);
 
 			dto.setMinQuantity(i.getMinQuantity());
 			dto.setMaxQuantity(i.getMaxQuantity());
@@ -1220,7 +1232,55 @@ public class InventoryServiceImpl implements InventoryService {
 		return dtoList;
 
 	}
+//************************************************************************
+	
+	@Override
+	public Page<Inventory> filter(String compQuery, Integer districtId, Integer blockId,
+	        Long categoryId, Long subCategoryId, Pageable pageable) {
 
+	    String whereClause = " WHERE 1=1 ";
+
+	    if (districtId != null)
+	        whereClause += "AND i.warehouse_id IN (SELECT id FROM tbl_warehouse WHERE district_demography_id = " + districtId + ") ";
+
+	    if (blockId != null)
+	        whereClause += "AND i.warehouse_id IN (SELECT id FROM tbl_warehouse WHERE block_demography_id = " + blockId + ") ";
+
+	    if (categoryId != null)
+	        whereClause += "AND i.category_id = " + categoryId + " ";
+
+	    if (subCategoryId != null)
+	        whereClause += "AND i.sub_category_id = " + subCategoryId + " ";
+
+	    if (compQuery != null && !compQuery.isBlank())
+	        whereClause += compQuery;
+
+	    String sql      = "SELECT i.* FROM tbl_inventory i " + whereClause + " ORDER BY i.id DESC ";
+	    String countSql = "SELECT COUNT(1) FROM tbl_inventory i " + whereClause;
+
+	    String pagedSql = sql + " LIMIT " + pageable.getPageSize() + " OFFSET " + pageable.getOffset();
+
+	    logger.info("Filter SQL: {}", pagedSql);
+
+	    List<Inventory> results = new ArrayList<>();
+	    int total = 0;
+
+	    try {
+	        results = jdbcTemplate.query(pagedSql, new BeanPropertyRowMapper<>(Inventory.class));
+	    	
+	    } catch (Exception e) {
+	        logger.error("Error fetching inventory: " + pagedSql, e);
+	    }
+
+	    try {
+	        total = jdbcTemplate.queryForObject(countSql, Integer.class);
+	    } catch (Exception e) {
+	        logger.error("Error fetching count: " + countSql, e);
+	    }
+
+	    return new PageImpl<>(results, pageable, total);
+	}
+//*************************************************************************
 
 
 }

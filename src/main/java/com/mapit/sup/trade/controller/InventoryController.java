@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -22,14 +23,21 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.mapit.sup.bean.ProfileBean;
+import com.mapit.sup.constants.Constants;
+import com.mapit.sup.service.CommonService;
 import com.mapit.sup.trade.dto.ApiPage;
 import com.mapit.sup.trade.dto.InventoryDTO;
 import com.mapit.sup.trade.dto.InventoryHistoryDTO;
 import com.mapit.sup.trade.dto.InventoryListRowDTO;
 import com.mapit.sup.trade.dto.WarehouseDTO;
 import com.mapit.sup.trade.entity.Inventory;
+import com.mapit.sup.trade.repository.WarehouseRepository;
 import com.mapit.sup.trade.service.InventoryService;
 import com.mapit.sup.trade.service.WarehouseService;
+import com.mapit.sup.util.SUPUtil;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @Validated
 @RestController
@@ -43,6 +51,12 @@ public class InventoryController {
 
 	@Autowired
 	private InventoryService inventoryService;
+	
+	@Autowired
+	private CommonService commonService;
+	
+	@Autowired
+    private WarehouseRepository warehouseRepository;
 
 // Warehouses
 	@PostMapping("/warehouses")
@@ -57,7 +71,7 @@ public class InventoryController {
 		return warehouseService.get(id);
 	}
 
-	@GetMapping("/warehouses")
+/*	@GetMapping("/warehouses")
 	public ApiPage<WarehouseDTO> listWarehouses(@RequestParam(required = false) Integer districtId,
 			@RequestParam(required = false) Integer blockId, @RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "10") int size) {
@@ -65,7 +79,45 @@ public class InventoryController {
 
 		return warehouseService.list(districtId, blockId, page, size);
 	}
+*/
+	
+	@GetMapping("/warehouses")
+	public ApiPage<WarehouseDTO> listWarehouses(
+	        @RequestParam(required = false) Integer districtId,
+	        @RequestParam(required = false) Integer blockId,
+	        @RequestParam(defaultValue = "0") int page,
+	        @RequestParam(defaultValue = "10") int size,
+	        HttpServletRequest request) {
 
+	    logger.info("List warehouses districtId={}, blockId={}, page={}, size={}", districtId, blockId, page, size);
+
+	    Long warehouseId = null;
+
+	    User user = SUPUtil.getUserDetail();
+	    if (user != null) {
+	        try {
+	            ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user, request);
+	            if (userProfileBean != null
+	                    && userProfileBean.getUser() != null
+	                    && userProfileBean.getUser().getRole() != null) {
+	                String role = userProfileBean.getUser().getRole().getRoleCode();
+	                logger.info("Logged in user role: {}", role);
+	                if (role.contains(Constants.ROLE_WAREHOUSE)) {
+	                    warehouseId = warehouseRepository.findWarehouseIdbyOfficeId(
+	                        userProfileBean.getOffice().getOfficeId()
+	                    );
+	                    logger.info("Resolved warehouseId for warehouse user: {}", warehouseId);
+	                }
+	            }
+	        } catch (Exception e) {
+	            logger.warn("Could not resolve user profile, proceeding without warehouse filter: {}", e.getMessage());
+	        }
+	    }
+
+	    return warehouseService.list(districtId, blockId, page, size, warehouseId);
+	}
+	
+	
 // Inventory
 	@PostMapping("/inventory")
 	public InventoryDTO upsertInventory(@RequestBody InventoryDTO dto,
@@ -75,7 +127,7 @@ public class InventoryController {
 		return inventoryService.upsert(dto, resolvedActor);
 	}
 
-	@GetMapping("/inventory")
+/*GetMapping("/inventory")
 	public ApiPage<InventoryListRowDTO> listInventory(@RequestParam(required = false) Integer districtId,
 			@RequestParam(required = false) Integer blockId, @RequestParam(required = false) Long categoryId,
 			@RequestParam(required = false) Long subCategoryId, @RequestParam(defaultValue = "0") int page,
@@ -84,8 +136,53 @@ public class InventoryController {
 				districtId, blockId, categoryId, subCategoryId, page, size);
 
 		return inventoryService.list(districtId, blockId, categoryId, subCategoryId, page, size);
-	}
+	}*/
+//******************warehouse user based inventory view**************************
+	
+	@GetMapping("/inventory")
+	public ApiPage<InventoryListRowDTO> listInventory(
+	        @RequestParam(required = false) Integer districtId,
+	        @RequestParam(required = false) Integer blockId,
+	        @RequestParam(required = false) Long categoryId,
+	        @RequestParam(required = false) Long subCategoryId,
+	        @RequestParam(defaultValue = "0") int page,
+	        @RequestParam(defaultValue = "10") int size,
+	        HttpServletRequest request) {
 
+	    logger.info("List inventory districtId={}, blockId={}, categoryId={}, subCategoryId={}, page={}, size={}",
+	            districtId, blockId, categoryId, subCategoryId, page, size);
+
+	    String compQuery = null;
+
+	    User user = SUPUtil.getUserDetail();
+	    if (user != null) {
+	        try {
+	            ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user, request);
+	            if (userProfileBean != null
+	                    && userProfileBean.getUser() != null
+	                    && userProfileBean.getUser().getRole() != null) {
+
+	                String role = userProfileBean.getUser().getRole().getRoleCode();
+	                logger.info("Logged in user role: {}", role);
+
+	                if (role.contains(Constants.ROLE_WAREHOUSE)) {
+	                    Long warehouseId = warehouseRepository.findWarehouseIdbyOfficeId(
+	                        userProfileBean.getOffice().getOfficeId()
+	                    );
+	                    logger.info("Warehouse id is: {}", warehouseId);
+	                    compQuery = "AND i.warehouse_id = " + warehouseId;
+	                }
+	            }
+	        } catch (Exception e) {
+	            logger.warn("Could not resolve user profile, proceeding as guest: {}", e.getMessage());
+	        }
+	    } else {
+	        logger.info("No authenticated user — returning full inventory");
+	    }
+
+	    return inventoryService.list(compQuery, districtId, blockId, categoryId, subCategoryId, page, size);
+	}
+//*******************************************************************************
 	@GetMapping("/inventory/{id}")
 	public InventoryDTO getInventory(@PathVariable Long id) {
 		logger.info("Fetch inventory with id={}", id);

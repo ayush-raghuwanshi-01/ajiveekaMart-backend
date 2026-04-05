@@ -37,6 +37,8 @@ public interface Constants {
 
 	public static final String ROLE_CUSTOMER = "ROLE_CUSTOMER";
 
+    public static final String ROLE_SERVICE_PROVIDER = "ROLE_SERVICE_PROVIDER";
+
 	public static final String SELLER = "Seller";
 
 	public static final String BUYER = "Buyer";

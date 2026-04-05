@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -101,7 +102,9 @@ import com.mapit.sup.trade.bean.CustomerBean;
 import com.mapit.sup.trade.entity.ActivityCategory;
 import com.mapit.sup.trade.entity.ActivityListEntity;
 import com.mapit.sup.trade.entity.ActivitySubCategory;
+import com.mapit.sup.trade.entity.Customer;
 import com.mapit.sup.trade.entity.ProductSupplierMapping;
+import com.mapit.sup.trade.enums.WhatsappEvent;
 import com.mapit.sup.trade.repository.ActivityCategoryRepository;
 import com.mapit.sup.trade.repository.ActivityListRepository;
 import com.mapit.sup.trade.repository.ActivitySubCategoryRepository;
@@ -110,6 +113,7 @@ import com.mapit.sup.trade.repository.CustomerRepository;
 import com.mapit.sup.trade.repository.SellerRepository;
 import com.mapit.sup.trade.repository.SupplierProductMappingRepository;
 import com.mapit.sup.trade.service.ReportService;
+import com.mapit.sup.trade.service.SendWhatsappMessageNotifications;
 import com.mapit.sup.util.CertificateUtil;
 import com.mapit.sup.util.LoggedInUserDetailsUtill;
 import com.mapit.sup.util.SHAHashingUtil;
@@ -142,6 +146,10 @@ public class CommonServiceImpl implements CommonService {
 	 */
 	@Autowired
 	ConvertService convertService;
+	
+	@Autowired
+	private SendWhatsappMessageNotifications sendWhatsappMessageNotifications;
+
 	/*
 	 * @Autowired SchoolUniformColorRepository schoolUniformColorRepository;
 	 */
@@ -411,6 +419,26 @@ public class CommonServiceImpl implements CommonService {
 			user.setEmailId(profileBean.getUser().getEmailId());
 		userRepository.save(user);
 
+	
+        
+        // 🔹 WhatsApp notification
+        String mobileNo = user.getMobileNo();
+        String name = user.getName();
+
+        logger.info(
+            "sendWhatsappMessage CALLED | event={} | mobile={} | vars={}",
+            WhatsappEvent.Change_Profile,
+            mobileNo,
+            Arrays.asList(name)
+        );
+
+        sendWhatsappMessageNotifications.sendWhatsappMessage(
+            WhatsappEvent.Change_Profile,
+            "en",
+            mobileNo,
+            Arrays.asList(name)
+        );
+		
 		return null;
 	}
 
@@ -850,13 +878,14 @@ public class CommonServiceImpl implements CommonService {
 		return null;
 	}
 
-	@Override
+/*	@Override
 	public String fetchUserNameCount() {
 		try {
 			Optional<UsernameCount> o = usernameCountRepository.findById(1L);
 			UsernameCount usernameC = new UsernameCount();
 			
 			List<UsernameCount> usernameCount =  o.isPresent() ? (List<UsernameCount>) o.get() : null;
+			logger.info("user count", usernameCount);
 			
 			if (usernameCount == null || usernameCount.size() == 0) {
 				usernameC.setId(1L);
@@ -869,13 +898,40 @@ public class CommonServiceImpl implements CommonService {
 			long count = usernameC.getLastCount() + 1;
 			usernameC.setLastCount(count);
 			usernameC = usernameCountRepository.save(usernameC);
+			logger.info("username", usernameC);
 			String finanCialyear = SUPUtil.getFinancialYear();
+			logger.info("username", "" + usernameC.getLastCount());
 			return "" + usernameC.getLastCount();
 
 		} catch (Exception e) {
 			// TODO: handle exception
 		}
 		return null;
+	}*/
+	
+	@Override
+	public String fetchUserNameCount() {
+	    try {
+	       
+	        UsernameCount usernameC = usernameCountRepository.findById(1L)
+	                .orElseGet(() -> {
+	                    UsernameCount newCount = new UsernameCount();
+	                    newCount.setId(1L);
+	                    newCount.setLastCount(1L);
+	                    return usernameCountRepository.save(newCount);
+	                });
+
+	        long count = usernameC.getLastCount() + 1;
+	        usernameC.setLastCount(count);
+	        usernameC = usernameCountRepository.save(usernameC);
+
+	        logger.info("username count: {}", usernameC.getLastCount());
+	        return "" + usernameC.getLastCount();
+
+	    } catch (Exception e) {
+	        logger.error("Error fetching username count", e); 
+	    }
+	    return null;
 	}
 
 	/*

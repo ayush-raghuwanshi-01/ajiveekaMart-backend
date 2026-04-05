@@ -8,9 +8,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,11 +61,15 @@ import com.mapit.sup.trade.dto.ShgDashboardSummaryCountsDto;
 import com.mapit.sup.trade.dto.ShgDashboardSummaryDto;
 import com.mapit.sup.trade.dto.ShgProductSaleDto;
 import com.mapit.sup.trade.dto.WarehouseSaleReportDto;
+import com.mapit.sup.trade.repository.WarehouseRepository;
 import com.mapit.sup.trade.service.OrderService;
 import com.mapit.sup.trade.service.ProductMasterService;
 import com.mapit.sup.trade.service.SaleService;
 import com.mapit.sup.trade.service.WarehouseService;
 import com.mapit.sup.util.SUPUtil;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 
 @RestController
@@ -86,6 +87,9 @@ public class AdminController {
 	private OrderService orderService;
 	@Autowired
 	WarehouseService warehouseService;
+	
+	@Autowired
+    private WarehouseRepository warehouseRepository;
 	
 	@Autowired
 	private SHGService shgReportService;
@@ -380,7 +384,10 @@ public class AdminController {
 	    if (user == null) return "";
 
 	    ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user, request);
-
+	    String role = userProfileBean.getUser().getRole().getRoleCode();
+	    logger.info("user role is: {}" ,role);
+	    Long warehouseId = warehouseRepository.findWarehouseIdbyOfficeId(userProfileBean.getOffice().getOfficeId());
+	    logger.info("Warehouse id is: {}" ,warehouseId);
 	    DemographyBean parentDemography = CommonData.getInstance().demography
 	            .get(userProfileBean.getOffice().getDemography().getDemoGraphyId());
 
@@ -388,7 +395,14 @@ public class AdminController {
 
 	    Long demoId = parentDemography.getDemoGraphyId();
 	    Long demoTypeId = parentDemography.getDemographyTypeBean().getDemograpgyTypeId();
-
+	    //***********************************
+        if(role.contains(Constants.ROLE_WAREHOUSE)) {
+        	
+        	
+     	    return "AND o.warehouse_id = " + warehouseId;
+        }
+        else {
+        //********************************************
 	    if (demoTypeId == Constants.DEMOGRAPHY_TYPEID_DISTRICT) {
 	        return " AND d.demographyid = " + demoId;
 	    }
@@ -398,6 +412,7 @@ public class AdminController {
 	        return " AND dm.demographyid = " + demoId;
 	    }
 	    return "";
+	}
 	}
 
 	@GetMapping("/admin_dashboard")
@@ -459,7 +474,8 @@ public class AdminController {
 
 	    List<CategorySalesDTO> topNCategories = saleService.getTopNCategories(compQuery);
 	    List<ConversionDTO> conversionStats = orderService.getConversionStats(compQuery);
-	    long totalShgCount = sHGService.getTotalShgCount();
+//	    long totalShgCount = sHGService.getTotalShgCount();
+	    long totalShgCount = sHGService.getTotalShgCount(userType, demoId);
 	    BigDecimal totalSale = orderService.getTotalSaleAmount(CONFIRMED_ORDER_STATUS_ID1,CONFIRMED_ORDER_STATUS_ID2, compQuery);
 	    List<DistrictProductCountDto> districtCounts = productMasterService.getDistrictWiseProductCounts(userType, demoId);
 
@@ -507,9 +523,9 @@ public class AdminController {
 	    return ResponseEntity.ok(orderService.getReturnedOrders(compQuery));
 	}
 
-	
+	//*************************************warehouse***************************************
 
-	// ===================================shg dashboard==========================
+	// ===================================shg/warehouse dashboard==========================
 
 	@GetMapping("/shg/activity")
 	public ResponseEntity<ShgActivityReport> getShgActivityReport() {
@@ -529,7 +545,8 @@ public class AdminController {
 	}
 
 	// ======================Warehouse-wiseSaleReport======================================
-	@GetMapping("/shg/sales_report")
+	//@GetMapping("/shg/sales_report")
+	@GetMapping("/warehouse/sales_report")
 	public ResponseEntity<List<WarehouseSaleReportDto>> getWarehouseSales() {
 		List<WarehouseSaleReportDto> report = warehouseService.getWarehouseWiseSaleReport();
 		return ResponseEntity.ok(report);

@@ -1,13 +1,12 @@
 package com.mapit.sup.trade.serviceimpl;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
-import jakarta.servlet.http.HttpServletRequest;
 
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
@@ -39,8 +38,12 @@ import com.mapit.sup.trade.bean.CustomerBean;
 import com.mapit.sup.trade.dao.MpMartDAO;
 import com.mapit.sup.trade.dto.OrderCustomerReportDTO;
 import com.mapit.sup.trade.entity.Customer;
+import com.mapit.sup.trade.enums.WhatsappEvent;
 import com.mapit.sup.trade.repository.CustomerRepository;
 import com.mapit.sup.trade.service.CustomerService;
+import com.mapit.sup.trade.service.SendWhatsappMessageNotifications;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @Service
 public class CustomerServiceImpl implements CustomerService {
@@ -72,6 +75,9 @@ public class CustomerServiceImpl implements CustomerService {
 	
 	@Autowired
 	private DemographyRepository demographyRepository;
+
+	@Autowired
+	private SendWhatsappMessageNotifications sendWhatsappMessageNotifications;
 
 
 
@@ -257,6 +263,25 @@ public class CustomerServiceImpl implements CustomerService {
 
 			// 5️ Save Customer
 			customerRepository.save(buyer);
+		
+
+//			// 🔹 WhatsApp notification for registration
+//			String mobileNum = buyer.getMobileNo();
+//			String username = buyer.getFirstName();
+//
+//			logger.info(
+//			    "sendWhatsappMessage CALLED | event={} | mobile={} | vars={}",
+//			    WhatsappEvent.CUSTOMER_REGISTRATION_COMPLETE,
+//			    mobileNum,
+//			    Arrays.asList(username)
+//			);
+//
+//			sendWhatsappMessageNotifications.sendWhatsappMessage(
+//			    WhatsappEvent.CUSTOMER_REGISTRATION_COMPLETE,
+//			    "hi",
+//			    mobileNum,
+//			    Arrays.asList(username)
+//			);
 
 			// 6️ Prepare success response
 			String msg = "Your registration has been successfully completed, Please login.";
@@ -361,7 +386,26 @@ public class CustomerServiceImpl implements CustomerService {
 	    updateCustomerEntityWithBeanData(bean, customer.get());
 
 	    try {
-	        customerRepository.save(customer.get());
+	    	Customer savedCustomer = customerRepository.save(customer.get());
+	        
+	        // 🔹 WhatsApp notification
+	        String mobileNo = savedCustomer.getMobileNo();
+	        String userName = savedCustomer.getFirstName();
+
+	        logger.info(
+	            "sendWhatsappMessage CALLED | event={} | mobile={} | vars={}",
+	            WhatsappEvent.Change_Profile,
+	            mobileNo,
+	            Arrays.asList(userName)
+	        );
+
+	        sendWhatsappMessageNotifications.sendWhatsappMessage(
+	            WhatsappEvent.Change_Profile,
+	            "en",
+	            mobileNo,
+	            Arrays.asList(userName)
+	        );
+	        
 	        return "Success";
 	    } catch (Exception e) {
 	        e.printStackTrace();

@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import jakarta.servlet.http.HttpServletRequest;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +40,7 @@ import com.mapit.sup.trade.bean.CustomerBean;
 import com.mapit.sup.trade.bean.GuestCartto;
 import com.mapit.sup.trade.cart.dto.UpdateCartRequest;
 import com.mapit.sup.trade.dto.ApiResponse;
+import com.mapit.sup.trade.dto.BuyNowRequest;
 import com.mapit.sup.trade.dto.CartItemDTO;
 import com.mapit.sup.trade.dto.CartPayload;
 import com.mapit.sup.trade.dto.OrderResponseDTO;
@@ -64,6 +63,8 @@ import com.mapit.sup.trade.service.InvoiceService;
 import com.mapit.sup.trade.service.OrderService;
 import com.mapit.sup.trade.service.SendWhatsappMessageNotifications;
 import com.mapit.sup.util.SUPUtil;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 
 /**
@@ -356,7 +357,6 @@ public class CartController {
 	@PostMapping("/createOrderFromCart/{isCOD}")
 	public ResponseEntity<?> createOrder(@RequestParam(required = false) Long shippingAddressId , @PathVariable String isCOD) {
 		
-
 		
 		try {
 			
@@ -434,7 +434,7 @@ System.out.println("user.getId() --->"+user.getId());
 						 
 						 String mobileNo = cxBean.get().getMobileNo();
 						 String userName = cxBean.get().getFirstName();
-						 String orderNo = String.valueOf(order.getOrderId());
+						 String orderNo = String.valueOf(order.getOrderNumber());
 						 logger.info("mob: {}", mobileNo);
 						 logger.info("userName: {}", userName);
 						 logger.info("orderNo: {}", orderNo);
@@ -499,6 +499,151 @@ System.out.println("user.getId() --->"+user.getId());
 					.body(new ApiResponse<>(false, "Order cannot be created. Try again later.", null));
 		}
 	}
+	
+	//**************************buy now create order************************************
+	
+	@PostMapping("/buyNow/createOrder")
+	public ResponseEntity<?> createBuyNowOrder(@RequestBody BuyNowRequest request) {
+	//public ResponseEntity<?> createOrder(@RequestParam(required = false) Long shippingAddressId , @PathVariable String isCOD) {
+		
+		
+		try {
+			
+			//logger.info("Starting order creation, isCOD={}", isCOD);
+			
+			User o = SUPUtil.getUserDetail();
+			if (o == null || o.getUsername() == null) {
+				logger.warn("Unauthorized access: user not logged in");
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+						.body(new ApiResponse<>(false, "User not found. Please login.", null));
+			}
+
+			Users user = userRepository.findByUsername(o.getUsername());
+			logger.warn("User not found in DB for username={}", o.getUsername());
+			if (user == null || user.getId() == null) {
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+						.body(new ApiResponse<>(false, "User not found. Please login.", null));
+			}
+System.out.println("user.getId() --->"+user.getId());
+			// Create order
+
+         //*****************************************************
+              Long paymentMethodId = (request.getPaymentMode() == 0) ? 2L : 1L;
+              Order order = cartService.createOrderFromBuyNow(user.getId(), paymentMethodId,request.getInventoryId(),
+                                                              request.getQuantity(),request.getShippingAddressId());
+              logger.info("shipping address", request.getShippingAddressId());
+         //****************************************************
+			
+			if (order == null || order.getOrderId() == null) {
+				logger.error("Order creation failed for userId={}", user.getId());
+				return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+						.body(new ApiResponse<>(false, "Order creation failed. Try again.", null));
+			}
+			//*********************************
+			
+			//**********************************
+			logger.info("Order created successfully. orderId={}, userId={}", order.getOrderId(), user.getId());
+			
+		//	if ("1".equals(isCOD)) {
+			//*******************************
+			if (order.getPaymentMethodId() == 1L) { // COD
+
+			//*******************************
+				logger.info("COD selected for orderId={}", order.getOrderId());
+				// COD logic here - same as on getting success response from payment
+
+				// 1 - Reduce inventory ONLY after successful payment
+				inventoryService.reduceInventoryAfterOrder2(order.getItems());
+				logger.info("Inventory reduced successfully on success response");
+
+				// 2 - Update order status as 2 (CONFIRMED) on successful payment
+				OrderResponseDTO res = orderService.updateOrderStatus(Long.valueOf(order.getOrderId()), 2L,
+						order.getUserId());
+				logger.info("Order status updated successfully: {}", res);
+
+				// 3 - Update order-item status AS 2 (CONFIRMED) on successful payment
+				for (OrderItem item : order.getItems()) {
+					orderService.updateOrderItemStatus(item.getOrderItemId(), 2L, order.getUserId());
+				}
+				logger.info("Order item status updated successfully");
+				
+				//********success sms***********************
+				 Optional<Customer> cxBean = customerRepository.findByUsersId(user.getId());
+				 if(cxBean.isPresent()) {
+					 
+					 logger.info("customer id: {}", user.getId());
+					 logger.info("customer details: {}", cxBean.get());
+					 
+					 if(cxBean.get() != null && order.getOrderId()!= null) {
+						 
+						 String mobileNo = cxBean.get().getMobileNo();
+						 String userName = cxBean.get().getFirstName();
+						 String orderNo = String.valueOf(order.getOrderId());
+						 logger.info("mob: {}", mobileNo);
+						 logger.info("userName: {}", userName);
+						 logger.info("orderNo: {}", orderNo);
+						 
+						 //FIXME - uncomment me
+						 //commonService.customerOrderConfirmationSuccessSMS( mobileNo, userName, orderNo);
+                   //*********success whatsapp msg************************
+						 logger.info(
+								    "sendWhatsappMessage CALLED | event={} | lang={} | mobile={} | vars={}",
+								    WhatsappEvent.ORDER_PLACED,
+								    "en",
+								    mobileNo,
+								    Arrays.asList(userName, orderNo)
+								);
+						 sendWhatsappMessageNotifications.sendWhatsappMessage(
+								 
+								 
+							        WhatsappEvent.ORDER_PLACED,
+							        "en", //language code
+							        mobileNo,
+							        Arrays.asList(userName,orderNo)
+							);
+					 }
+				 }
+
+				// 4 - Generate Invoice
+				invoiceService.createInvoice(order.getOrderId().toString(), order.getTotalAmount());
+				logger.info("Invoice generated");
+
+
+			}
+
+			return ResponseEntity.ok(new ApiResponse<>(true, "Order created successfully", order));
+
+		}
+		// 5️ Business exception (specific first)
+		catch (InsufficientStockException e) {
+			logger.warn("Insufficient stock. inventoryId={}, productMappingId={}, availableQty={}", e.getInventoryId(),
+					e.getProductMappingId(), e.getAvailableQty());
+
+				Map<String, Object> data = new HashMap<>();
+			data.put("inventoryId", e.getInventoryId());
+			data.put("productMappingId", e.getProductMappingId());
+			data.put("availableQty", e.getAvailableQty());
+
+				return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+						.body(new ApiResponse<>(false, "Insufficient stock for some items", data));
+			}
+		// 6️ Other runtime exceptions
+		catch (RuntimeException e) {
+			logger.error("Runtime exception while creating order", e);
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiResponse<>(false, e.getMessage(), null));
+		}
+		// 7️ Final safety net
+		catch (Exception e) {
+			logger.error("Unexpected error in createOrder", e);
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(new ApiResponse<>(false, "Order cannot be created. Try again later.", null));
+		}
+	}
+	
+	
+	//**********************************************************************************
+	
+	
 
 	// --------------------------------------------------------
 	// UPDATE QUANTITY
@@ -849,6 +994,44 @@ System.out.println("user.getId() --->"+user.getId());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(resp);
         }
     }
+	
+	//**********************validate buy now inventory*********************************
+	
+	@PostMapping("/buyNow/validateInventory")
+	public ResponseEntity<?> validateBuyNowInventory(@RequestBody BuyNowRequest request) {
+	    User user = SUPUtil.getUserDetail();
+	    if (user == null || user.getUsername() == null)
+	        return ResponseEntity.badRequest().body(new ApiResponse<>(false, "User not found", null));
+
+	    Users dbUser = userRepository.findByUsername(user.getUsername());
+	    if (dbUser == null)
+	        return ResponseEntity.badRequest().body(new ApiResponse<>(false, "User not found", null));
+
+	    try {
+	        cartService.validateBuyNowInventory(request.getInventoryId(), request.getQuantity());
+	        return ResponseEntity.ok(new ApiResponse<>(true, "Sufficient stock available", null));
+	    } catch (InsufficientStockException ise) {
+	        Map<String, Object> resp = new HashMap<>();
+	        resp.put("status", "FAILED");
+	        resp.put("errorCode", "INSUFFICIENT_STOCK");
+	        resp.put("message", ise.getMessage());
+	        resp.put("inventoryId", ise.getInventoryId());
+	        resp.put("productMappingId", ise.getProductMappingId());
+	        resp.put("availableQty", ise.getAvailableQty());
+	        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(resp);
+	    } catch (RuntimeException e) {
+	        Map<String, String> resp = new HashMap<>();
+	        resp.put("status", "FAILED");
+	        resp.put("message", e.getMessage());
+	        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(resp);
+	    } catch (Exception e) {
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+	            .body(new ApiResponse<>(false, "Unable to validate inventory.", null));
+	    }
+	}
+
+	//*********************************************************************************
+	
 	//******************************************************************
     // --------------------------------------------------------
 	// Fetch cart for UI
