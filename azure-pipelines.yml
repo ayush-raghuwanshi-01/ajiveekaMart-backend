@@ -51,6 +51,6 @@ stages:
         sshEndpoint: 'Staging_SSH_Connection' # Ensure this matches your Service Connection name
         contents: '$(springPath)\target\*.war'
         # Update this path to your actual Tomcat webapps directory on the Linux server
-        targetFolder: '/home/tomcat/webapps' 
+        targetFolder: '/tomcat8085/webapps' 
         readyTimeout: '30000'
         overwrite: true
