@@ -1,62 +1,56 @@
 trigger:
 - main
 
-resources:
-  repositories:
-  - repository: react_repo
-    type: git
-    name: "SRLM - Panchayat and Rural Development/aajiveekamart-web"
-  - repository: spring_repo
-    type: git
-    name: "SRLM - Panchayat and Rural Development/aajiveekamart"
+# Using the Local Windows Agent (Your Laptop)
+pool:
+  name: 'Default' 
+
+variables:
+  reactPath: '$(Agent.BuildDirectory)\react_app'
+  springPath: '$(Agent.BuildDirectory)\spring_app'
 
 stages:
-- stage: Build
+- stage: Build_And_Deploy_Local
+  displayName: 'Local Build and SSH Deployment'
   jobs:
-  - job: BuildJob
-    pool:
-      vmImage: 'ubuntu-latest'
+  - job: WindowsJob
+    displayName: 'Windows Agent Build Job'
     steps:
-    - task: NodeTool@0
-      inputs:
-        versionSpec: '18.x'
-      displayName: 'Install Node.js'
+    # Step 1: Download source code from repositories
+    - checkout: self
+      displayName: '1. Fetching Source Code'
 
-    # Checkout using simple folder names
-    - checkout: react_repo
-      path: react_app
-    - checkout: spring_repo
-      path: spring_app
-
-    # Debug + Build
-    - script: |
-        echo "Current Directory: $(pwd)"
-        echo "Listing Agent Directory content:"
-        ls $(Agent.BuildDirectory)
-        
-        # Azure usually puts them here: $(Agent.BuildDirectory)/react_app
-        cd $(Agent.BuildDirectory)/react_app
+    # Step 2: Build the React Frontend application
+    - powershell: |
+        cd $(reactPath)
         npm install
         npm run build:staging
-      displayName: 'Build React Application'
+      displayName: '2. Build React Frontend'
 
+    # Step 3: Copy React production build to Spring Boot static resources
     - task: CopyFiles@2
-      displayName: 'Copy Build to Spring'
+      displayName: '3. Integrate Frontend with Backend'
       inputs:
-        SourceFolder: '$(Agent.BuildDirectory)/react_app/build'
+        SourceFolder: '$(reactPath)\build'
         Contents: '**'
-        TargetFolder: '$(Agent.BuildDirectory)/spring_app/src/main/resources/static'
+        TargetFolder: '$(springPath)\src\main\resources\static'
 
+    # Step 4: Package the application into a WAR file using Maven
     - task: Maven@4
-      displayName: 'Generate WAR'
+      displayName: '4. Generate Executable WAR'
       inputs:
-        mavenPomFile: '$(Agent.BuildDirectory)/spring_app/pom.xml'
+        mavenPomFile: '$(springPath)\pom.xml'
         goals: 'clean package'
         options: '-DskipTests'
         jdkVersionOption: '1.17'
 
-    - task: PublishBuildArtifacts@1
-      displayName: 'Publish'
+    # Step 5: Transfer the generated WAR file to the Linux Staging Server via SSH
+    - task: CopyFilesOverSSH@0
+      displayName: '5. Deploy to Staging Server via SSH'
       inputs:
-        PathtoPublish: '$(Agent.BuildDirectory)/spring_app/target'
-        ArtifactName: 'drop'
+        sshEndpoint: 'Staging_SSH_Connection' # Ensure this matches your Service Connection name
+        contents: '$(springPath)\target\*.war'
+        # Update this path to your actual Tomcat webapps directory on the Linux server
+        targetFolder: '/home/tomcat/webapps' 
+        readyTimeout: '30000'
+        overwrite: true
