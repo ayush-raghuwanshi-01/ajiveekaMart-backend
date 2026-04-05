@@ -46,14 +46,17 @@ stages:
         TargetFolder: '$(springPath)\src\main\resources'
         OverWrite: true
 
-    # Step 4: Package WAR (Ab koi -P profile dene ki zaroorat nahi)
+    # Step 4: Package WAR (Modified to bypass demand)
     - task: Maven@4
       displayName: '4. Generate Executable WAR'
       inputs:
         mavenPomFile: '$(springPath)\pom.xml'
         goals: 'clean package'
         options: '-DskipTests'
+        publishJUnitResults: false
         jdkVersionOption: '1.17'
+        mavenVersionOption: 'Default' # Ye agent ka default mvn use karega
+        mavenAuthenticateFeed: false
 
     # Step 5: Transfer WAR to Linux Staging Server
     - task: CopyFilesOverSSH@0
