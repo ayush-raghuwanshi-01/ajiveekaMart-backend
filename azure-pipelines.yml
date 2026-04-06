@@ -45,19 +45,26 @@ stages:
         Contents: 'application.properties'
         TargetFolder: '$(springPath)\src\main\resources'
         OverWrite: true
-
-    # Step 4: Package WAR (Modified to bypass demand)
-    - task: Maven@4
-      displayName: '4. Generate Executable WAR'
+    
+    # Step 4: Build WAR via PowerShell (Bypassing Maven Demands)
+    - task: PowerShell@2
+      displayName: '4. Build WAR via PowerShell'
       inputs:
-        mavenPomFile: '$(springPath)\pom.xml'
-        goals: 'clean package'
-        options: '-DskipTests'
-        publishJUnitResults: false
-        jdkVersionOption: '1.17'
-        mavenVersionOption: 'Default' # Ye agent ka default mvn use karega
-        mavenAuthenticateFeed: false
-
+        targetType: 'inline'
+        script: |
+          # 1. Environment Variables Set Karein (Agent Restart ke bina bhi kaam karega)
+          $env:M2_HOME = "C:\apache-maven-3.9.14"
+          $env:MAVEN_HOME = "C:\apache-maven-3.9.14"
+          $env:JAVA_HOME = "C:\Program Files\Java\jdk-17" # Apna JDK path confirm kar lena
+          $env:Path += ";C:\apache-maven-3.9.14\bin"
+          
+          # 2. Version Check (Logs mein dikhega)
+          mvn -version
+          
+          # 3. Actual Build
+          cd "$(springPath)"
+          mvn clean package -DskipTests
+          
     # Step 5: Transfer WAR to Linux Staging Server
     - task: CopyFilesOverSSH@0
       displayName: '5. Deploy to Staging Server via SSH'
