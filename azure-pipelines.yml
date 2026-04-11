@@ -1,11 +1,18 @@
 trigger:
 - none
 
+# 1. Define the secondary repository (Frontend)
+resources:
+  repositories:
+  - repository: frontend_repo
+    type: git
+    name: "SRLM - Panchayat and Rural Development/aajiveekamart-web"
+
 pool:
   name: 'StagingPool' 
 
 variables:
-  # Updated to match your actual Azure Git folder names
+  # These paths align with how Azure DevOps names folders during multi-repo checkout
   reactPath: '$(Build.SourcesDirectory)/aajiveekamart-web'
   springPath: '$(Build.SourcesDirectory)/aajiveekamart'
 
@@ -16,19 +23,22 @@ stages:
   - job: WindowsJob
     displayName: 'Windows Agent Build Job'
     steps:
-    # Step 1: Fetch the source code from Azure Git
-    - checkout: self
-      displayName: '1. Fetching Source Code'
+    # 2. Checkout both repositories to your laptop
+    - checkout: self  # Downloads 'aajiveekamart'
+      displayName: 'Step 1a: Fetch Backend Repo'
+      
+    - checkout: frontend_repo # Downloads 'aajiveekamart-web'
+      displayName: 'Step 1b: Fetch Frontend Repo'
 
-    # Step 2: Build the React Frontend
+    # Step 2: Build React Frontend
     - powershell: |
-        Write-Host "Navigating to Frontend: $(reactPath)"
+        Write-Host "Entering Frontend directory: $(reactPath)"
         cd "$(reactPath)"
         npm install
         npm run build:staging
       displayName: '2. Build React Frontend'
 
-    # Step 3: Copy React build output to Spring Boot static resources
+    # Step 3: Copy React build output into Spring Boot resources
     - task: CopyFiles@2
       displayName: '3. Integrate Frontend with Backend'
       inputs:
@@ -36,7 +46,7 @@ stages:
         Contents: '**'
         TargetFolder: '$(springPath)/src/main/resources/static'
 
-    # Step 3.5: Replace Local config with Staging config
+    # Step 3.5: Inject Staging application.properties
     - task: CopyFiles@2
       displayName: '3.5. Inject Staging Configuration'
       inputs:
@@ -45,25 +55,25 @@ stages:
         TargetFolder: '$(springPath)/src/main/resources'
         OverWrite: true
     
-    # Step 4: Build the WAR file using Maven
+    # Step 4: Build the WAR file using local Maven
     - task: PowerShell@2
       displayName: '4. Build WAR via PowerShell'
       inputs:
         targetType: 'inline'
         script: |
-          # Manually setting Environment Variables for the session
+          # Define environment variables for the current session
           $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
           $env:M2_HOME = "C:\apache-maven-3.9.14"
           $env:Path = "$env:M2_HOME\bin;$env:Path"
           
-          # Verify environment
+          # Verify the tools are accessible
           mvn -version
           
-          # Build the project
+          # Navigate to backend and package
           cd "$(springPath)"
           mvn clean package -DskipTests
           
-    # Step 5: Upload the final WAR file to the Linux Staging Server
+    # Step 5: Upload the WAR to the Staging Server via SSH
     - task: CopyFilesOverSSH@0
       displayName: '5. Deploy to Staging Server via SSH'
       inputs:
