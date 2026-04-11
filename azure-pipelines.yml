@@ -1,14 +1,13 @@
 trigger:
 - none
 
-# Using the Local Windows Agent (Your Laptop)
 pool:
   name: 'StagingPool' 
 
 variables:
-  # In paths ko apne agent ke folder structure ke hisaab se check kar lena
-  reactPath: '$(Build.SourcesDirectory)\react_app'
-  springPath: '$(Build.SourcesDirectory)\spring_app'
+  # Updated to match your actual Azure Git folder names
+  reactPath: '$(Build.SourcesDirectory)/aajiveekamart-web'
+  springPath: '$(Build.SourcesDirectory)/aajiveekamart'
 
 stages:
 - stage: Build_And_Deploy_Local
@@ -17,60 +16,59 @@ stages:
   - job: WindowsJob
     displayName: 'Windows Agent Build Job'
     steps:
-    # Step 1: Checkout Code
+    # Step 1: Fetch the source code from Azure Git
     - checkout: self
       displayName: '1. Fetching Source Code'
 
-    # Step 2: Build React Frontend
+    # Step 2: Build the React Frontend
     - powershell: |
-        cd $(reactPath)
+        Write-Host "Navigating to Frontend: $(reactPath)"
+        cd "$(reactPath)"
         npm install
         npm run build:staging
       displayName: '2. Build React Frontend'
 
-    # Step 3: Copy React build to Spring static resources
+    # Step 3: Copy React build output to Spring Boot static resources
     - task: CopyFiles@2
       displayName: '3. Integrate Frontend with Backend'
       inputs:
-        SourceFolder: '$(reactPath)\build'
+        SourceFolder: '$(reactPath)/build'
         Contents: '**'
-        TargetFolder: '$(springPath)\src\main\resources\static'
+        TargetFolder: '$(springPath)/src/main/resources/static'
 
-    # --- NAYA STEP: STAGING CONFIG REPLACE ---
-    # Step 3.5: Replace Local properties with Staging properties
+    # Step 3.5: Replace Local config with Staging config
     - task: CopyFiles@2
       displayName: '3.5. Inject Staging Configuration'
       inputs:
-        SourceFolder: '$(springPath)\config_files\staging'
+        SourceFolder: '$(springPath)/config_files/staging'
         Contents: 'application.properties'
-        TargetFolder: '$(springPath)\src\main\resources'
+        TargetFolder: '$(springPath)/src/main/resources'
         OverWrite: true
     
-    # Step 4: Build WAR via PowerShell (Bypassing Maven Demands)
+    # Step 4: Build the WAR file using Maven
     - task: PowerShell@2
       displayName: '4. Build WAR via PowerShell'
       inputs:
         targetType: 'inline'
         script: |
-          # 1. Environment Variables Set Karein (Agent Restart ke bina bhi kaam karega)
+          # Manually setting Environment Variables for the session
+          $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
           $env:M2_HOME = "C:\apache-maven-3.9.14"
-          $env:MAVEN_HOME = "C:\apache-maven-3.9.14"
-          $env:JAVA_HOME = "C:\Program Files\Java\jdk-17" # Apna JDK path confirm kar lena
-          $env:Path += ";C:\apache-maven-3.9.14\bin"
+          $env:Path = "$env:M2_HOME\bin;$env:Path"
           
-          # 2. Version Check (Logs mein dikhega)
+          # Verify environment
           mvn -version
           
-          # 3. Actual Build
+          # Build the project
           cd "$(springPath)"
           mvn clean package -DskipTests
           
-    # Step 5: Transfer WAR to Linux Staging Server
+    # Step 5: Upload the final WAR file to the Linux Staging Server
     - task: CopyFilesOverSSH@0
       displayName: '5. Deploy to Staging Server via SSH'
       inputs:
         sshEndpoint: 'Staging_SSH_Connection' 
-        contents: '$(springPath)\target\*.war'
+        contents: '$(springPath)/target/*.war'
         targetFolder: '/tomcat8085/webapps' 
         readyTimeout: '30000'
         overwrite: true
