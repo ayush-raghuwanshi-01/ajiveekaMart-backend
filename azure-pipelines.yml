@@ -73,12 +73,23 @@ stages:
           cd "$(springPath)"
           mvn clean package -DskipTests
           
-    # Step 5: Upload the WAR to the Staging Server via SSH
+    # Step 5: Transfer ONLY the newly built WAR via SSH
     - task: CopyFilesOverSSH@0
       displayName: '5. Deploy to Staging Server via SSH'
       inputs:
         sshEndpoint: 'Staging_SSH_Connection' 
-        contents: '$(springPath)/target/*.war'
+        
+        # 1. Use the specific relative path starting from the 's' folder.
+        # This ensures we only look inside the current project's target folder.
+        contents: 'aajiveekamart/target/*.war'
+        
+        # 2. Linux destination
         targetFolder: '/tomcat8085/webapps' 
-        readyTimeout: '30000'
+        
+        # 3. CRITICAL: Prevents creating 'aajiveekamart/target/' folders on Linux.
+        # It just drops the .war file directly into /webapps.
+        flattenFolders: true 
+        
+        # 4. Overwrites the existing war on the server with the fresh one.
         overwrite: true
+        readyTimeout: '30000'
