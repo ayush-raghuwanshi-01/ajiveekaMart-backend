@@ -53,10 +53,10 @@ stages:
           where.exe node
           where.exe npm
 
-          & "$(NODE_HOME)\npm.cmd" install -g npm@10.8.2
-          npm -v
-
           cd "$(reactPath)"
+
+          npm config set strict-ssl false
+          npm config set registry https://registry.npmjs.org/
 
           if (Test-Path "node_modules") {
             Remove-Item -Recurse -Force "node_modules"
