@@ -1,7 +1,6 @@
 trigger:
 - none
 
-# 1. Define the secondary repository (Frontend)
 resources:
   repositories:
   - repository: frontend_repo
@@ -9,69 +8,76 @@ resources:
     name: "SRLM - Panchayat and Rural Development/aajiveekamart-web"
 
 pool:
-  name: 'RamancoeAp' 
+  name: 'RamancoeAp'
   demands:
-    Agent.Name -equals MPSDCTND004-MWV
+  - Agent.Name -equals MPSDCTND004-MWV
 
 variables:
-  # These paths align with how Azure DevOps names folders during multi-repo checkout
-  reactPath: '$(Build.SourcesDirectory)/aajiveekamart-web'
-  springPath: '$(Build.SourcesDirectory)/aajiveekamart'
+  reactPath: '$(Build.SourcesDirectory)\aajiveekamart-web'
+  springPath: '$(Build.SourcesDirectory)\aajiveekamart'
+
   JAVA_HOME: 'C:\Program Files\Java\jdk-17'
   M2_HOME: 'C:\apache-maven-3.9.14'
   NODE_HOME: 'C:\Program Files\nodejs'
   TOMCAT_HOME: 'E:\Applications\Web\tomcat8085'
-  mavenRepo: 'C:\Users\sdcadmin\.m2'
-  
+  mavenRepo: 'C:\Users\sdcadmin\.m2\repository'
+
 stages:
 - stage: Build_And_Deploy_Staging
   displayName: 'Build and Deploy on Staging Server'
   jobs:
   - job: WindowsJob
-    displayName: 'Windows Agent Build Job'
+    displayName: 'Staging Server Agent Build Job'
     steps:
-    # 2. Checkout both repositories to your laptop
-    - checkout: self  # Downloads 'aajiveekamart'
-      displayName: 'Step 1a: Fetch Backend Repo'
-      
-    - checkout: frontend_repo # Downloads 'aajiveekamart-web'
-      displayName: 'Step 1b: Fetch Frontend Repo'
 
-    # Step 2: Build React Frontend
-    - powershell: |
-        $env:NODE_HOME = "$(NODE_HOME)"
-        $env:Path = "$env:NODE_HOME;$env:Path"
+    - checkout: self
+      displayName: '1a. Fetch Backend Repo'
 
-        node -v
-        npm -v
+    - checkout: frontend_repo
+      displayName: '1b. Fetch Frontend Repo'
 
-        Write-Host "Entering Frontend directory: $(reactPath)"
-        cd "$(reactPath)"
-
-        npm install
-        npm run build:staging
+    - task: PowerShell@2
       displayName: '2. Build React Frontend'
+      inputs:
+        targetType: 'inline'
+        script: |
+          $env:NODE_HOME = "$(NODE_HOME)"
+          $env:Path = "$env:NODE_HOME;$(reactPath)\node_modules\.bin;$env:Path"
 
-    # Step 3: Copy React build output into Spring Boot resources
+          node -v
+          npm -v
+
+          cd "$(reactPath)"
+
+          if (Test-Path "node_modules") {
+            Remove-Item -Recurse -Force "node_modules"
+          }
+
+          npm cache clean --force
+          npm install --legacy-peer-deps
+
+          dir "$(reactPath)\node_modules\.bin\env-cmd*"
+
+          npm run build:staging
+
     - task: CopyFiles@2
       displayName: '3. Integrate Frontend with Backend'
       inputs:
-        SourceFolder: '$(reactPath)/build'
+        SourceFolder: '$(reactPath)\build'
         Contents: '**'
-        TargetFolder: '$(springPath)/src/main/resources/static'
+        TargetFolder: '$(springPath)\src\main\resources\static'
+        OverWrite: true
 
-    # Step 3.5: Inject Staging application.properties
     - task: CopyFiles@2
       displayName: '3.5. Inject Staging Configuration'
       inputs:
-        SourceFolder: '$(springPath)/config_files/staging'
+        SourceFolder: '$(springPath)\config_files\staging'
         Contents: 'application.properties'
-        TargetFolder: '$(springPath)/src/main/resources'
+        TargetFolder: '$(springPath)\src\main\resources'
         OverWrite: true
-    
-    # Step 4: Build the WAR file using local Maven
+
     - task: PowerShell@2
-      displayName: '4. Build WAR via PowerShell'
+      displayName: '4. Build WAR'
       inputs:
         targetType: 'inline'
         script: |
@@ -84,9 +90,9 @@ stages:
           mvn -version
 
           cd "$(springPath)"
+
           mvn clean package -DskipTests -Dmaven.repo.local="$(mavenRepo)"
-          
-    # Step 5: Transfer ONLY the newly built WAR via SSH
+
     - task: CopyFiles@2
       displayName: '5. Deploy WAR to Staging Tomcat'
       inputs:
