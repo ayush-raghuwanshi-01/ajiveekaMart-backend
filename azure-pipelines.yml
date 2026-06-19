@@ -9,7 +9,9 @@ resources:
     name: "SRLM - Panchayat and Rural Development/aajiveekamart-web"
 
 pool:
-  name: 'StagingPool' 
+  name: 'RamancoeAp' 
+  demands:
+    Agent.Name -equals MPSDCTND004-MWV
 
 variables:
   # These paths align with how Azure DevOps names folders during multi-repo checkout
