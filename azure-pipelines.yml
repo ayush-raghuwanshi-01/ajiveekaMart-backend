@@ -53,6 +53,9 @@ stages:
           where.exe node
           where.exe npm
 
+          & "$(NODE_HOME)\npm.cmd" install -g npm@10.8.2
+          npm -v
+
           cd "$(reactPath)"
 
           if (Test-Path "node_modules") {
