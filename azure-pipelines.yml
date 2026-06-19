@@ -24,8 +24,8 @@ variables:
   mavenRepo: 'C:\Users\sdcadmin\.m2'
   
 stages:
-- stage: Build_And_Deploy_Local
-  displayName: 'Local Build and SSH Deployment'
+- stage: Build_And_Deploy_Staging
+  displayName: 'Build and Deploy on Staging Server'
   jobs:
   - job: WindowsJob
     displayName: 'Windows Agent Build Job'
@@ -39,8 +39,15 @@ stages:
 
     # Step 2: Build React Frontend
     - powershell: |
+        $env:NODE_HOME = "$(NODE_HOME)"
+        $env:Path = "$env:NODE_HOME;$env:Path"
+
+        node -v
+        npm -v
+
         Write-Host "Entering Frontend directory: $(reactPath)"
         cd "$(reactPath)"
+
         npm install
         npm run build:staging
       displayName: '2. Build React Frontend'
@@ -68,35 +75,22 @@ stages:
       inputs:
         targetType: 'inline'
         script: |
-          # Define environment variables for the current session
-          $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
-          $env:M2_HOME = "C:\apache-maven-3.9.14"
-          $env:Path = "$env:M2_HOME\bin;$env:Path"
-          
-          # Verify the tools are accessible
+          $env:JAVA_HOME = "$(JAVA_HOME)"
+          $env:M2_HOME = "$(M2_HOME)"
+          $env:MAVEN_OPTS = "-Dmaven.repo.local=$(mavenRepo)"
+          $env:Path = "$env:M2_HOME\bin;$env:JAVA_HOME\bin;$env:Path"
+
+          java -version
           mvn -version
-          
-          # Navigate to backend and package
+
           cd "$(springPath)"
-          mvn clean package -DskipTests
+          mvn clean package -DskipTests -Dmaven.repo.local="$(mavenRepo)"
           
     # Step 5: Transfer ONLY the newly built WAR via SSH
-    - task: CopyFilesOverSSH@0
-      displayName: '5. Deploy to Staging Server via SSH'
+    - task: CopyFiles@2
+      displayName: '5. Deploy WAR to Staging Tomcat'
       inputs:
-        sshEndpoint: 'Staging_SSH_Connection' 
-        
-        # 1. Use the specific relative path starting from the 's' folder.
-        # This ensures we only look inside the current project's target folder.
-        contents: 'aajiveekamart/target/*.war'
-        
-        # 2. Linux destination
-        targetFolder: '/tomcat8085/webapps' 
-        
-        # 3. CRITICAL: Prevents creating 'aajiveekamart/target/' folders on Linux.
-        # It just drops the .war file directly into /webapps.
-        flattenFolders: true 
-        
-        # 4. Overwrites the existing war on the server with the fresh one.
-        overwrite: true
-        readyTimeout: '30000'
+        SourceFolder: '$(springPath)\target'
+        Contents: '*.war'
+        TargetFolder: '$(TOMCAT_HOME)\webapps'
+        OverWrite: true
