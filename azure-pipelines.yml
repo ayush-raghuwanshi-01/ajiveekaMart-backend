@@ -18,9 +18,10 @@ variables:
 
   JAVA_HOME: 'C:\Program Files\Java\jdk-17'
   M2_HOME: 'C:\apache-maven-3.9.14'
-  NODE_HOME: 'C:\Program Files\nodejs'
+  NODE_HOME: 'C:\Program Files\nodejs'   # Node 18 path
   TOMCAT_HOME: 'E:\Applications\Web\tomcat8085'
   mavenRepo: 'C:\Users\sdcadmin\.m2\repository'
+  npmCache: 'D:\Devwork\npm-cache'
 
 stages:
 - stage: Build_And_Deploy_Staging
@@ -42,10 +43,13 @@ stages:
         targetType: 'inline'
         script: |
           $env:NODE_HOME = "$(NODE_HOME)"
+          $env:NPM_CONFIG_CACHE = "$(npmCache)"
           $env:Path = "$env:NODE_HOME;$(reactPath)\node_modules\.bin;$env:Path"
 
           node -v
           npm -v
+          where.exe node
+          where.exe npm
 
           cd "$(reactPath)"
 
@@ -53,11 +57,7 @@ stages:
             Remove-Item -Recurse -Force "node_modules"
           }
 
-          npm cache clean --force
-          npm install --legacy-peer-deps
-
-          dir "$(reactPath)\node_modules\.bin\env-cmd*"
-
+          npm install --legacy-peer-deps --no-audit --no-fund
           npm run build:staging
 
     - task: CopyFiles@2
@@ -88,9 +88,10 @@ stages:
 
           java -version
           mvn -version
+          where.exe java
+          where.exe mvn
 
           cd "$(springPath)"
-
           mvn clean package -DskipTests -Dmaven.repo.local="$(mavenRepo)"
 
     - task: CopyFiles@2
