@@ -18,7 +18,7 @@ variables:
 
   JAVA_HOME: 'C:\Program Files\Java\jdk-17'
   M2_HOME: 'C:\apache-maven-3.9.14'
-  NODE_HOME: 'C:\Program Files\nodejs'   # Node 22 installed path
+  NODE_HOME: 'C:\Program Files\nodejs'
   TOMCAT_HOME: 'E:\Applications\Web\tomcat8085'
   mavenRepo: 'C:\Users\sdcadmin\.m2\repository'
   npmCache: 'D:\Devwork\npm-cache'
@@ -27,21 +27,23 @@ stages:
 - stage: Build_And_Deploy_Staging
   displayName: 'Build and Deploy on Staging Server'
   jobs:
-  - job: WindowsJob
-    displayName: 'Staging Server Agent Build Job'
+  - job: StagingBuildDeployJob
+    displayName: 'Build React, Build Spring WAR, and Deploy to Staging Tomcat'
     steps:
 
     - checkout: self
-      displayName: '1a. Fetch Backend Repo'
+      displayName: '1a. Checkout Backend Repository'
 
     - checkout: frontend_repo
-      displayName: '1b. Fetch Frontend Repo'
+      displayName: '1b. Checkout Frontend Repository'
 
     - task: PowerShell@2
-      displayName: '2. Build React Frontend'
+      displayName: '2. Build React Frontend for Staging'
       inputs:
         targetType: 'inline'
         script: |
+          $ErrorActionPreference = "Stop"
+
           $env:NODE_HOME = "$(NODE_HOME)"
           $env:NPM_CONFIG_CACHE = "$(npmCache)"
           $env:Path = "$env:NODE_HOME;$(reactPath)\node_modules\.bin;$env:Path"
@@ -58,12 +60,20 @@ stages:
           }
 
           npm cache verify
-          npm install --legacy-peer-deps --no-audit --no-fund
 
-          npm run build:staging
+          & "$(NODE_HOME)\npm.cmd" install --legacy-peer-deps --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
+
+          if (-not (Test-Path "$(reactPath)\node_modules\.bin\env-cmd.cmd")) {
+            & "$(NODE_HOME)\npm.cmd" install env-cmd --save-dev --legacy-peer-deps --no-audit --no-fund
+            if ($LASTEXITCODE -ne 0) { throw "env-cmd install failed" }
+          }
+
+          & "$(NODE_HOME)\npm.cmd" run build:staging
+          if ($LASTEXITCODE -ne 0) { throw "React staging build failed" }
 
     - task: CopyFiles@2
-      displayName: '3. Integrate Frontend with Backend'
+      displayName: '3. Copy React Build to Spring Static Resources'
       inputs:
         SourceFolder: '$(reactPath)\build'
         Contents: '**'
@@ -71,7 +81,7 @@ stages:
         OverWrite: true
 
     - task: CopyFiles@2
-      displayName: '3.5. Inject Staging Configuration'
+      displayName: '4. Apply Staging Spring Configuration'
       inputs:
         SourceFolder: '$(springPath)\config_files\staging'
         Contents: 'application.properties'
@@ -79,10 +89,12 @@ stages:
         OverWrite: true
 
     - task: PowerShell@2
-      displayName: '4. Build WAR'
+      displayName: '5. Build Spring Boot WAR'
       inputs:
         targetType: 'inline'
         script: |
+          $ErrorActionPreference = "Stop"
+
           $env:JAVA_HOME = "$(JAVA_HOME)"
           $env:M2_HOME = "$(M2_HOME)"
           $env:MAVEN_OPTS = "-Dmaven.repo.local=$(mavenRepo)"
@@ -94,10 +106,12 @@ stages:
           where.exe mvn
 
           cd "$(springPath)"
+
           mvn clean package -DskipTests -Dmaven.repo.local="$(mavenRepo)"
+          if ($LASTEXITCODE -ne 0) { throw "Maven WAR build failed" }
 
     - task: CopyFiles@2
-      displayName: '5. Deploy WAR to Staging Tomcat'
+      displayName: '6. Deploy WAR to Staging Tomcat'
       inputs:
         SourceFolder: '$(springPath)\target'
         Contents: '*.war'
