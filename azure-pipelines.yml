@@ -20,63 +20,65 @@ variables:
   M2_HOME: 'C:\apache-maven-3.9.14'
   NODE_HOME: 'C:\Program Files\nodejs'
   TOMCAT_HOME: 'E:\Applications\Web\tomcat8085'
-  mavenRepo: 'C:\Users\sdcadmin\.m2\repository'
-  npmCache: 'D:\Devwork\npm-cache'
+
+  mavenRepo: '$(Agent.TempDirectory)\.m2'
+  npmCache: '$(Agent.TempDirectory)\npm-cache'
 
 stages:
 - stage: Build_And_Deploy_Staging
   displayName: 'Build and Deploy on Staging Server'
+
   jobs:
   - job: StagingBuildDeployJob
-    displayName: 'Build React, Build Spring WAR, and Deploy to Staging Tomcat'
+    displayName: 'Build React + Spring Boot and Deploy'
+
     steps:
 
     - checkout: self
-      displayName: '1a. Checkout Backend Repository'
+      clean: true
+      displayName: 'Checkout Backend Repository'
 
     - checkout: frontend_repo
-      displayName: '1b. Checkout Frontend Repository'
+      clean: true
+      displayName: 'Checkout Frontend Repository'
 
     - task: PowerShell@2
-      displayName: '2. Build React Frontend for Staging'
+      displayName: 'Build React Frontend'
       inputs:
-        targetType: 'inline'
+        targetType: inline
         script: |
           $ErrorActionPreference = "Stop"
 
           $env:NODE_HOME = "$(NODE_HOME)"
           $env:NPM_CONFIG_CACHE = "$(npmCache)"
-          $env:Path = "$env:NODE_HOME;$(reactPath)\node_modules\.bin;$env:Path"
+          $env:Path = "$env:NODE_HOME;$env:Path"
 
           node -v
           npm -v
-          where.exe node
-          where.exe npm
 
           cd "$(reactPath)"
 
+          npm config set proxy "$(NPM_PROXY_URL)"
+          npm config set https-proxy "$(NPM_PROXY_URL)"
           npm config set strict-ssl false
           npm config set registry https://registry.npmjs.org/
 
-          if (Test-Path "node_modules") {
-            Remove-Item -Recurse -Force "node_modules"
-          }
-
-          npm cache verify
+          npm cache clean --force
 
           & "$(NODE_HOME)\npm.cmd" install --legacy-peer-deps --no-audit --no-fund
-          if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
 
-          if (-not (Test-Path "$(reactPath)\node_modules\.bin\env-cmd.cmd")) {
-            & "$(NODE_HOME)\npm.cmd" install env-cmd --save-dev --legacy-peer-deps --no-audit --no-fund
-            if ($LASTEXITCODE -ne 0) { throw "env-cmd install failed" }
+          if ($LASTEXITCODE -ne 0) {
+            throw "npm install failed"
           }
 
           & "$(NODE_HOME)\npm.cmd" run build:staging
-          if ($LASTEXITCODE -ne 0) { throw "React staging build failed" }
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "React build failed"
+          }
 
     - task: CopyFiles@2
-      displayName: '3. Copy React Build to Spring Static Resources'
+      displayName: 'Copy React Build to Spring Resources'
       inputs:
         SourceFolder: '$(reactPath)\build'
         Contents: '**'
@@ -84,7 +86,7 @@ stages:
         OverWrite: true
 
     - task: CopyFiles@2
-      displayName: '4. Apply Staging Spring Configuration'
+      displayName: 'Apply Staging Configuration'
       inputs:
         SourceFolder: '$(springPath)\config_files\staging'
         Contents: 'application.properties'
@@ -92,29 +94,29 @@ stages:
         OverWrite: true
 
     - task: PowerShell@2
-      displayName: '5. Build Spring Boot WAR'
+      displayName: 'Build Spring Boot WAR'
       inputs:
-        targetType: 'inline'
+        targetType: inline
         script: |
           $ErrorActionPreference = "Stop"
 
           $env:JAVA_HOME = "$(JAVA_HOME)"
           $env:M2_HOME = "$(M2_HOME)"
-          $env:MAVEN_OPTS = "-Dmaven.repo.local=$(mavenRepo)"
           $env:Path = "$env:M2_HOME\bin;$env:JAVA_HOME\bin;$env:Path"
 
           java -version
           mvn -version
-          where.exe java
-          where.exe mvn
 
           cd "$(springPath)"
 
           mvn clean package -DskipTests -Dmaven.repo.local="$(mavenRepo)"
-          if ($LASTEXITCODE -ne 0) { throw "Maven WAR build failed" }
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Maven build failed"
+          }
 
     - task: CopyFiles@2
-      displayName: '6. Deploy WAR to Staging Tomcat'
+      displayName: 'Deploy WAR to Tomcat'
       inputs:
         SourceFolder: '$(springPath)\target'
         Contents: '*.war'
