@@ -1,5 +1,4 @@
-trigger:
-- none
+trigger: none
 
 resources:
   repositories:
@@ -20,7 +19,7 @@ variables:
   M2_HOME: 'C:\apache-maven-3.9.14'
   NODE_HOME: 'C:\Program Files\nodejs'
   TOMCAT_HOME: 'E:\Applications\Web\tomcat8085'
-
+  NPM_PROXY_URL: 'http://aamir:123qwe,.@10.115.203.2:8080'
   mavenRepo: '$(Agent.TempDirectory)\.m2'
   npmCache: '$(Agent.TempDirectory)\npm-cache'
 
