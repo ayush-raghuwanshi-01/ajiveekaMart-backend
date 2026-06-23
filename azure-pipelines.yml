@@ -19,7 +19,7 @@ variables:
   M2_HOME: 'C:\apache-maven-3.9.14'
   NODE_HOME: 'C:\Program Files\nodejs'
   TOMCAT_HOME: 'E:\Applications\Web\tomcat8085'
-  NPM_PROXY_URL: 'http://aamir:123qwe,.@10.115.203.2:8080'
+
   mavenRepo: '$(Agent.TempDirectory)\.m2'
   npmCache: '$(Agent.TempDirectory)\npm-cache'
 
@@ -38,11 +38,11 @@ stages:
       displayName: 'Checkout Backend Repository'
 
     - checkout: frontend_repo
-      clean: true
+      clean: false
       displayName: 'Checkout Frontend Repository'
 
     - task: PowerShell@2
-      displayName: 'Build React Frontend'
+      displayName: 'Build React Frontend Offline'
       inputs:
         targetType: inline
         script: |
@@ -57,18 +57,11 @@ stages:
 
           cd "$(reactPath)"
 
-          npm config set proxy "$(NPM_PROXY_URL)"
-          npm config set https-proxy "$(NPM_PROXY_URL)"
-          npm config set strict-ssl false
-          npm config set registry https://registry.npmjs.org/
-
-          npm cache clean --force
-
-          & "$(NODE_HOME)\npm.cmd" install --legacy-peer-deps --no-audit --no-fund
-
-          if ($LASTEXITCODE -ne 0) {
-            throw "npm install failed"
+          if (!(Test-Path "$(reactPath)\node_modules")) {
+            throw "node_modules folder not found at $(reactPath)\node_modules"
           }
+
+          Write-Host "Using existing offline node_modules from $(reactPath)\node_modules"
 
           & "$(NODE_HOME)\npm.cmd" run build:staging
 
