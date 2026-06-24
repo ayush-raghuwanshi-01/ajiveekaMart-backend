@@ -22,8 +22,8 @@ variables:
   NODE_HOME: 'C:\Program Files\nodejs'
   TOMCAT_HOME: 'E:\Applications\Web\tomcat8085'
 
-  mavenRepo: '$(Agent.TempDirectory)\.m2'
-  npmCache: '$(Agent.TempDirectory)\npm-cache'
+  mavenRepo: 'D:\offline-maven-repo\.m2\repository'
+  npmCache: 'D:\offline-node-modules\npm-cache'
 
 stages:
 - stage: Build_And_Deploy_Staging
@@ -123,7 +123,7 @@ stages:
 
           cd "$(springPath)"
 
-          mvn clean package -DskipTests -Dmaven.repo.local="$(mavenRepo)"
+          mvn clean package -DskipTests -o -Dmaven.repo.local="$(mavenRepo)"
 
           if ($LASTEXITCODE -ne 0) {
             throw "Maven build failed"
