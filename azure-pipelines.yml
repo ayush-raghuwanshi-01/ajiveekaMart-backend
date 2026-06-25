@@ -123,7 +123,11 @@ stages:
 
           cd "$(springPath)"
 
-          mvn clean package -DskipTests -o -Dmaven.repo.local="$(mavenRepo)"
+          Write-Host "MAVEN REPO = $(mavenRepo)"
+          Write-Host "Checking Spring Boot parent POM..."
+          dir "$(mavenRepo)\org\springframework\boot\spring-boot-starter-parent\4.0.6"
+
+          & "$(M2_HOME)\bin\mvn.cmd" clean package -DskipTests -o "-Dmaven.repo.local=$(mavenRepo)"
 
           if ($LASTEXITCODE -ne 0) {
             throw "Maven build failed"
