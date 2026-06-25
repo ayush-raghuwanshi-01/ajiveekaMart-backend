@@ -40,7 +40,7 @@ stages:
       displayName: 'Checkout Backend Repository'
 
     - checkout: frontend_repo
-      clean: true
+      clean: false
       displayName: 'Checkout Frontend Repository'
 
     - task: PowerShell@2
