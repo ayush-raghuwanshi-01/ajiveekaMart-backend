@@ -22,7 +22,7 @@ variables:
   NODE_HOME: 'C:\Program Files\nodejs'
   TOMCAT_HOME: 'E:\Applications\Web\tomcat8085'
 
-  mavenRepo: 'D:\offline-maven-repo\.m2\repository'
+  mavenRepo: 'D:\offline-maven-repo\.m2\aajiveekamart_repository'
   npmCache: 'D:\offline-node-modules\npm-cache'
 
 stages:
