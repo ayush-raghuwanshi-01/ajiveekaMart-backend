@@ -63,27 +63,27 @@ stages:
             throw "Offline node_modules not found at $(offlineNodeModules)"
           }
 
-          if (Test-Path "$(reactPath)\node_modules") {
-            Write-Host "Removing workspace node_modules before fresh offline copy"
-            Remove-Item "$(reactPath)\node_modules" -Recurse -Force
+          if (!(Test-Path "$(reactPath)\node_modules")) {
+            Write-Host "Workspace node_modules not found. Copying offline node_modules from $(offlineNodeModules)"
+            robocopy "$(offlineNodeModules)" "$(reactPath)\node_modules" /E /NFL /NDL /NJH /NJS /NC /NS
+
+            if ($LASTEXITCODE -gt 7) {
+              throw "Failed to copy offline node_modules"
+            }
           }
-
-          Write-Host "Copying offline node_modules from $(offlineNodeModules)"
-          robocopy "$(offlineNodeModules)" "$(reactPath)\node_modules" /E /NFL /NDL /NJH /NJS /NC /NS
-
-          if ($LASTEXITCODE -gt 7) {
-            throw "Failed to copy offline node_modules"
+          else {
+            Write-Host "Existing workspace node_modules found. Skipping offline copy."
           }
 
           if (!(Test-Path "$(reactPath)\node_modules\.bin\react-scripts.cmd")) {
-            throw "react-scripts not found inside copied node_modules"
+            throw "react-scripts not found inside workspace node_modules"
           }
 
           if (!(Test-Path "$(reactPath)\node_modules\.bin\env-cmd.cmd")) {
-            throw "env-cmd not found inside copied node_modules"
+            throw "env-cmd not found inside workspace node_modules"
           }
 
-          Write-Host "Using offline node_modules. No npm install will be executed."
+          Write-Host "Using workspace node_modules. No npm install will be executed."
 
           & "$(NODE_HOME)\npm.cmd" run build:staging
 
