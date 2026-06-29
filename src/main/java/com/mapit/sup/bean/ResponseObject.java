@@ -34,6 +34,8 @@ public class ResponseObject {
 	private String message;
 	private boolean status;
 
+	private String password;
+
 	public String getMessage() {
 		return message;
 	}
@@ -210,4 +212,11 @@ public class ResponseObject {
 		this.object = object;
 	}
 
+	public String getPassword() {
+		return password;
+	}
+
+	public void setPassword(String password) {
+		this.password = password;
+	}
 }

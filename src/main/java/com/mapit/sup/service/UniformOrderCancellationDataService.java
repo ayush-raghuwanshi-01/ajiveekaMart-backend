@@ -4,9 +4,7 @@ import java.net.UnknownHostException;
 import java.util.List;
 import java.util.Map;
 
-import com.mapit.sup.bean.CancellationOrderDataBean;
 import com.mapit.sup.entity.UniformOrderCancellationData;
-import com.mapit.sup.response.Response;
 
 public interface UniformOrderCancellationDataService {
 	

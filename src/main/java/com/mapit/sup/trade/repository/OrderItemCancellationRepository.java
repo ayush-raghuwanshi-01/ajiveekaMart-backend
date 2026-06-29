@@ -1,6 +1,7 @@
 package com.mapit.sup.trade.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -22,4 +23,5 @@ public interface OrderItemCancellationRepository extends JpaRepository<OrderItem
 
     // OR if you want to fetch all items for a given cancellation
     List<OrderItemCancellation> findByOrderCancellationCancellationId(Long cancellationId);
+    Optional<OrderItemCancellation> findByOrderItem_OrderItemId(Long orderItemId);
 }

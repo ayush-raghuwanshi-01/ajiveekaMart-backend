@@ -1,10 +1,9 @@
 package com.mapit.sup.trade.service;
 
+import java.util.List;
+
 import com.mapit.sup.trade.dto.ReceiptRequestDto;
 import com.mapit.sup.trade.dto.ReceiptResponseDto;
-import com.mapit.sup.trade.entity.Receipt;
-
-import java.util.List;
 
 public interface ReceiptService {
 

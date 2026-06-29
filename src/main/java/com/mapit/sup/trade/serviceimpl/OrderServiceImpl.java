@@ -19,7 +19,6 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.mapit.sup.constants.Constants;
 import com.mapit.sup.exception.InvalidOrderStatusException;
 import com.mapit.sup.trade.dto.ConversionDTO;
 import com.mapit.sup.trade.dto.OrderDetailDTO;
@@ -44,7 +43,6 @@ import com.mapit.sup.trade.repository.OrderItemStatusRepository;
 import com.mapit.sup.trade.repository.OrderRepository;
 import com.mapit.sup.trade.repository.OrderStatusHistoryRepository;
 import com.mapit.sup.trade.repository.OrderStatusRepository;
-import com.mapit.sup.trade.repository.WarehouseRepository;
 import com.mapit.sup.trade.service.OrderService;
 import com.mapit.sup.trade.service.SendWhatsappMessageNotifications;
 

@@ -3,15 +3,12 @@ package com.mapit.sup.service;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.data.domain.Pageable;
-
 import com.mapit.sup.bean.DemographyBean;
 import com.mapit.sup.bean.DemographyTypeBean;
 import com.mapit.sup.bean.DepartmentBean;
 import com.mapit.sup.bean.ProfileBean;
 import com.mapit.sup.bean.SubDepartmentBean;
 import com.mapit.sup.json.DashBoardDataJson;
-import com.mapit.sup.json.ResponseDataTableJson;
 
 
 public interface DashBordService {

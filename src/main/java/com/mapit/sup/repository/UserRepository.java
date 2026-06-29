@@ -51,7 +51,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
 
 	Users findByIdAndStatus(Long id, String statusActive);
 
-	Users findById(String approvedBy);
+//	Users findById(String approvedBy);
 
 	List<Users> findByUsernameOrMobileNo(String userName, String mobileNo);
 
@@ -74,4 +74,12 @@ public interface UserRepository extends JpaRepository<Users, Long> {
 
 	@Query("from Users u where u.username = :username and upper(coalesce(u.status,'ACTIVE')) = 'ACTIVE'")
 	Users findActiveByUsername(@Param("username") String username);
+	
+	
+	@Query("SELECT u FROM Users u JOIN u.role r WHERE u.mobileNo = :mobile AND r.roleCode = :role")
+	Users findByMobileAndRole(@Param("mobile") String mobile, @Param("role") String role);
+	@Query("SELECT u FROM Users u JOIN u.role r WHERE u.mobileNo = :mobile AND r.roleCode = :role")
+	List<Users> findListByMobileAndRole(@Param("mobile") String mobile,
+	                                @Param("role") String role);
+	List<Users> findAllByMobileNo(String mobileNo);
 }

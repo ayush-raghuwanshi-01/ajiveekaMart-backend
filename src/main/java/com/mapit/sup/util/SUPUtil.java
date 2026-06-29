@@ -851,10 +851,10 @@ public class SUPUtil {
 	
 	
 	
-	public static void main(String args[])
-	{
-		System.out.println(convertCurrency("45682221"));
-	}
+//	public static void main(String args[])
+//	{
+//		System.out.println(convertCurrency("45682221"));
+//	}
 	
 	public static String getJsonString(Object obj) {
 		Gson gson = new GsonBuilder().setPrettyPrinting().create();

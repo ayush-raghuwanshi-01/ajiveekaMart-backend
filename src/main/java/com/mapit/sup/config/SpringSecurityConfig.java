@@ -123,7 +123,8 @@ public class SpringSecurityConfig {
 			"https://react.aajiveekamart.in",
 			"http://localhost:3000",
 			"http://localhost:5173",
-			"https://chambal.mp.gov.in"
+			"https://chambal.mp.gov.in",
+			 "https://mpsrlmaajeevikamart.mp.gov.in"
 		));
 
 		cfg.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
@@ -185,7 +186,7 @@ public class SpringSecurityConfig {
 		JsonUsernamePasswordAuthenticationFilter jsonFilter =
 			new JsonUsernamePasswordAuthenticationFilter(authenticationManager());
 
-		jsonFilter.setFilterProcessesUrl("/api/auth/login");
+		jsonFilter.setFilterProcessesUrl("/api/auth/user-login");
 		jsonFilter.setAuthenticationSuccessHandler(jsonSuccessHandler);
 		jsonFilter.setAuthenticationFailureHandler(jsonFailureHandler);
 
@@ -196,13 +197,13 @@ public class SpringSecurityConfig {
 			.authorizeHttpRequests(authz -> authz
 				.requestMatchers("/api/cart/saveCartBeforeCheckout").hasRole("USER")
 				.requestMatchers(
-					"/api/auth/login", "/api/auth/logout", "/api/auth/me",
+					"/api/auth/user-login", "/api/auth/logout", "/api/auth/me",
 					"/mpmartv/**",
 					"/captcha", "/forgotpassword", "/welcome/**", "/test/**", "/fetchShg/**",
 					"/api/inventory", "/api/inventory/**",
 					"/api/order/**", "/api/orders/**",
 					"/api/cancellation/**", "/api/nav/**", "/api/warehouses/**" , "/api/unipay/**","/api/Payments/**",
-					"/api/sanctionOrder/**","/api/payments/unipay/**"
+					"/api/sanctionOrder/**","/api/payments/unipay/**", "/mpmart/**"
 				).permitAll()
 				.requestMatchers(SWAGGER_WHITELIST).permitAll()
 				.requestMatchers(

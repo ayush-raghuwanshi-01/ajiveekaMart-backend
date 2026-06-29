@@ -1,44 +1,28 @@
 package com.mapit.sup.controller;
 
-import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Formatter;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-
-import jakarta.servlet.http.HttpServletRequest;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.math.NumberUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.mapit.sup.bean.ProfileBean;
-import com.mapit.sup.bean.SchoolMasterBean;
-import com.mapit.sup.bean.SchoolSessionMasterMshikshaBean;
-import com.mapit.sup.bean.SchoolUniformOrderBean;
 import com.mapit.sup.dao.SchoolMasterDAO;
-import com.mapit.sup.entity.SchoolMaster;
 import com.mapit.sup.entity.Users;
 import com.mapit.sup.entity.ValidIpAddress;
 import com.mapit.sup.repository.SchoolMasterRepository;
@@ -51,16 +35,10 @@ import com.mapit.sup.service.UniformOrderService;
 import com.mapit.sup.util.SUPUtil;
 import com.mapit.sup.ws.AuthResponseBean;
 import com.mapit.sup.ws.LoginJson;
-import com.mapit.sup.ws.MShikshaResponseBean;
-import com.mapit.sup.ws.MshikshaSchoolCountResponseBean;
-import com.mapit.sup.ws.PartialOrderDeliveryBeanMShiksha;
 import com.mapit.sup.ws.RequestBean;
-import com.mapit.sup.ws.RequestBeanMShiksha;
-import com.mapit.sup.ws.RequestbeanMShikshaDistrbution;
 import com.mapit.sup.ws.ResponseBean;
-import com.mapit.sup.ws.SchoolCountForMshikshaBean;
-import com.mapit.sup.ws.SchoolOrderMShikshaBean;
-import com.mapit.sup.ws.SchoolOrderResponseBean;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping(value = { "/mob-app-ws/*" })

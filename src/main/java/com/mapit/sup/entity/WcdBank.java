@@ -75,7 +75,7 @@ public class WcdBank implements Serializable {
 	}
 
 	public void setIFSC(String ifsc) {
-	    ifsc = ifsc;
+	    this.ifsc = ifsc;
 	}
 
 	public String getBRANCH() {

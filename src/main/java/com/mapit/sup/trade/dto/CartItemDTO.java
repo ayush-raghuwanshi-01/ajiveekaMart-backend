@@ -213,7 +213,7 @@ public class CartItemDTO {
 		return salePrice;
 	}
 	public void setsalePrice(double sellPrice) {
-		this.salePrice = salePrice;
+		this.salePrice = sellPrice;
 	}
     
     

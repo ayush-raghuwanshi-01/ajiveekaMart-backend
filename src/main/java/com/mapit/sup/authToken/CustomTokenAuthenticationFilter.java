@@ -84,7 +84,7 @@ public class CustomTokenAuthenticationFilter extends OncePerRequestFilter {
 	protected boolean shouldNotFilter(HttpServletRequest request) {
 		String path = request.getServletPath();
 
-		return path.startsWith("/api/auth/login") || path.startsWith("/api/auth/logout")
+		return path.startsWith("/api/auth/user-login") || path.startsWith("/api/auth/logout")
 //			        || path.startsWith("/mpmart")
 				|| path.startsWith("/captcha") || path.startsWith("/api/orders")
 				|| path.startsWith("/api/payments/unipay") || path.startsWith("/forgotpassword");

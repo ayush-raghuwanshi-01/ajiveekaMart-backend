@@ -9,10 +9,6 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
-
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,7 +20,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,7 +40,9 @@ import com.mapit.sup.bean.ShgBean;
 import com.mapit.sup.bean.SubDepartmentBean;
 import com.mapit.sup.bean.UpdateMemberDetailsBean;
 import com.mapit.sup.constants.Constants;
+import com.mapit.sup.dto.ForgotPasswordOtpRequestDto;
 import com.mapit.sup.entity.OtpGeneration;
+import com.mapit.sup.entity.Role;
 import com.mapit.sup.entity.SHGRegistrationDetails;
 import com.mapit.sup.entity.Users;
 import com.mapit.sup.exception.SUPBusinessException;
@@ -54,6 +51,7 @@ import com.mapit.sup.mapitEkyc.bean.EkycAuthenticationBean;
 import com.mapit.sup.mapitEkyc.ekyc.EkycOtpAuthResponse;
 import com.mapit.sup.mapitEkyc.service.VerificationService;
 import com.mapit.sup.repository.OtpGenerationRepository;
+import com.mapit.sup.repository.RoleRepository;
 import com.mapit.sup.repository.ShgRegistrationDetailsRepository;
 import com.mapit.sup.repository.UserRepository;
 import com.mapit.sup.service.CommonService;
@@ -67,6 +65,10 @@ import com.mapit.sup.trade.enums.WhatsappEvent;
 import com.mapit.sup.trade.service.CustomerService;
 import com.mapit.sup.trade.service.SendWhatsappMessageNotifications;
 import com.mapit.sup.util.Cypher;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 
 
@@ -109,6 +111,11 @@ public class RegistrationController {
 	
 	@Autowired
 	private SendWhatsappMessageNotifications sendWhatsappMessageNotifications;
+	
+	
+	
+	@Autowired
+	private RoleRepository roleRepository;
 	
 	@Value("${applicationDeploymentServerName}")
 	private String applicationDeploymentServerName;
@@ -237,7 +244,7 @@ public class RegistrationController {
 	}
 
 	
-	@RequestMapping(value = "/RegisterSHG", method = RequestMethod.POST)
+	@RequestMapping(value = "/RegisterShg", method = RequestMethod.POST)
 	@ResponseBody
 	public ResponseObject newUserSignup(@RequestBody ShgBean shgBean, HttpServletRequest httpServletRequest) {
 		
@@ -247,7 +254,7 @@ public class RegistrationController {
 			remoteAddr = httpServletRequest.getRemoteAddr();
 		}
 
-		logger.info("New Registration request for  SHG group school uniform stitching Remote Address"+ remoteAddr +" SHG Code - " +shgBean.getShgCode() + "Mobile No - "+shgBean.getNewMobileNumber() );
+		logger.info("New Registration request for  SHG group Remote Address"+ remoteAddr +" SHG Code - " +shgBean.getShgCode() + "Mobile No - "+shgBean.getNewMobileNumber() );
 		ResponseObject response = new ResponseObject();
 	//	HttpSession session = httpServletRequest.getSession();
 	//	String contextPath = "";
@@ -875,60 +882,67 @@ public class RegistrationController {
 	        return responseObject;
 	    }
 	    
+//	    @PostMapping("/sendOtpForgotPassword")
+//		@ResponseBody
+//		public ResponseEntity<Map<String, Object>> sendOtpForgotPassword(@RequestBody Map<String, String> request) {
+//
+//		    Map<String, Object> response = new HashMap<>();
+//
+//	    	    try {
+//	    	        if (request == null || !request.containsKey("mobile")) {
+//	    	            response.put("flag", false);
+//	    	            response.put("errorMessage", "Mobile number missing in request");
+//	    	            response.put("successMessage", "");
+//	    	            return ResponseEntity.badRequest().body(response);
+//	    	        }
+//                   
+//	    	        String mobileNo = request.get("mobile");
+//	    	        System.out.println("Forgot password OTP for mobile = " + mobileNo);
+//                   
+//	    	       
+//	    	        //Users user = userRepository.findByMobileNo(mobileNo);
+//	    	        
+//	    	        //Long mobileNumber = Long.parseLong(mobileNo);
+//	    	        Users user = userRepository.findByMobileNo(mobileNo);
+//
+//	    	        if (user == null) {
+//	    	            response.put("flag", false);
+//	    	            response.put("successMessage", "This Mobile Number is not registered");
+//	    	            response.put("errorMessage", "");
+//	    	            return ResponseEntity.ok(response);
+//	    	        }
+//	    	        
+//	    	        // OTP generation
+//	    	        //commonService.generateAndSendOTPMobile(mobileNo);
+//	    	        String otp=commonService.generateAndSendOTPMobileNumber(mobileNo);
+//	    	        
+//
+//	    	        response.put("flag", true);
+//	    	        response.put("successMessage", "OTP sent successfully.");
+//	    	        response.put("errorMessage", "");
+//	    	        response.put("status", true);
+//	    	        response.put("message", "OTP sent successfully.");
+//	    	        response.put("otp", otp);
+//	    	        return ResponseEntity.ok(response);
+//
+//	    	    } catch (Exception ex) {
+//	    	        ex.printStackTrace(); 
+//	    	        response.put("flag", false);
+//	    	        response.put("errorMessage", "Internal server error");
+//	    	        response.put("successMessage", "");
+//	    	        response.put("status", false);
+//	    	        response.put("message", "Internal server error");
+//	    	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+//	    	    }
+//	    	}
+	    
+	    
 	    @PostMapping("/sendOtpForgotPassword")
-		@ResponseBody
-		public ResponseEntity<Map<String, Object>> sendOtpForgotPassword(@RequestBody Map<String, String> request) {
+	    public ResponseEntity<Map<String, Object>> sendOtpForgotPassword(
+	            @RequestBody ForgotPasswordOtpRequestDto request) {
 
-		    Map<String, Object> response = new HashMap<>();
-
-	    	    try {
-	    	        if (request == null || !request.containsKey("mobile")) {
-	    	            response.put("flag", false);
-	    	            response.put("errorMessage", "Mobile number missing in request");
-	    	            response.put("successMessage", "");
-	    	            return ResponseEntity.badRequest().body(response);
-	    	        }
-                   
-	    	        String mobileNo = request.get("mobile");
-	    	        System.out.println("Forgot password OTP for mobile = " + mobileNo);
-                   
-	    	       
-	    	        //Users user = userRepository.findByMobileNo(mobileNo);
-	    	        
-	    	        //Long mobileNumber = Long.parseLong(mobileNo);
-	    	        Users user = userRepository.findByMobileNo(mobileNo);
-
-	    	        if (user == null) {
-	    	            response.put("flag", false);
-	    	            response.put("successMessage", "This Mobile Number is not registered");
-	    	            response.put("errorMessage", "");
-	    	            return ResponseEntity.ok(response);
-	    	        }
-	    	        
-	    	        // OTP generation
-	    	        //commonService.generateAndSendOTPMobile(mobileNo);
-	    	        String otp=commonService.generateAndSendOTPMobileNumber(mobileNo);
-	    	        
-
-	    	        response.put("flag", true);
-	    	        response.put("successMessage", "OTP sent successfully.");
-	    	        response.put("errorMessage", "");
-	    	        response.put("status", true);
-	    	        response.put("message", "OTP sent successfully.");
-	    	        response.put("otp", otp);
-	    	        return ResponseEntity.ok(response);
-
-	    	    } catch (Exception ex) {
-	    	        ex.printStackTrace(); 
-	    	        response.put("flag", false);
-	    	        response.put("errorMessage", "Internal server error");
-	    	        response.put("successMessage", "");
-	    	        response.put("status", false);
-	    	        response.put("message", "Internal server error");
-	    	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
-	    	    }
-	    	}
-
+	        return userService.sendOtpForgotPassword(request);
+	    }
 	
 	//************************************************************************************
 	
@@ -1113,63 +1127,72 @@ public class RegistrationController {
 	 
 	 //*****************************************************************
 	 
-	 @RequestMapping(value = "generateOtpForLogin", method = RequestMethod.GET)
+//	 @RequestMapping(value = "generateOtpForLogin", method = RequestMethod.GET)
+//@ResponseBody
+//public ResponseEntity<Map<String, Object>> generateOtpForLogin(
+//        @RequestParam("myId") String myId) {
+//
+//		 System.out.println("generateOtpForLogin controller called");
+//    Map<String, Object> response = new HashMap<>();
+//
+//    try {
+//
+//        if (myId == null || myId.trim().isEmpty()) {
+//            response.put("status", false);
+//            response.put("message", "User ID is required");
+//            return ResponseEntity.badRequest().body(response);
+//        }
+//
+//        //Users user = userRepository.findByUsername(myId); 
+//        Users user = userRepository.findByMobileNo(myId);
+//        if (user == null) {
+//            response.put("status", false);
+//            response.put("message", "Invalid User");
+//            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+//        }
+//
+//        // Generate OTP
+//        String otp = commonService.generateAndSendOTPMobile(user);
+//        String userName = user.getUsername();
+//      //*********success whatsapp msg************************
+//		 logger.info("sendWhatsappMessage CALLED | event={} | lang={} | mobile={} | vars={}",
+//				    WhatsappEvent.LOGIN_OTP,
+//				    "en",
+//				    user.getMobileNo(),
+//				    Arrays.asList(otp)
+//				);
+//		 sendWhatsappMessageNotifications.sendWhatsappMessage(
+//				 
+//				 
+//			        WhatsappEvent.LOGIN_OTP,
+//			        "en", //language code
+//			        user.getMobileNo(),
+//			        Arrays.asList(otp)
+//			);
+////*************************************************************
+//
+//        response.put("status", true);
+//        response.put("message", "OTP sent successfully");
+//        response.put("otp", otp); 
+//        response.put("userName", userName);
+//
+//        return ResponseEntity.ok(response);
+//
+//    } catch (Exception e) {
+//    	e.getMessage();
+//        response.put("status", false);
+//        response.put("message", "Unable to generate OTP. Please try again.");
+//        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+//    }
+//}
+
+@RequestMapping(value = "generateOtpForLogin", method = RequestMethod.GET)
 @ResponseBody
 public ResponseEntity<Map<String, Object>> generateOtpForLogin(
-        @RequestParam("myId") String myId) {
+        @RequestParam("userId") Long userId) {
 
-    Map<String, Object> response = new HashMap<>();
-
-    try {
-
-        if (myId == null || myId.trim().isEmpty()) {
-            response.put("status", false);
-            response.put("message", "User ID is required");
-            return ResponseEntity.badRequest().body(response);
-        }
-
-        //Users user = userRepository.findByUsername(myId); 
-        Users user = userRepository.findByMobileNo(myId);
-        if (user == null) {
-            response.put("status", false);
-            response.put("message", "Invalid User");
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
-        }
-
-        // Generate OTP
-        String otp = commonService.generateAndSendOTPMobile(user);
-        String userName = user.getUsername();
-      //*********success whatsapp msg************************
-		 logger.info("sendWhatsappMessage CALLED | event={} | lang={} | mobile={} | vars={}",
-				    WhatsappEvent.LOGIN_OTP,
-				    "en",
-				    user.getMobileNo(),
-				    Arrays.asList(otp)
-				);
-		 sendWhatsappMessageNotifications.sendWhatsappMessage(
-				 
-				 
-			        WhatsappEvent.LOGIN_OTP,
-			        "en", //language code
-			        user.getMobileNo(),
-			        Arrays.asList(otp)
-			);
-//*************************************************************
-
-        response.put("status", true);
-        response.put("message", "OTP sent successfully");
-        response.put("otp", otp); 
-        response.put("userName", userName);
-
-        return ResponseEntity.ok(response);
-
-    } catch (Exception e) {
-        response.put("status", false);
-        response.put("message", "Unable to generate OTP. Please try again.");
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
-    }
+    return userService.generateOtpForLogin(userId);
 }
-
 	 
 	 //*****************************************************************
 		/*
@@ -1253,7 +1276,139 @@ public ResponseEntity<Map<String, Object>> generateOtpForLogin(
 
 	    return ResponseEntity.ok(resp);
 	}
+	
+	 // ===================== NEW API START =====================
+	
+	// UPDATED: NEW API START
+	@RequestMapping(value = "/fetchShgFromNrlm", method = RequestMethod.GET, produces = "application/json;charset=UTF-8")
+	@ResponseBody
+	public ShgBean fetchShgFromNrlm(HttpServletRequest request) throws SUPBusinessException {
 
-	  
+	    Long departmentId = Long.parseLong(request.getParameter("departmentId"));
+	    String shgCode = request.getParameter("shgCode");
+	    String newMobileNumber = request.getParameter("newMobileNumber");
+
+	    String remoteAddr = request.getHeader("X-Forwarded-For");
+	    if (remoteAddr == null || "".equals(remoteAddr)) {
+	        remoteAddr = request.getRemoteAddr();
+	    }
+
+	    logger.info("fetchShgFromNrlm called | IP={} | SHG Code={} | Mobile={} | Department Id={}",
+	            remoteAddr, shgCode, newMobileNumber, departmentId);
+
+	    SHGRegistrationDetails existing = shgRegistrationDetailsRepository.findByShgGroupCode(shgCode);
+	    if (existing != null) {
+	        logger.warn("SHG with group code {} already registered", shgCode);
+	        ShgBean shgBean = new ShgBean();
+	        shgBean.setIsData("NA");
+	        shgBean.setErrorMessage("SHG already registered");
+	        
+	        return shgBean;
+	    }
+	    
+	    // for checking mobile no
+	    List<Users> existingMobileUsers = userRepository
+	            .findListByMobileAndRole(newMobileNumber, "ROLE_SHG");
+
+	    if (existingMobileUsers != null && !existingMobileUsers.isEmpty()) {
+
+            logger.warn("Mobile number {} already registered with ROLE_SHG", newMobileNumber);
+            ShgBean shgBean = new ShgBean();
+            shgBean.setIsData("NA");
+            shgBean.setErrorMessage(
+                    "This mobile number is already registered as SHG");
+
+            return shgBean;
+        }
+
+	    ShgBean shgBean = new ShgBean();
+	    try {
+	        shgBean = sHGService.fetchShgFromNrlm(departmentId, shgCode);
+	        shgBean.setNewMobileNumber(newMobileNumber);
+
+	        if (!"NA".equalsIgnoreCase(shgBean.getIsData())) {
+	            commonService.generateAndSendOTPMobile(newMobileNumber);
+	        }
+	    } catch (Exception e) {
+	        logger.error("Exception occurred in fetchShgFromNrlm", e);
+	        shgBean.setIsData("NA");
+	        shgBean.setErrorMessage(Constants.DEFAULT_ERROR_RESPONSE);
+	    }
+
+	    return shgBean;
+	}
+	// UPDATED: NEW API END
+    // ===================== NEW API END =====================
+
+
+    // ===================== EXISTING API: kept same endpoint =====================
+    @RequestMapping(value = "/RegisterSHG", method = RequestMethod.POST)
+    @ResponseBody
+    public ResponseObject nrlmNewUserSignup(@RequestBody ShgBean shgBean, HttpServletRequest httpServletRequest) {
+
+        String remoteAddr = httpServletRequest.getHeader("X-Forwarded-For");
+        if (remoteAddr == null || "".equals(remoteAddr)) {
+            remoteAddr = httpServletRequest.getRemoteAddr();
+        }
+        logger.info("mobileNo={}", shgBean.getMobileNo());
+        logger.info("newMobileNo={}", shgBean.getNewMobileNumber());
+        logger.info("New Registration request for SHG onboarding | IP={} | SHG Code={} | Mobile={}",
+                remoteAddr, shgBean.getShgCode(), shgBean.getNewMobileNumber());
+
+        ResponseObject response = new ResponseObject();
+
+        try {
+            String errorMsg = sHGService.updateSHG(shgBean);
+            String mobileNo = shgBean.getMobileNo();
+            String userName = shgBean.getSrlm().getGroupName();
+
+            if (errorMsg != null) {
+            	logger.error(errorMsg);
+                response.setErrorMessage(errorMsg);
+                return response;
+            }
+
+            response.setSuccessMessage("SHG Registered");
+            commonService.customerRegistrationSuccessSMS(mobileNo, userName);
+
+            logger.info("sendWhatsappMessage CALLED | event={} | lang={} | mobile={} | vars={}",
+                    WhatsappEvent.SHG_REGISTRATION_SUCCESSFUL,
+                    "en",
+                    mobileNo,
+                    Arrays.asList(userName));
+
+            sendWhatsappMessageNotifications.sendWhatsappMessage(
+                    WhatsappEvent.SHG_REGISTRATION_SUCCESSFUL,
+                    "en",
+                    mobileNo,
+                    Arrays.asList(userName)
+            );
+
+        } catch (Exception e) {
+        	logger.error("Exception in RegisterSHG", e);
+            response.setErrorMessage(e.getMessage());
+        }
+
+        return response;
+    }
+    
+
+    @GetMapping("/roles")
+    public ResponseEntity<List<Role>> getAllRoles() {
+        try {
+            List<Role> roles = roleRepository.findAllByOrderByRoleNameAsc();
+            return ResponseEntity.ok(roles);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
+        }
+    }
+    
+    @GetMapping("/getUsersByMobile")
+    public ResponseEntity<Map<String, Object>> getUsersByMobile(
+            @RequestParam("mobile") String mobile) {
+
+        return userService.getUsersByMobile(mobile);
+    }
+
 	 
 }

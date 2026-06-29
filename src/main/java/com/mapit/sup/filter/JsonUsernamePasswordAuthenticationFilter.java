@@ -27,7 +27,7 @@ public class JsonUsernamePasswordAuthenticationFilter extends UsernamePasswordAu
     public JsonUsernamePasswordAuthenticationFilter(
             org.springframework.security.authentication.AuthenticationManager authenticationManager) {
         super.setAuthenticationManager(authenticationManager);
-        setFilterProcessesUrl("/api/auth/login");
+        setFilterProcessesUrl("/api/auth/user-login");
         setUsernameParameter("username");
         setPasswordParameter("password");
     }

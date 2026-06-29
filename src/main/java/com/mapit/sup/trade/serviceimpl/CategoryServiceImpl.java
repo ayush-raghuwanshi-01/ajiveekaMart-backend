@@ -318,6 +318,10 @@ public class CategoryServiceImpl implements CategoryService {
 		parentList.forEach(cat ->{
 			if (cat.getDefaultImage() != null) {
 		        cat.setDefaultImage("/category-images/" + cat.getDefaultImage());
+		        
+		        logger.info("category-images :" + categoryImagesPath);
+		        logger.info("path :" + cat.getDefaultImage());
+		        
 		    }
 			cat.setChildList(categoryList.stream()
 											.filter(c -> c.getParentId()!=0 && c.getParentId().equals(cat.getId()))
@@ -495,19 +499,39 @@ public class CategoryServiceImpl implements CategoryService {
 
 			if (bean.getImg1() != null && !bean.getImg1().isEmpty()) {
 				File dir = new File(categoryImagesPath + File.separator + bean.getCategoryName());
-				if (!dir.exists())
-					dir.mkdirs();
+				
+				logger.info("Full directory path: {}", dir.getAbsolutePath());
+				 logger.info("Configured categoryImagesPath: {}", categoryImagesPath);
+//				if (!dir.exists())
+//					dir.mkdirs();
 
+				  if (!dir.exists()) {
+			            boolean created = dir.mkdirs();
+			            logger.info("Directory existed? false | Created? {}", created);
+			        } else {
+			            logger.info("Directory already exists");
+			        }
+				  
+				  
 				try {
 					String fileName = SUPUtil.saveFileUnq(categoryImagesPath + File.separator, bean.getCategoryName(),
 							bean.getImg1());
+					logger.info("File saved successfully | FileName: {}", fileName);
+					
 					existingCategory.setDefaultImage(fileName);
 				} catch (SUPBusinessException e) {
-					logger.error("Image upload failed", e);
+					  logger.error("SUPBusinessException during image upload", e);
+					
 				}
+				catch (Exception e) {
+			        logger.error("Unexpected error during image upload", e);
+			    }
 			}
 
 			categoryRepository.save(existingCategory);
+			logger.info("Saving category to DB | id={} | image={}", 
+				    existingCategory.getId(), 
+				    existingCategory.getDefaultImage());
 
 			responseObject.setSuccessMessage("Category updated successfully");
 			logger.info("Category updated | id={} | parentId={} | order {} → {}", existingCategory.getId(), parentId,

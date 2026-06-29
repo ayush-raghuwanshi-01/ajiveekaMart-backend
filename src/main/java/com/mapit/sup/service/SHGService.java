@@ -13,10 +13,7 @@ import com.mapit.sup.bean.SrlmFpoBean;
 import com.mapit.sup.bean.SrlmPgBean;
 import com.mapit.sup.bean.SrlmSHGMemberBean;
 import com.mapit.sup.bean.SrlmShgBean;
-import com.mapit.sup.bean.SulmShgBean;
 import com.mapit.sup.bean.UpdateMemberDetailsBean;
-import com.mapit.sup.bean.WCDShgBean;
-import com.mapit.sup.bean.WcdSHGMemberBean;
 import com.mapit.sup.trade.dto.ShgActivityReport;
 import com.mapit.sup.trade.dto.ShgDashboardSummaryDto;
 import com.mapit.sup.trade.dto.ShgProductSaleDto;
@@ -41,13 +38,16 @@ public interface SHGService {
 
 	/* String updateWCDShgProfileData(WCDShgBean srlmShgBean); */
 	String updateMemberDetails(UpdateMemberDetailsBean UpdateMemberDetailsBean);
+
 //*************************view shg info original***************************************
 	List<SrlmShgBean> getSRLMSHGsInformation(Pageable pageable, ProfileBean userProfileBean,
 			Map<String, String> requestMap);
+
 //*****************************************************************************************
 //***************************view shg info test**********************************************
 	List<ShgMasterRegistrationDetailsBean> getSRLMSHGsInformationData(Pageable pageable, ProfileBean userProfileBean,
 			Map<String, String> requestMap);
+
 //*******************************************************************************************
 	/*
 	 * List<SulmShgBean> getSULMSHGsInformation(Pageable pageable, ProfileBean
@@ -130,24 +130,27 @@ public interface SHGService {
 
 	SrlmShgBean getSrlmSHGBean(String shgGroupCode, Long sessionId);
 
-
 	ShgMasterRegistrationDetailsBean getShgDetailsForEditPage(String shgGroupCode);
 
 	String updateShgDetailsForEditPage(ShgMasterRegistrationDetailsBean shgMasterRegistrationDetailsBean);
 
-
 	/* WCDShgBean getWCDSHGBean(String shgGroupCode, Long sessionId); */
 
 	/* SulmShgBean getSulmSHGBean(String shgGroupCode, Long sessionId); */
-	
-	//****************rakesh code*************************
-    long getTotalShgCount();
-	 
-	 ShgActivityReport getShgOnboardingAndActivityReport(); 
-	 
-	 ShgActivityReport getShgOnboardingAndActivityReport(Long districtId, Long blockId);
-	 List<ShgProductSaleDto> getShgWiseProductSaleReport();
-	 ShgDashboardSummaryDto getCombinedDashboardSummary();
-		public long getTotalShgCount(String userType, Long demoId);
+
+	// ****************rakesh code*************************
+	long getTotalShgCount();
+
+	ShgActivityReport getShgOnboardingAndActivityReport();
+
+	ShgActivityReport getShgOnboardingAndActivityReport(Long districtId, Long blockId);
+
+	List<ShgProductSaleDto> getShgWiseProductSaleReport();
+
+	ShgDashboardSummaryDto getCombinedDashboardSummary();
+
+	public long getTotalShgCount(String userType, Long demoId);
+
+	ShgBean fetchShgFromNrlm(Long departmentId, String shgGroupCode);
 
 }

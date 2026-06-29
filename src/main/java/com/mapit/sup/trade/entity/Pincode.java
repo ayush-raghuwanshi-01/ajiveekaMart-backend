@@ -51,6 +51,16 @@ public class Pincode {
     @Column(name = "longitude")
     private String longitude;
 
+    @Column(name = "district_id")
+    private Integer districtId;
+
+    public Integer getDistrictId() {
+        return districtId;
+    }
+
+    public void setDistrictId(Integer districtId) {
+        this.districtId = districtId;
+    }
     // Getters and Setters
 
     public Long getId() {

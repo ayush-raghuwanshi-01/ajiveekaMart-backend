@@ -792,6 +792,21 @@ System.out.println("user.getId() --->"+user.getId());
 	public ResponseEntity<?> updateCartQuantityAndPrice(@PathVariable Long cartId, @PathVariable Long inventoryId,
 			@RequestBody UpdateCartRequest request) {
 
+		
+		// Get logged-in user
+        User user = SUPUtil.getUserDetail();
+        if (user == null || user.getUsername() == null) {
+            return ResponseEntity.badRequest()
+                .body(new ApiResponse<>(false, "User not found", null));
+        }
+
+        Users dbUser = userRepository.findByUsername(user.getUsername());
+        if (dbUser == null) {
+            return ResponseEntity.badRequest()
+                .body(new ApiResponse<>(false, "User not found", null));
+        }
+        
+        
 		if (request == null) {
 			throw new BadRequestException("Request body is missing");
 		}
@@ -807,13 +822,15 @@ System.out.println("user.getId() --->"+user.getId());
 		logger.info("Updating cartId={} with quantity={} for inventoryId={}", cartId, request.getQuantity(),
 				inventoryId);
 
-			
+		Long userId = dbUser.getId();
 			  // ****************************************************
 			CartEntity cartEntity = cartRepository.findByIdAndInventoryId(cartId,inventoryId);
 	        Long maxQty = inventoryRepository.findmaxQuantityById(inventoryId);
 	        Long minQty = inventoryRepository.findminQuantityById(inventoryId);
 	        //Long availableQty = inventoryRepository.findTotalQuantityById(inventoryId);
-	        Long existingQty = cartRepository.findExistingQuantityById(inventoryId);
+	        //Long existingQty = cartRepository.findExistingQuantityById(inventoryId);
+	        
+	        Long existingQty = cartRepository.findExistingQuantityByInventoryAndCustomer(inventoryId,userId);
 			logger.info("existingQty = : {}",existingQty);
 	        Integer requestedQty = request.getQuantity();
 	        

@@ -1,5 +1,6 @@
 package com.mapit.sup.trade.exception;
 
+import com.mapit.sup.exception.DataNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -45,6 +46,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Object>> handleResourceNotFound(ResourceNotFoundException ex) {
         logger.warn("Resource not found: {}", ex.getMessage());
         return notFound("Resource not found");
+    }
+
+    @ExceptionHandler(DataNotFoundException.class)
+    public ResponseEntity<ApiResponse<Object>> handleDataNotFound(DataNotFoundException ex) {
+        logger.warn("Data not found: {}", ex.getMessage());
+        return notFound("Data not found");
     }
 
     @ExceptionHandler(EntityNotFoundException.class)

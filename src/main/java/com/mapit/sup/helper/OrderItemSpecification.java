@@ -5,7 +5,6 @@ import java.time.Month;
 
 import org.springframework.data.jpa.domain.Specification;
 
-import com.mapit.sup.trade.dto.AdminDashboardResponseDto;
 import com.mapit.sup.trade.entity.OrderItem;
 
 public class OrderItemSpecification {

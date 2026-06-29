@@ -5,7 +5,6 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import com.mapit.sup.entity.Users;
 import com.mapit.sup.repository.UserRepository;
 import com.mapit.sup.trade.dto.CustomerAddressDto;
 import com.mapit.sup.trade.entity.Customer;
@@ -13,7 +12,6 @@ import com.mapit.sup.trade.entity.CustomerAddress;
 import com.mapit.sup.trade.repository.CustomerAddressRepository;
 import com.mapit.sup.trade.repository.CustomerRepository;
 import com.mapit.sup.trade.service.CustomerAddressService;
-import com.mapit.sup.util.SUPUtil;
 
 @Service
 public class CustomerAddressServiceImpl implements CustomerAddressService {

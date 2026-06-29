@@ -1,9 +1,5 @@
 package com.mapit.sup.service.impl;
 
-import java.util.Map;
-
-import jakarta.servlet.http.HttpServletRequest;
-
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,13 +11,13 @@ import com.mapit.sup.bean.ProfileBean;
 import com.mapit.sup.bean.SchoolClassDetailsBean;
 import com.mapit.sup.bean.SchoolMasterBean;
 import com.mapit.sup.bean.SrlmShgBean;
-import com.mapit.sup.bean.SulmShgBean;
-import com.mapit.sup.bean.WCDShgBean;
 import com.mapit.sup.constants.Constants;
 import com.mapit.sup.service.BucketSchoolShgMappingService;
 import com.mapit.sup.service.SHGService;
 import com.mapit.sup.service.SchoolMasterService;
 import com.mapit.sup.util.SchoolShgMappingUtil;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @Service
 public class BucketSchoolShgMappingServiceImpl implements BucketSchoolShgMappingService {

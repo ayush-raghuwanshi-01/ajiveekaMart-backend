@@ -1,19 +1,5 @@
 package com.mapit.sup.dao;
 
-import java.util.List;
-import java.util.Map;
-
-import org.springframework.data.domain.Pageable;
-
-import com.mapit.sup.bean.DemographyBean;
-import com.mapit.sup.bean.InitiateDraftOrderFileBean;
-import com.mapit.sup.bean.ProfileBean;
-import com.mapit.sup.bean.ProjectedAdvancePaymentBean;
-import com.mapit.sup.bean.SBIFileMasterBean;
-import com.mapit.sup.bean.SbiFileDetailBean;
-import com.mapit.sup.bean.SchoolUniformOrderBean;
-import com.mapit.sup.bean.UploadPDFResponseAdvancePaymentFlagBean;
-
 public interface UniformOrderDAO {
 	/*
 	 * int getOrderInformationCounts(Pageable pageable, ProfileBean

@@ -1,9 +1,13 @@
 package com.mapit.sup.service;
 
 import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.ResponseEntity;
 
 import com.mapit.sup.bean.ChangePasswordBean;
 import com.mapit.sup.bean.UserBean;
+import com.mapit.sup.dto.ForgotPasswordOtpRequestDto;
 import com.mapit.sup.entity.Users;
 import com.mapit.sup.exception.SUPBusinessException;
 import com.mapit.sup.trade.dto.DistrictActiveUserStats;
@@ -43,4 +47,11 @@ public interface UserService {
 	//*******************************************************
 
 	 boolean changePassword(Long userId, String oldPassword, String newPassword);
+	 void resetPassword(Long userId, String mobileNumber, String otp)
+		        throws SUPBusinessException;
+	 
+	 ResponseEntity<Map<String, Object>> getUsersByMobile(String mobile);
+	 ResponseEntity<Map<String, Object>> sendOtpForgotPassword(
+	            ForgotPasswordOtpRequestDto request);
+	 ResponseEntity<Map<String, Object>> generateOtpForLogin(Long userId);
 }

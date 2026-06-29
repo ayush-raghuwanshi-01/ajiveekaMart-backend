@@ -67,7 +67,7 @@ public class Bank implements Serializable {
 	}
 
 	public void setIFSC(String ifsc) {
-	    ifsc = ifsc;
+	    this.ifsc = ifsc;
 	}
 
 	public String getBRANCH() {

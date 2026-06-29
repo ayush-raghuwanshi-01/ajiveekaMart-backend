@@ -10,8 +10,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-import jakarta.servlet.http.HttpServletRequest;
-
 import org.apache.commons.lang3.StringUtils;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
@@ -24,10 +22,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Sort.Direction;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -42,7 +42,6 @@ import com.mapit.sup.bean.DemographyBean;
 import com.mapit.sup.bean.ProfileBean;
 import com.mapit.sup.bean.ResponseObject;
 import com.mapit.sup.bean.ShgBean;
-import com.mapit.sup.bean.ShgMasterRegistrationDetailsBean;
 import com.mapit.sup.bean.SrlmSHGMemberBean;
 import com.mapit.sup.bean.SrlmShgBean;
 import com.mapit.sup.bean.SulmShgBean;
@@ -58,6 +57,9 @@ import com.mapit.sup.repository.SrlmShgMemberRepository;
 import com.mapit.sup.repository.UserRepository;
 import com.mapit.sup.service.CommonService;
 import com.mapit.sup.service.SHGService;
+import com.mapit.sup.srlmOnWheels.dto.ApprovalRequestDto;
+import com.mapit.sup.srlmOnWheels.dto.ServiceApprovalRequestDTO;
+import com.mapit.sup.srlmOnWheels.dto.ServiceProviderDTO;
 import com.mapit.sup.trade.bean.ActivityCategoryBean;
 import com.mapit.sup.trade.bean.ActivityListBean;
 import com.mapit.sup.trade.bean.ActivitySubCategorybean;
@@ -78,6 +80,7 @@ import com.mapit.sup.trade.entity.RequirementStatus;
 import com.mapit.sup.trade.json.MemberActivityListJson;
 import com.mapit.sup.trade.json.SRLMSHGDescriptionListJson;
 import com.mapit.sup.trade.json.SRLMSHGProducListJson;
+import com.mapit.sup.trade.json.ServiceProviderListJson;
 import com.mapit.sup.trade.repository.CategoryRepository;
 import com.mapit.sup.trade.repository.RequirementStatusRepository;
 import com.mapit.sup.trade.service.CategoryService;
@@ -88,6 +91,8 @@ import com.mapit.sup.trade.service.ProductSupplierService;
 import com.mapit.sup.trade.service.UnitService;
 import com.mapit.sup.trade.serviceimpl.PincodeDbLookupService;
 import com.mapit.sup.util.SUPUtil;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/department/*")
@@ -2101,6 +2106,114 @@ public class MpMartDepartmentController {
 	 * 
 	 * }
 	 */
-	
-	
+	// ================= SERVICE PROVIDER LIST =================
+
+	 @RequestMapping(
+	         value = "/fetchServiceProviderList",
+	         method = RequestMethod.GET,
+	         produces = MediaType.APPLICATION_JSON_VALUE)
+	 @ResponseBody
+	 public String fetchServiceProviderList(
+	         HttpServletRequest request) throws Exception {
+
+	     user = SUPUtil.getUserDetail();
+
+	     ServiceProviderListJson jsonResponse =
+	             new ServiceProviderListJson();
+
+	     try {
+
+	         String searchBoxVal =
+	                 request.getParameter("searchBoxVal");
+
+	         // ================= PAGINATION =================
+
+	         Integer pageNumber = 0;
+
+	         Integer pageDisplayLength =
+	                 Integer.valueOf(
+	                         request.getParameter("iDisplayLength"));
+
+	         if (request.getParameter("iDisplayStart") != null) {
+
+	             pageNumber =
+	                     Integer.valueOf(
+	                             request.getParameter("iDisplayStart"))
+	                             / pageDisplayLength;
+	         }
+
+	         Pageable pageable =
+	                 PageRequest.of(pageNumber, pageDisplayLength);
+
+	         List<ServiceProviderDTO> list =
+	                 new ArrayList<>();
+
+	         int rowCount = 0;
+
+	         rowCount = mpMartService.getServiceProviderCount(
+	                 searchBoxVal);
+
+	         if (rowCount > 0) {
+
+	             list = mpMartService.getServiceProviderList(
+	                     pageable,
+	                     searchBoxVal);
+	         }
+
+	         jsonResponse.setiTotalRecords(rowCount);
+
+	         jsonResponse.setiTotalDisplayRecords(rowCount);
+
+	         jsonResponse.setAaData(list);
+
+	     } catch (Exception e) {
+
+	         e.printStackTrace();
+	     }
+
+	     return new Gson().toJson(jsonResponse);
+	 }
+	 @PostMapping("/updateServiceProviderApproval")
+	 public ResponseObject updateServiceProviderApproval(
+	         @RequestBody ApprovalRequestDto req) {
+
+	     return mpMartService.updateServiceProviderApproval(req);
+	 }
+	 
+	 
+	 
+	 @GetMapping("/fetchApprovedServices")
+	 public Map<String, Object> fetchApprovedServices(
+	         @RequestParam(defaultValue = "") String searchBoxVal,
+	         @RequestParam(defaultValue = "0") Integer iDisplayStart,
+	         @RequestParam(defaultValue = "10") Integer iDisplayLength) {
+
+	     return mpMartService.fetchApprovedServices(
+	             searchBoxVal,
+	             iDisplayStart,
+	             iDisplayLength);
+	 }
+	 @PostMapping("/updateServiceApproval")
+	 public ResponseEntity<?> updateServiceApproval(
+	         @RequestBody ServiceApprovalRequestDTO request) {
+
+	     try {
+
+	    	 mpMartService
+	                 .updateServiceApproval(request);
+
+	         return ResponseEntity.ok(
+	                 Map.of(
+	                         "status", true,
+	                         "message",
+	                         "Service status updated successfully"));
+
+	     } catch (Exception e) {
+
+	         return ResponseEntity.badRequest().body(
+	                 Map.of(
+	                         "status", false,
+	                         "message", e.getMessage()));
+	     }
+	 }
 }

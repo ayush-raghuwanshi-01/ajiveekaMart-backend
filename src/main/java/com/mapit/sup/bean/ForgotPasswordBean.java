@@ -2,8 +2,6 @@ package com.mapit.sup.bean;
 
 import java.io.Serializable;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import jakarta.validation.constraints.NotEmpty;
 
 //import org.hibernate.validator.constraints.NotEmpty;
@@ -14,17 +12,30 @@ public class ForgotPasswordBean implements Serializable {
 
 //	@NotEmpty
 //	private String emailId;
-
+	
 	@NotEmpty
 	private String mobileNumber;
-
+	private Long userId;
+	
 	private String captchaText;
 	
-	@JsonProperty("number")
+	//@JsonProperty("number")
 	private String otp;
 
 	public String getOtp() {
 		return otp;
+	}
+
+	public Long getUserId() {
+		return userId;
+	}
+
+	public void setUserId(Long userId) {
+		this.userId = userId;
+	}
+
+	public static long getSerialversionuid() {
+		return serialVersionUID;
 	}
 
 	public void setOtp(String otp) {

@@ -1,11 +1,8 @@
 package com.mapit.sup.trade.service;
 
 import java.net.MalformedURLException;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-
-import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.data.domain.Pageable;
 
@@ -13,6 +10,8 @@ import com.mapit.sup.trade.bean.CategoryWiseProductBean;
 import com.mapit.sup.trade.dto.ProductCatlogReportDTO;
 import com.mapit.sup.trade.dto.SHGProductDetailDTO;
 import com.mapit.sup.trade.dto.shgUserReportDTO;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 public interface ProductSupplierService {
 

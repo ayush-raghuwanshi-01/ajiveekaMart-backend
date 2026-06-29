@@ -1,16 +1,6 @@
 package com.mapit.sup.service;
 
-import java.util.List;
-import java.util.Map;
-
-import org.springframework.data.domain.Pageable;
-
-import com.mapit.sup.bean.ProfileBean;
-import com.mapit.sup.bean.SchoolClassDetailsBean;
-import com.mapit.sup.bean.SchoolClassSizeDetailsBean;
 import com.mapit.sup.bean.SchoolMasterBean;
-import com.mapit.sup.bean.UniformSizeMasterBean;
-import com.mapit.sup.exception.SUPBusinessException;
 
 
 public interface SchoolMasterService {

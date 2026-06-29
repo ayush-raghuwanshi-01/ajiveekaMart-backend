@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 
 import com.mapit.sup.bean.DemographyBean;
 import com.mapit.sup.bean.ProfileBean;
+import com.mapit.sup.srlmOnWheels.dto.ServiceProviderDTO;
 import com.mapit.sup.trade.bean.CustomerBean;
 import com.mapit.sup.trade.bean.ProductSupplierMappingBean;
 import com.mapit.sup.trade.bean.RequirementBean;
@@ -41,4 +42,11 @@ public interface MpMartDAO {
 			List<DemographyBean> DemographyBeanList, Map<String, String> requestMap);
 	int getMySHGInformationCounts(Pageable pageable, ProfileBean userProfileBean,
 			List<DemographyBean> demographyBeanList, Map<String, String> requestMap);
+	
+	public List<ServiceProviderDTO> getServiceProviderList(
+	        Pageable pageable,
+	        String search);
+	
+	public int getServiceProviderCount(
+	        String search);
 }

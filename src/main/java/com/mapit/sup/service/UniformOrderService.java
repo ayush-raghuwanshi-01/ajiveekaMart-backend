@@ -1,29 +1,5 @@
 package com.mapit.sup.service;
 
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
-
-import org.springframework.data.domain.Pageable;
-import org.springframework.web.multipart.MultipartFile;
-
-import com.mapit.sup.bean.BucketSchoolShgMapping;
-import com.mapit.sup.bean.InitiateDraftOrderFileBean;
-import com.mapit.sup.bean.OrderDescriptionBean;
-import com.mapit.sup.bean.PartialOrderDeliveryBean;
-import com.mapit.sup.bean.PartialOrderReadyToDeliveryBean;
-import com.mapit.sup.bean.ProfileBean;
-import com.mapit.sup.bean.ProjectedAdvancePaymentBean;
-import com.mapit.sup.bean.ResponseObject;
-import com.mapit.sup.bean.SBIFileMasterBean;
-import com.mapit.sup.bean.SbiFileDetailBean;
-import com.mapit.sup.bean.SchoolOrderClassDetailBean;
-import com.mapit.sup.bean.SchoolOrderSizeDetailBean;
-import com.mapit.sup.bean.SchoolUniformOrderBean;
-import com.mapit.sup.json.PaymentFileDeatailJson;
-import com.mapit.sup.ws.PartialOrderDeliveryBeanMShiksha;
-import com.mapit.sup.ws.ResponseBean;
-
 public interface UniformOrderService {
 
 	/*

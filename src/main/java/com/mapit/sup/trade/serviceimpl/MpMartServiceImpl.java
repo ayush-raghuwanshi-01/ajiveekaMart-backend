@@ -1,7 +1,9 @@
 package com.mapit.sup.trade.serviceimpl;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -28,13 +30,24 @@ import com.mapit.sup.dao.CommonDAO;
 import com.mapit.sup.entity.SHGRegistrationDetails;
 import com.mapit.sup.entity.SrlmSHG;
 import com.mapit.sup.entity.SrlmShgMember;
+import com.mapit.sup.entity.Users;
 import com.mapit.sup.json.DemoGraphyJson;
 import com.mapit.sup.json.ResponseDataTableJson;
 import com.mapit.sup.repository.ShgRegistrationDetailsRepository;
 import com.mapit.sup.repository.SrlmSHGRepository;
 import com.mapit.sup.repository.SrlmShgMemberRepository;
+import com.mapit.sup.repository.UserRepository;
 import com.mapit.sup.service.ConvertService;
 import com.mapit.sup.service.DemographyService;
+import com.mapit.sup.srlmOnWheels.dto.ApprovalRequestDto;
+import com.mapit.sup.srlmOnWheels.dto.ServiceApprovalRequestDTO;
+import com.mapit.sup.srlmOnWheels.dto.ServiceProviderDTO;
+import com.mapit.sup.srlmOnWheels.dto.ServicesApprovalDTO;
+import com.mapit.sup.srlmOnWheels.entity.ServiceProvider;
+import com.mapit.sup.srlmOnWheels.entity.ServiceProviderServices;
+import com.mapit.sup.srlmOnWheels.repository.ServiceProviderRepository;
+import com.mapit.sup.srlmOnWheels.repository.ServiceProviderServicesRepository;
+import com.mapit.sup.srlmOnWheels.service.SrlmOnWheelsService;
 import com.mapit.sup.trade.bean.ActivityListBean;
 import com.mapit.sup.trade.bean.ListBean;
 import com.mapit.sup.trade.bean.ProductMappingBean;
@@ -111,7 +124,18 @@ public class MpMartServiceImpl implements MpMartService {
 	@Autowired
 	ShgRegistrationDetailsRepository shgRegistrationDetailsRepository;
 	
-
+	@Autowired
+	private UserRepository userRepository;
+	
+	@Autowired
+	private SrlmOnWheelsService srlmOnWheelsService;
+	
+	@Autowired
+	private ServiceProviderRepository serviceProviderRepository;
+	
+	@Autowired
+	private ServiceProviderServicesRepository serviceProviderServicesRepository;
+	
 	@Value("${document.upload.productImages}")
 	private String baseUrl1;
 
@@ -1256,5 +1280,315 @@ public class MpMartServiceImpl implements MpMartService {
 	public int getCounts(ProfileBean userProfileBean, String sqlStatement) {
 		return commonDAO.getCountTblDataWithSqlForUpdate(sqlStatement);
 	}
+	
+	public List<ServiceProviderDTO> getServiceProviderList(
+	        Pageable pageable,
+	        String search) {
 
+	    return mpMartDAO.getServiceProviderList(
+	            pageable,
+	            search);
+	}
+
+	public int getServiceProviderCount(
+	        String search) {
+
+	    return mpMartDAO.getServiceProviderCount(search);
+	}
+	
+	@Transactional
+	@Override
+	public ResponseObject updateServiceProviderApproval(
+	        ApprovalRequestDto req) {
+
+	    ResponseObject res = new ResponseObject();
+
+	    try {
+
+	        if (req.getId() == null) {
+
+	            res.setStatus(false);
+	            res.setMessage("Service Provider Id required");
+
+	            return res;
+	        }
+
+	        if (req.getDecision() == null
+	                || req.getDecision().trim().isEmpty()) {
+
+	            res.setStatus(false);
+	            res.setMessage("Decision required");
+
+	            return res;
+	        }
+
+	        ServiceProvider sp =
+	                serviceProviderRepository
+	                        .findById(req.getId())
+	                        .orElseThrow(() ->
+	                                new RuntimeException(
+	                                        "Service Provider not found"));
+
+	        // ================= APPROVE =================
+
+	        if ("APPROVE".equalsIgnoreCase(
+	                req.getDecision())) {
+
+//	            srlmOnWheelsService.saveHistory(
+//	                    sp,
+//	                    "APPROVE",
+//	                    "DISTRICT_USER");
+
+	            sp.setIsApproved(true);
+
+	            sp.setApprovalStatus("APPROVED");
+
+	            sp.setApproveDate(
+	                    LocalDateTime.now());
+
+	            sp.setRejectRemark(null);
+
+	            // ================= USER ACTIVE =================
+
+	            Users user =
+	                    userRepository.findById(
+	                            sp.getUserId())
+	                            .orElseThrow(() ->
+	                                    new RuntimeException(
+	                                            "User not found"));
+
+	            user.setStatus("ACTIVE");
+
+	            userRepository.save(user);
+	        }
+
+	        // ================= REJECT =================
+
+	        else if ("REJECT".equalsIgnoreCase(
+	                req.getDecision())) {
+
+	            if (req.getRemark() == null
+	                    || req.getRemark().trim().isEmpty()) {
+
+	                throw new RuntimeException(
+	                        "Reject remark required");
+	            }
+
+//	            srlmOnWheelsService.saveHistory(
+//	                    sp,
+//	                    "REJECT",
+//	                    "DISTRICT_USER");
+
+	            sp.setIsApproved(false);
+
+	            sp.setApprovalStatus("REJECTED");
+
+	            sp.setRejectRemark(
+	                    req.getRemark());
+
+	            sp.setApproveDate(null);
+
+	            // ================= USER INACTIVE =================
+
+	            Users user =
+	                    userRepository.findById(
+	                            sp.getUserId())
+	                            .orElseThrow(() ->
+	                                    new RuntimeException(
+	                                            "User not found"));
+
+	            user.setStatus("INACTIVE");
+
+	            userRepository.save(user);
+	        }
+
+	        else {
+
+	            throw new RuntimeException(
+	                    "Invalid decision");
+	        }
+
+	        // ================= SAVE =================
+
+	        serviceProviderRepository.save(sp);
+
+	        res.setStatus(true);
+
+	        res.setFlag(true);
+
+	        res.setMessage(
+	                "Service Provider "
+	                        + sp.getApprovalStatus()
+	                        + " successfully");
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        res.setStatus(false);
+
+	        res.setFlag(false);
+
+	        res.setMessage(e.getMessage());
+	    }
+
+	    return res;
+	}
+	
+	
+	@Override
+	public Map<String, Object> fetchApprovedServices(
+	        String searchBoxVal,
+	        Integer iDisplayStart,
+	        Integer iDisplayLength) {
+
+	    Map<String, Object> response = new HashMap<>();
+
+	    List<Object[]> list =
+	    		serviceProviderServicesRepository.fetchApprovedServices(
+	                    searchBoxVal,
+	                    iDisplayStart,
+	                    iDisplayLength);
+
+	    Long totalRecords =
+	    		serviceProviderServicesRepository.countApprovedServices(
+	                    searchBoxVal);
+
+	    List<ServicesApprovalDTO> aaData =
+	            new ArrayList<>();
+
+	    for (Object[] row : list) {
+
+	        ServicesApprovalDTO dto =
+	                new ServicesApprovalDTO();
+
+	        int i = 0;
+
+	        dto.setId(
+	                row[i] == null ? null :
+	                        ((Number) row[i]).longValue());
+	        i++;
+
+	        dto.setServiceProviderId(
+	                row[i] == null ? null :
+	                        ((Number) row[i]).longValue());
+	        i++;
+
+	        dto.setServiceProviderName(
+	                (String) row[i++]);
+
+	        dto.setSamagraId(
+	                (String) row[i++]);
+
+	        dto.setEmailId(
+	                (String) row[i++]);
+
+	        dto.setMobileNo(
+	                (String) row[i++]);
+
+	        dto.setServiceId(
+	                row[i] == null ? null :
+	                        ((Number) row[i]).longValue());
+	        i++;
+
+	        dto.setServiceName(
+	                (String) row[i++]);
+
+	        dto.setCategoryId(
+	                row[i] == null ? null :
+	                        ((Number) row[i]).longValue());
+	        i++;
+
+	        dto.setCategoryName(
+	                (String) row[i++]);
+
+	        dto.setSubCategoryId(
+	                row[i] == null ? null :
+	                        ((Number) row[i]).longValue());
+	        i++;
+
+	        dto.setSubCategoryName(
+	                (String) row[i++]);
+
+	        dto.setServiceDescription(
+	                (String) row[i++]);
+
+	        dto.setServiceCost(
+	                row[i] == null ? null :
+	                        ((Number) row[i]).doubleValue());
+	        i++;
+
+	        dto.setGstPercent(
+	                row[i] == null ? null :
+	                        ((Number) row[i]).doubleValue());
+	        i++;
+
+	        dto.setDocumentPath(
+	                (String) row[i++]);
+
+	        dto.setSubscriptionAmount(
+	                row[i] == null ? null :
+	                        ((Number) row[i]).doubleValue());
+	        i++;
+
+	        dto.setApprovalStatus(
+	                (String) row[i++]);
+
+	        dto.setRejectRemark(
+	                row[i] == null ? "" :
+	                        row[i].toString());
+
+	        aaData.add(dto);
+	    }
+
+	    response.put("aaData", aaData);
+
+	    response.put("iTotalRecords", totalRecords);
+
+	    response.put("iTotalDisplayRecords", totalRecords);
+
+	    return response;
+	}
+	
+	
+
+	@Transactional
+	public void updateServiceApproval(
+	        ServiceApprovalRequestDTO request) {
+
+	    ServiceProviderServices service =
+	            serviceProviderServicesRepository
+	                    .findById(request.getId())
+	                    .orElseThrow(() ->
+	                            new RuntimeException(
+	                                    "Service not found"));
+
+	    if ("APPROVE".equalsIgnoreCase(
+	            request.getDecision())) {
+
+	        service.setApprovalStatus("APPROVED");
+	        service.setRejectRemark(null);
+
+	    } else if ("REJECT".equalsIgnoreCase(
+	            request.getDecision())) {
+
+	        if (request.getRemark() == null
+	                || request.getRemark().trim().isEmpty()) {
+
+	            throw new RuntimeException(
+	                    "Reject remark is required");
+	        }
+
+	        service.setApprovalStatus("REJECTED");
+	        service.setRejectRemark(
+	                request.getRemark());
+
+	    } else {
+
+	        throw new RuntimeException(
+	                "Invalid decision");
+	    }
+
+	    serviceProviderServicesRepository.save(service);
+	}
 }

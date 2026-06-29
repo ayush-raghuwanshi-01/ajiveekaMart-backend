@@ -1,6 +1,8 @@
 package com.mapit.sup.validator;
 
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.Errors;
@@ -8,12 +10,8 @@ import org.springframework.validation.Validator;
 
 import com.mapit.sup.bean.ForgotPasswordBean;
 import com.mapit.sup.constants.Constants;
-import com.mapit.sup.controller.ForgotPasswordController;
 import com.mapit.sup.entity.Users;
-import com.mapit.sup.exception.SUPBusinessException;
 import com.mapit.sup.service.UserService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Component
 public class ForgotPasswordValidator implements Validator {
@@ -45,8 +43,8 @@ public class ForgotPasswordValidator implements Validator {
 					String otp = forgotpasswordBean.getOtp();
 					logger.info("otp is {}", otp);
 					
-					userService.resetPassword(user.getMobileNo(),otp);
-				} catch (SUPBusinessException e) {
+					//userService.resetPassword(user.getMobileNo(),otp);
+				} catch (Exception e) {
 					// TODO Auto-generated catch block
 					e.printStackTrace();
 				}

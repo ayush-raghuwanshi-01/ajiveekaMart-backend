@@ -1,11 +1,10 @@
 package com.mapit.sup.trade.dto;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.Date;
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
 
 public class ReceiptResponseDto {
     //all field required to showString getShgCode();

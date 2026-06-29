@@ -1,40 +1,12 @@
 package com.mapit.sup.service;
 
-import com.mapit.sup.bean.DemographyBean;
-import com.mapit.sup.bean.DemographyTypeBean;
-import com.mapit.sup.bean.DepartmentBean;
-import com.mapit.sup.bean.DesignationBean;
-import com.mapit.sup.bean.OfficeBean;
-import com.mapit.sup.bean.RoleBean;
-import com.mapit.sup.bean.SRLMBankDetailsBean;
-import com.mapit.sup.bean.SchoolOrderSizeDetailBean;
-import com.mapit.sup.bean.SchoolUniformOrderBean;
-import com.mapit.sup.bean.SrlmFpoBean;
-import com.mapit.sup.bean.SrlmPgBean;
-import com.mapit.sup.bean.SrlmSHGMemberBean;
-import com.mapit.sup.bean.SrlmShgBean;
-import com.mapit.sup.bean.SubDepartmentBean;
-import com.mapit.sup.bean.UserBean;
-import com.mapit.sup.bean.UserDepartmentBean;
-import com.mapit.sup.entity.DemoGraphyType;
-import com.mapit.sup.entity.Demography;
-import com.mapit.sup.entity.Department;
-import com.mapit.sup.entity.Designation;
-import com.mapit.sup.entity.FPOMasterEntity;
+import com.mapit.sup.bean.*;
+import com.mapit.sup.entity.*;
 /*import com.mapit.sup.entity.InitiateDraftOrderFile;
-*/import com.mapit.sup.entity.Office;
-import com.mapit.sup.entity.PGMasterEntity;
+*/
 /*import com.mapit.sup.entity.ProjectedAdvancePayment;
-*/import com.mapit.sup.entity.Role;
+*/
 /*import com.mapit.sup.entity.SBIFileMaster;*/
-import com.mapit.sup.entity.SRLMBankDetails;
-import com.mapit.sup.entity.SchoolOrderSizeDetail;
-import com.mapit.sup.entity.SchoolUniformOrderDraft;
-import com.mapit.sup.entity.SrlmSHG;
-import com.mapit.sup.entity.SrlmShgMember;
-import com.mapit.sup.entity.SubDepartment;
-import com.mapit.sup.entity.UserDepartment;
-import com.mapit.sup.entity.Users;
 
 public interface ConvertService {
     public SubDepartmentBean subDepartmentEntityToBean(SubDepartment entitySubDepartment);
@@ -81,6 +53,7 @@ public interface ConvertService {
 	  public SrlmShgBean srlmShgEntityToBean(SrlmSHG srlmShg);  
 
     public SrlmSHGMemberBean srlmShgMemberEntityToBean(SrlmShgMember srlmShgMember);
+    public SrlmSHGMemberBean srlmShgMemberEntityToBean(SrlmShgMember srlmShgMember , SrlmBankData srlmBankData , SULMBankBranchDetailsBean sulmBankBranchDetailsBean);
 	/*
 	 * public WcdSHGMemberBean wcdShgMemberEntityToBean(WcdSHGMember wcdShgMember);
 	 */

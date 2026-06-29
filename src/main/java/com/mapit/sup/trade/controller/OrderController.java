@@ -1,11 +1,19 @@
 package com.mapit.sup.trade.controller;
 
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -13,14 +21,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import com.mapit.sup.repository.UserDepartmentRepository;
 import com.mapit.sup.trade.dto.ApiResponse;
 import com.mapit.sup.trade.dto.OrderResponseDTO;
+import com.mapit.sup.trade.entity.CancellationReason;
 import com.mapit.sup.trade.entity.Order;
 import com.mapit.sup.trade.entity.OrderItem;
+import com.mapit.sup.trade.order.entity.OrderItemCancellation;
+import com.mapit.sup.trade.repository.OrderItemCancellationRepository;
 import com.mapit.sup.trade.repository.WarehouseRepository;
 import com.mapit.sup.trade.service.OrderService;
 
@@ -47,6 +56,9 @@ public class OrderController {
 	public OrderController(OrderService orderService) {
 		this.orderService = orderService;
 	}
+	
+	@Autowired
+	private OrderItemCancellationRepository orderItemCancellationRepository;
 //
 //	@PostMapping
 //	public OrderResponseDTO placeOrder(@RequestBody OrderRequestDTO request) {
@@ -225,7 +237,59 @@ public class OrderController {
 
 		        Map<Long, Order> groupedOrders = new LinkedHashMap<>();
 
+//		        for (OrderItem item : paginatedItems) {
+//
+//		            Order originalOrder = item.getOrder();
+//
+//		            if (!groupedOrders.containsKey(originalOrder.getOrderId())) {
+//
+//		                Order newOrder = new Order();
+//		                BeanUtils.copyProperties(originalOrder, newOrder);
+//		                newOrder.setItems(new ArrayList<>());
+//
+//		                groupedOrders.put(originalOrder.getOrderId(), newOrder);
+//		            }
+//
+//		            groupedOrders.get(originalOrder.getOrderId())
+//		                         .getItems()
+//		                         .add(item);
+//		        }
 		        for (OrderItem item : paginatedItems) {
+
+		            // =========================
+		            // Cancellation Reason Logic
+		            // =========================
+		            if (item.getItemStatus() != null
+		                    && item.getItemStatus().getStatusId() == 9) {//9 ->cancelled
+
+		                Optional<OrderItemCancellation> optionalCancellation =
+		                        orderItemCancellationRepository
+		                                .findByOrderItem_OrderItemId(item.getOrderItemId());
+
+		                if (optionalCancellation.isPresent()) {
+
+		                    OrderItemCancellation cancellation =
+		                            optionalCancellation.get();
+
+		                    if (cancellation.getCancellationReasonMaster() != null) {
+
+		                        CancellationReason reason =
+		                                cancellation.getCancellationReasonMaster();
+
+		                        // If reason = Other
+		                        if (Boolean.TRUE.equals(reason.getIsOther())) {
+
+		                            item.setCancellationReasonText(
+		                                    cancellation.getOtherReasonText());
+
+		                        } else {
+
+		                            item.setCancellationReasonText(
+		                                    reason.getReasonText());
+		                        }
+		                    }
+		                }
+		            }
 
 		            Order originalOrder = item.getOrder();
 
@@ -239,10 +303,9 @@ public class OrderController {
 		            }
 
 		            groupedOrders.get(originalOrder.getOrderId())
-		                         .getItems()
-		                         .add(item);
+		                    .getItems()
+		                    .add(item);
 		        }
-
 
 
 

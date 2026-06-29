@@ -1,13 +1,10 @@
 package com.mapit.sup.service;
 
-import jakarta.servlet.http.HttpServletRequest;
-
 import com.mapit.sup.bean.BucketSchoolShgMapping;
 import com.mapit.sup.bean.ProfileBean;
-import com.mapit.sup.bean.SchoolMasterBean;
 import com.mapit.sup.bean.SrlmShgBean;
-import com.mapit.sup.bean.SulmShgBean;
-import com.mapit.sup.bean.WCDShgBean;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 public interface BucketSchoolShgMappingService {
 	

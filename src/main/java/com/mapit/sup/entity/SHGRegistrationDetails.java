@@ -2,7 +2,6 @@ package com.mapit.sup.entity;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
-import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -86,7 +85,7 @@ public class SHGRegistrationDetails implements Serializable {
 	    private String approvedByStateUserId;
 
 	    @Column(name = "created_date", length = 45)
-	    private String createdDate;
+	    private Timestamp createdDate;
 
 	    @Column(name = "created_by", length = 45)
 	    private String createdBy;
@@ -326,15 +325,15 @@ public class SHGRegistrationDetails implements Serializable {
 	        this.approvedByStateUserId = approvedByStateUserId;
 	    }
 
-	    public String getCreatedDate() {
-	        return createdDate;
-	    }
+	    public Timestamp getCreatedDate() {
+			return createdDate;
+		}
 
-	    public void setCreatedDate(String createdDate) {
-	        this.createdDate = createdDate;
-	    }
+		public void setCreatedDate(Timestamp createdDate) {
+			this.createdDate = createdDate;
+		}
 
-	    public String getCreatedBy() {
+		public String getCreatedBy() {
 	        return createdBy;
 	    }
 

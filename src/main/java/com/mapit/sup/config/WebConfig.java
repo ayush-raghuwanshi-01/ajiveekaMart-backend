@@ -31,6 +31,9 @@ public class WebConfig implements WebMvcConfigurer {
     
     @Value("${document.upload.categoryImages}")
     private String categoryImagePath;
+    
+    @Value("${service.document.base-dir}")
+    private String serviceDocumentBaseDir;
 
     @PostConstruct
     public void init() {
@@ -120,7 +123,12 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addResourceHandler("/images/inventory/**")
         .addResourceLocations("file:" + inventoryImageBaseDir + "/");
         
-        
+        registry.addResourceHandler(
+                "/service-documents/**")
+                .addResourceLocations(
+                        "file:" +
+                        serviceDocumentBaseDir +
+                        "/");
      
     }
 

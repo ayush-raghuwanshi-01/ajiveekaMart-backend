@@ -3,36 +3,25 @@ package com.mapit.sup.service;
 import java.util.List;
 import java.util.Map;
 
-import jakarta.servlet.http.HttpServletRequest;
-
-import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.userdetails.User;
 
 import com.mapit.sup.bean.DemographyBean;
 import com.mapit.sup.bean.IndexData;
-import com.mapit.sup.bean.InitiateDraftOrderFileBean;
-import com.mapit.sup.bean.MstColorBean;
 import com.mapit.sup.bean.OfficeBean;
-import com.mapit.sup.bean.OrderDetailsTestBean;
 import com.mapit.sup.bean.ProfileBean;
 import com.mapit.sup.bean.RoleBean;
-import com.mapit.sup.bean.SBIFileMasterBean;
 import com.mapit.sup.bean.SRLMBankDetailsBean;
-import com.mapit.sup.bean.SULMBankBranchDetailsBean;
-import com.mapit.sup.bean.SULMBankMasterBean;
-import com.mapit.sup.bean.SchoolSessionMasterConfigBean;
 import com.mapit.sup.bean.SchoolSessionMasterMshikshaBean;
-import com.mapit.sup.bean.SchoolUniformColorBean;
 import com.mapit.sup.bean.WcdBankBean;
-import com.mapit.sup.entity.Role;
 import com.mapit.sup.entity.Users;
 import com.mapit.sup.exception.SUPBusinessException;
 import com.mapit.sup.json.DemoGraphyJson;
-import com.mapit.sup.repository.RoleRepository;
 import com.mapit.sup.trade.bean.ActivityCategoryBean;
 import com.mapit.sup.trade.bean.ActivityListBean;
 import com.mapit.sup.trade.bean.ActivitySubCategorybean;
 import com.mapit.sup.trade.bean.CustomerBean;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 public interface CommonService {
 

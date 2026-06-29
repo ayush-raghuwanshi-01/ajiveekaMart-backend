@@ -2,7 +2,6 @@ package com.mapit.sup.json;
 
 import java.util.List;
 
-import com.mapit.sup.bean.CancelledOrderResponseBean;
 import com.mapit.sup.bean.CancelledOrderResponseBean1;
 
 public class CancelledOrderJson1 {

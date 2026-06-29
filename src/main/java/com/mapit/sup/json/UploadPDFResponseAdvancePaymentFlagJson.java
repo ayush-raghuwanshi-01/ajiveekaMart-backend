@@ -2,7 +2,6 @@ package com.mapit.sup.json;
 
 import java.util.List;
 
-import com.mapit.sup.bean.SchoolUniformOrderBean;
 import com.mapit.sup.bean.UploadPDFResponseAdvancePaymentFlagBean;
 
 public class UploadPDFResponseAdvancePaymentFlagJson {

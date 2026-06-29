@@ -8,7 +8,6 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.stereotype.Service;
 
 import com.mapit.sup.bean.DemographyBean;
@@ -19,7 +18,6 @@ import com.mapit.sup.custom.CommonData;
 import com.mapit.sup.entity.DepartmentFeature;
 import com.mapit.sup.entity.DepartmentSubroleFeatureMapping;
 import com.mapit.sup.entity.DepartmentSubroleMapping;
-import com.mapit.sup.entity.SubDepartment;
 import com.mapit.sup.entity.UserDepartment;
 import com.mapit.sup.entity.Users;
 import com.mapit.sup.repository.DepartmentFeatureRepository;

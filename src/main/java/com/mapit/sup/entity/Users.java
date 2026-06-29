@@ -4,6 +4,8 @@ import java.io.Serializable;
 import java.util.Date;
 import java.util.Set;
 
+import org.springframework.data.annotation.LastModifiedDate;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,10 +16,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
-
-import org.springframework.data.annotation.LastModifiedDate;
 
 @Entity
 @Table(name = "USERS")
@@ -55,7 +53,6 @@ public class Users extends Auditable implements Serializable {
 
 	@Column(name = "token_generated_on")
 	@LastModifiedDate
-	@Temporal(TemporalType.TIMESTAMP)
 	private Date tokenGeneratedOn;
 
 	@ManyToMany(cascade = CascadeType.ALL)

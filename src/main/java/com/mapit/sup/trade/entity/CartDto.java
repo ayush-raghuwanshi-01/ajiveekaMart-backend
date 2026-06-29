@@ -2,8 +2,6 @@ package com.mapit.sup.trade.entity;
 
 import java.util.Date;
 
-import jakarta.persistence.Column;
-
 public class CartDto {
 
 	private Long id;

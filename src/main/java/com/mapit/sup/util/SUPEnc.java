@@ -38,13 +38,13 @@ public class SUPEnc {
 	    return decodeId;
 	}
 	
-	public static void main(String args[])
-	{
-		
-		System.out.println(decodeDiscussionId("䋂䋆"));
-	
-		
-		System.out.println(encodeDiscussionId(1));
-	}
+//	public static void main(String args[])
+//	{
+//		
+//		System.out.println(decodeDiscussionId("䋂䋆"));
+//	
+//		
+//		System.out.println(encodeDiscussionId(1));
+//	}
 
 }

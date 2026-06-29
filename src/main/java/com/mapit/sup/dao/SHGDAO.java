@@ -11,8 +11,6 @@ import com.mapit.sup.bean.ShgMasterRegistrationDetailsBean;
 import com.mapit.sup.bean.SrlmFpoBean;
 import com.mapit.sup.bean.SrlmPgBean;
 import com.mapit.sup.bean.SrlmShgBean;
-import com.mapit.sup.bean.SulmShgBean;
-import com.mapit.sup.bean.WCDShgBean;
 
 
 public interface SHGDAO {

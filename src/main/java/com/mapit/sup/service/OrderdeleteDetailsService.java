@@ -1,9 +1,8 @@
 package com.mapit.sup.service;
 
-import jakarta.servlet.http.HttpServletRequest;
-
-import com.mapit.sup.bean.OrderIdDetailBean;
 import com.mapit.sup.entity.OrderDeleteDetails;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 public interface OrderdeleteDetailsService {
 	

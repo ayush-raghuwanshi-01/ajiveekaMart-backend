@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -31,7 +30,6 @@ import com.mapit.sup.trade.dto.InventoryDTO;
 import com.mapit.sup.trade.dto.InventoryHistoryDTO;
 import com.mapit.sup.trade.dto.InventoryListRowDTO;
 import com.mapit.sup.trade.dto.WarehouseDTO;
-import com.mapit.sup.trade.entity.Inventory;
 import com.mapit.sup.trade.repository.WarehouseRepository;
 import com.mapit.sup.trade.service.InventoryService;
 import com.mapit.sup.trade.service.WarehouseService;

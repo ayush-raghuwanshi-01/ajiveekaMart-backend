@@ -1,19 +1,17 @@
 package com.mapit.sup.trade.repository;
 
-import com.mapit.sup.trade.dto.ShgRegistrationReportDTO;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 
-
-import java.util.List;
+import com.mapit.sup.trade.dto.ShgRegistrationReportDTO;
 
 @Repository
 public class ShgRegistrationReportRepository {

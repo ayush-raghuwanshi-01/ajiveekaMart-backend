@@ -1,7 +1,5 @@
 package com.mapit.sup.trade.dto;
 
-import java.util.List;
-
 public class ReceiptRequestDto {
 
     //private Long id;

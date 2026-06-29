@@ -514,7 +514,7 @@ public class DashBordServiceImpl implements DashBordService {
 			} else {
 				compQuery += SUPUtil.demoGraphyQuery(parentDemography);
 			}
-			Map<String, String> schoolDataTotal = new LinkedHashMap();
+			Map<String, String> schoolDataTotal = new LinkedHashMap<>();
 			Map<String, String> sulmDataTotal = null;
 			Map<String, String> srlmDataTotal = null;
 			Map<String, String> wcdDataTotal = null;

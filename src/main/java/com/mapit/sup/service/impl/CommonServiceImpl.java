@@ -102,7 +102,6 @@ import com.mapit.sup.trade.bean.CustomerBean;
 import com.mapit.sup.trade.entity.ActivityCategory;
 import com.mapit.sup.trade.entity.ActivityListEntity;
 import com.mapit.sup.trade.entity.ActivitySubCategory;
-import com.mapit.sup.trade.entity.Customer;
 import com.mapit.sup.trade.entity.ProductSupplierMapping;
 import com.mapit.sup.trade.enums.WhatsappEvent;
 import com.mapit.sup.trade.repository.ActivityCategoryRepository;

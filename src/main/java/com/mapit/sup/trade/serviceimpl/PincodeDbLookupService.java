@@ -52,6 +52,7 @@ public class PincodeDbLookupService {
         res.setMessage("Pincode data found");
         res.setState(first.getStateName());
         res.setDistrict(first.getDistrict());
+        res.setDistrictId(first.getDistrictId());
 
         // City not available in table => null
         res.setCity(null);

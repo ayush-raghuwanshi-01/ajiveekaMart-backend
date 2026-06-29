@@ -21,6 +21,7 @@ public class ChangePasswordController {
 	
 	@PostMapping("/changepassword")
 	public ResponseEntity<?> changePassword(@RequestBody ChangePasswordRequest request) {
+
 		System.out.println("******************");
 		boolean success = userService.changePassword(Long.valueOf(request.getUserId()), request.getOldPassword(),
 				request.getNewPassword());

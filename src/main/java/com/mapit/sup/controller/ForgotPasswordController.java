@@ -71,7 +71,12 @@ public class ForgotPasswordController {
 			return ResponseEntity.badRequest().body(response);
 		}
 
-	    userService.resetPassword(forgotPasswordBean.getMobileNumber(),otp);
+	    //userService.resetPassword(forgotPasswordBean.getMobileNumber(),otp);
+		userService.resetPassword(
+			    forgotPasswordBean.getUserId(),
+			    forgotPasswordBean.getMobileNumber(),
+			    otp
+			);
 		response.put("status", true);// "SUCCESS");
 //		response.put("message", "OTP sent successfully to your mobile number!");
 		response.put("message", "Your password has been reset successfully as OTP!");

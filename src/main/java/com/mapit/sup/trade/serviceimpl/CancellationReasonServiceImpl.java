@@ -24,7 +24,7 @@ public class CancellationReasonServiceImpl implements CancellationReasonService 
 
      // Map the entity to DTO
      return reasons.stream()
-             .map(reason -> new CancellationReasonDTO(reason.getReasonId(), reason.getReasonText(),reason.getIsActive(),reason.getIsOther()))
+             .map(reason -> new CancellationReasonDTO(reason.getReasonId(), reason.getReasonText(),reason.getIsOther(),reason.getIsActive()))
              .collect(Collectors.toList());
  }
 }

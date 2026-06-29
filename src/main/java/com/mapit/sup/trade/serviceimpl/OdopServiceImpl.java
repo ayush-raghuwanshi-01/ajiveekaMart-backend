@@ -117,27 +117,71 @@ public class OdopServiceImpl implements OdopService {
 	private void saveImage(MultipartFile file, String district, String type, Consumer<String> dbSetter)
 			throws IOException {
 
-		if (file == null || file.isEmpty())
-			return;
+		logger.info("===== SAVE IMAGE START =====");
 
-		String originalFileName = file.getOriginalFilename();
-		String timestamp = String.valueOf(System.currentTimeMillis());
+		try {
 
-//  unique file name 
-		String fileName = timestamp + "_" + originalFileName;
+			if (file == null) {
+				logger.warn("File is NULL");
+				return;
+			}
 
-// folder create
-		java.nio.file.Path dirPath = Paths.get(basePath, district, type);
-		Files.createDirectories(dirPath);//FIXME check and uncommnet
-		logger.info("dir path: " + dirPath);
+			if (file.isEmpty()) {
+				logger.warn("File is EMPTY");
+				return;
+			}
 
-//  file save with unique name
-		java.nio.file.Path filePath = dirPath.resolve(fileName);
-		logger.info("file name: " + filePath.getFileName());
-		Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+			logger.info("Original File Name : {}", file.getOriginalFilename());
+			logger.info("File Size          : {}", file.getSize());
+			logger.info("District           : {}", district);
+			logger.info("Type               : {}", type);
+			logger.info("Base Path          : {}", basePath);
 
-//  DB save  
-		dbSetter.accept(fileName);
+			String originalFileName = file.getOriginalFilename();
+			String timestamp = String.valueOf(System.currentTimeMillis());
+
+			// unique file name
+			String fileName = timestamp + "_" + originalFileName;
+
+			logger.info("Generated File Name : {}", fileName);
+
+			// folder create
+			java.nio.file.Path dirPath = Paths.get(basePath, district, type);
+
+			logger.info("Directory Path : {}", dirPath.toAbsolutePath());
+
+			Files.createDirectories(dirPath);
+
+			logger.info("Directory created/already exists");
+
+			// file save with unique name
+			java.nio.file.Path filePath = dirPath.resolve(fileName);
+
+			logger.info("Final File Path : {}", filePath.toAbsolutePath());
+
+			Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+
+			logger.info("File copied successfully");
+
+			logger.info("File Exists After Save : {}", Files.exists(filePath));
+
+			// DB save
+			dbSetter.accept(fileName);
+
+			logger.info("File name saved in DB");
+
+			logger.info("===== SAVE IMAGE END =====");
+
+		} catch (Exception e) {
+
+			logger.error("===== SAVE IMAGE FAILED =====");
+			logger.error("Error Message : {}", e.getMessage(), e);
+			logger.error("District      : {}", district);
+			logger.error("Type          : {}", type);
+			logger.error("Base Path     : {}", basePath);
+
+			throw e;
+		}
 	}
 
 }

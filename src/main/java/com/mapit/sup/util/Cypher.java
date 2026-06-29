@@ -27,22 +27,22 @@ public class Cypher {
         return decrypted;
     }
     
-    
-    public static void main(String[] args) 
-    { 
-        String s = "20-21-24"; 
-        String encrypted; 
-        String decrypted; 
-
-        // Encryption of String 
-        encrypted = encryptor(s); 
-        encrypted = StringUtils.replaceChars(encrypted, "/", "-");
-        System.out.print(encrypted +"\n"); 
-
-        // Decryption of String 
-        encrypted = StringUtils.replaceChars(encrypted, "-", "/");
-        decrypted = decryptor(encrypted); 
-        System.out.print(decrypted); 
-    } 
+//    
+//    public static void main(String[] args) 
+//    { 
+//        String s = "20-21-24"; 
+//        String encrypted; 
+//        String decrypted; 
+//
+//        // Encryption of String 
+//        encrypted = encryptor(s); 
+//        encrypted = StringUtils.replaceChars(encrypted, "/", "-");
+//        System.out.print(encrypted +"\n"); 
+//
+//        // Decryption of String 
+//        encrypted = StringUtils.replaceChars(encrypted, "-", "/");
+//        decrypted = decryptor(encrypted); 
+//        System.out.print(decrypted); 
+//    } 
 
 }

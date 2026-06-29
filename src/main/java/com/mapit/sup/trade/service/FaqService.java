@@ -1,7 +1,6 @@
 package com.mapit.sup.trade.service;
 
 import java.util.List;
-import java.util.Map;
 
 import com.mapit.sup.trade.dto.FaqRequestDTO;
 import com.mapit.sup.trade.entity.Faq_master;

@@ -1,6 +1,5 @@
 package com.mapit.sup.trade.service;
 
-import java.security.Principal;
 import java.util.List;
 
 import com.mapit.sup.trade.dto.ApiPage;

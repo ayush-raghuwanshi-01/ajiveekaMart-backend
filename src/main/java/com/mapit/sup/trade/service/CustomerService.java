@@ -1,12 +1,7 @@
 package com.mapit.sup.trade.service;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-
-import jakarta.servlet.http.HttpServletRequest;
-
-import com.mapit.sup.trade.entity.Customer;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -15,6 +10,9 @@ import com.mapit.sup.bean.ProfileBean;
 import com.mapit.sup.bean.ResponseObject;
 import com.mapit.sup.trade.bean.CustomerBean;
 import com.mapit.sup.trade.dto.OrderCustomerReportDTO;
+import com.mapit.sup.trade.entity.Customer;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 
 public interface CustomerService {

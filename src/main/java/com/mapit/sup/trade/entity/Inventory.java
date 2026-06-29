@@ -1,6 +1,8 @@
 package com.mapit.sup.trade.entity;
 
-import java.util.Date;
+import java.io.Serializable;
+
+import com.mapit.sup.entity.Auditable;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,13 +13,16 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
 
 @Entity
 @Table(name = "tbl_inventory")
-public class Inventory {
+public class Inventory extends Auditable implements Serializable {
 	
+	/**
+	 * 
+	 */
+	private static final long serialVersionUID = 1L;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -94,16 +99,16 @@ public class Inventory {
 	@Column(name = "created_by", length = 255)
 	private String createdBy;
 
-	@Temporal(TemporalType.TIMESTAMP)
-	@Column(name = "created_date", nullable = false)
-	private Date createdDate;
+//	@Temporal(TemporalType.TIMESTAMP)
+//	@Column(name = "created_date", nullable = false)
+//	private Date createdDate;
 
 	@Column(name = "modified_by", length = 255)
 	private String modifiedBy;
 
-	@Temporal(TemporalType.TIMESTAMP)
-	@Column(name = "modified_date")
-	private Date modifiedDate;
+//	@Temporal(TemporalType.TIMESTAMP)
+//	@Column(name = "modified_date")
+//	private Date modifiedDate;
 	
 	@Column(name = "image_url_1")
 	private String imageUrl1;
@@ -411,13 +416,13 @@ public class Inventory {
 		this.createdBy = createdBy;
 	}
 
-	public Date getCreatedDate() {
-		return createdDate;
-	}
-
-	public void setCreatedDate(Date createdDate) {
-		this.createdDate = createdDate;
-	}
+//	public Date getCreatedDate() {
+//		return createdDate;
+//	}
+//
+//	public void setCreatedDate(Date createdDate) {
+//		this.createdDate = createdDate;
+//	}
 
 	public String getModifiedBy() {
 		return modifiedBy;
@@ -427,13 +432,13 @@ public class Inventory {
 		this.modifiedBy = modifiedBy;
 	}
 
-	public Date getModifiedDate() {
-		return modifiedDate;
-	}
-
-	public void setModifiedDate(Date modifiedDate) {
-		this.modifiedDate = modifiedDate;
-	}
+//	public Date getModifiedDate() {
+//		return modifiedDate;
+//	}
+//
+//	public void setModifiedDate(Date modifiedDate) {
+//		this.modifiedDate = modifiedDate;
+//	}
 
 	public String getImageUrl1() {
 		return imageUrl1;
@@ -485,8 +490,7 @@ public class Inventory {
 				+ ", mrp=" + mrp + ", msp=" + msp + ", salePrice=" + salePrice + ", discountPercent=" + discountPercent
 				+ ", quantityTotal=" + quantityTotal + ", minQuantity=" + minQuantity + ",maxQuantity=" + maxQuantity + ", quantityReserved=" + quantityReserved + ", quantityAvailable="
 				+ quantityAvailable + ", isEnabled=" + isEnabled + ", isOutOfStock=" + isOutOfStock + ", createdBy="
-				+ createdBy + ", createdDate=" + createdDate + ", modifiedBy=" + modifiedBy + ", modifiedDate="
-				+ modifiedDate + ", imageUrl1=" + imageUrl1 + ", imageUrl2=" + imageUrl2 + ", imageUrl3=" + imageUrl3
+				+ createdBy  + ", modifiedBy=" + modifiedBy  + ", imageUrl1=" + imageUrl1 + ", imageUrl2=" + imageUrl2 + ", imageUrl3=" + imageUrl3
 				+ ", imageUrl4=" + imageUrl4 + ", imageUrl5=" + imageUrl5 + "]";
 	}
 	

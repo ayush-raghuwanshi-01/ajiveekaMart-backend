@@ -3,7 +3,6 @@ package com.mapit.sup.dao.impl;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +20,6 @@ import org.springframework.stereotype.Repository;
 
 import com.mapit.sup.bean.DemographyBean;
 import com.mapit.sup.bean.DemographyDepartmentHierarchyBean;
-import com.mapit.sup.bean.LocationBean;
 import com.mapit.sup.bean.OfficeBean;
 import com.mapit.sup.bean.ProfileBean;
 import com.mapit.sup.bean.SubDepartmentBean;
@@ -200,11 +198,12 @@ public class CommonDAOImpl implements CommonDAO {
 				.get(userProfileBean.getOffice().getDemography().getDemoGraphyId());
 		compQuery += SUPUtil.demoGraphyQuery(parentDemography);
 
-		String searchBoxVal = requestMap.get("searchBoxVal".trim());
-		if (searchBoxVal != null && !searchBoxVal.equals("")) {
-			compQuery += " AND usr.name like  '%" + searchBoxVal.trim() + "%' ";
-		}
+		String searchBoxVal = requestMap.get("searchBoxVal");
 
+		if (searchBoxVal != null && !searchBoxVal.trim().isEmpty()) {
+		    compQuery += " AND usr.username LIKE '%" 
+		            + searchBoxVal.trim() + "%' ";
+		}
 		String status = requestMap.get("status".trim());
 		if (status != null && !status.equals("")) {
 			compQuery += " AND  usr.status ='" + status + "' ";
@@ -403,9 +402,13 @@ public class CommonDAOImpl implements CommonDAO {
 				.get(userProfileBean.getOffice().getDemography().getDemoGraphyId());
 		compQuery += SUPUtil.demoGraphyQuery(parentDemography);
 
-		String searchBoxVal = requestMap.get("searchBoxVal".trim());
-		if (searchBoxVal != null && !searchBoxVal.equals("")) {
-			compQuery += " AND usr.name like  '%" + searchBoxVal.trim() + "%' ";
+		String searchBoxVal = requestMap.get("searchBoxVal");
+		
+	
+		if (searchBoxVal != null && !searchBoxVal.trim().isEmpty()) {
+
+		    compQuery += " AND usr.username LIKE '%"
+		            + searchBoxVal.trim() + "%' ";
 		}
 
 		String status = requestMap.get("status".trim());
@@ -460,6 +463,7 @@ public class CommonDAOImpl implements CommonDAO {
 		logger.debug("Fetch Department User SQL- " + sql);
 
 		List<UserDepartment> list = new ArrayList<UserDepartment>();
+		
 		try {
 			SqlRowSet rowSet = jdbcTemplate.queryForRowSet(sql,
 					new Object[] { userProfileBean.getOffice().getSubDepartment().getSubDepartmentId(), offset, size });
@@ -479,6 +483,8 @@ public class CommonDAOImpl implements CommonDAO {
 				// UserDepartmentBean
 				// bean=convertService.convertUserDepartmentEntityToBean(userDepartment);
 				list.add(userDepartment);
+				
+				
 			}
 		} catch (Exception e) {
 			e.printStackTrace();

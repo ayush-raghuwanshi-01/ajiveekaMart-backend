@@ -4,14 +4,11 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Map;
 
-import jakarta.servlet.http.HttpServletRequest;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,13 +29,15 @@ import com.mapit.sup.service.UniformOrderCancellationDataService;
 import com.mapit.sup.service.UniformOrderCancelledDataStatusService;
 import com.mapit.sup.service.UploadPDFResponseAdvancePaymentFlagService;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 @RestController
 @RequestMapping("/unmappedorder")
 @CrossOrigin(origins = "*", maxAge = 3600)
 public class OrderDeleteDetailsController {
 
 	public static final Logger logger = LoggerFactory.getLogger(CommonController.class);
-	private User user;
+//	private User user;
 
 	@Autowired
 	UniformOrderCancellationDataService uniformOrderCancellationDataService;

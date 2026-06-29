@@ -10,8 +10,18 @@ public class PincodeLookupResponse {
 	private String state;
 	private String district;
 	private String city;
+	private Integer districtId;
 
 	private List<PostOfficeDto> postOffices = new ArrayList<>();
+
+	
+	public Integer getDistrictId() {
+		return districtId;
+	}
+
+	public void setDistrictId(Integer districtId) {
+		this.districtId = districtId;
+	}
 
 	public String getStatus() {
 		return status;

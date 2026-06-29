@@ -1,10 +1,27 @@
 package com.mapit.sup.trade.mapper;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.mapit.sup.trade.dto.InventoryDTO;
 import com.mapit.sup.trade.entity.Inventory;
+import com.mapit.sup.trade.serviceimpl.InventoryServiceImpl;
 
 public class InventoryMapper {
+	
+	public static final Logger logger = LoggerFactory.getLogger(InventoryMapper.class);
+
 	public static InventoryDTO toDTO(Inventory e) {
+		
+		  logger.info("InventoryMapper started for inventory id={}", e.getId());
+
+		    if (e.getFinancialYear() == null) {
+		        logger.error("Financial Year is NULL for inventory id={}", e.getId());
+		    } else {
+		        logger.info("Financial Year ID={}", e.getFinancialYear().getId());
+		    } 
+		    
+		    
 		InventoryDTO d = new InventoryDTO();
 		d.id = e.getId();
 		d.warehouseId = e.getWarehouseId();

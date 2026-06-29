@@ -3,14 +3,15 @@ package com.mapit.sup.trade.service;
 import java.util.List;
 import java.util.Map;
 
-import jakarta.servlet.http.HttpServletRequest;
-
 import org.springframework.data.domain.Pageable;
 
 import com.mapit.sup.bean.ProfileBean;
 import com.mapit.sup.bean.ResponseObject;
 import com.mapit.sup.bean.SrlmSHGMemberBean;
 import com.mapit.sup.json.ResponseDataTableJson;
+import com.mapit.sup.srlmOnWheels.dto.ApprovalRequestDto;
+import com.mapit.sup.srlmOnWheels.dto.ServiceApprovalRequestDTO;
+import com.mapit.sup.srlmOnWheels.dto.ServiceProviderDTO;
 import com.mapit.sup.trade.bean.ActivityListBean;
 import com.mapit.sup.trade.bean.ListBean;
 import com.mapit.sup.trade.bean.ProductMappingBean;
@@ -18,6 +19,8 @@ import com.mapit.sup.trade.bean.ProductSHGMemberMappingBean;
 import com.mapit.sup.trade.bean.ProductSupplierMappingBean;
 import com.mapit.sup.trade.bean.RequirementBean;
 import com.mapit.sup.trade.bean.ShgSrlmMemberActivityBean;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 public interface MpMartService {
 
@@ -51,5 +54,20 @@ public interface MpMartService {
 	int getMySHGProductListCount(Pageable pageable, ProfileBean userProfileBean, Map<String, String> requestMap);
 	
 	Long checkIfProductExist(ProductMappingBean pb);
+	public List<ServiceProviderDTO> getServiceProviderList(
+	        Pageable pageable,
+	        String search);
 
+	public int getServiceProviderCount(
+	        String search);
+	public ResponseObject updateServiceProviderApproval(
+	        ApprovalRequestDto req);
+	
+	Map<String,Object> fetchApprovedServices(
+	        String searchBoxVal,
+	        Integer iDisplayStart,
+	        Integer iDisplayLength);
+	
+	void updateServiceApproval(
+	        ServiceApprovalRequestDTO request);
 }

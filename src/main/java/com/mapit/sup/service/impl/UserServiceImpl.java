@@ -1,17 +1,22 @@
 package com.mapit.sup.service.impl;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.hc.core5.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -20,11 +25,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.mapit.sup.bean.ChangePasswordBean;
 import com.mapit.sup.bean.UserBean;
 import com.mapit.sup.constants.Constants;
+import com.mapit.sup.dto.ForgotPasswordOtpRequestDto;
+import com.mapit.sup.dto.UserRoleResponseDto;
 import com.mapit.sup.entity.Role;
 import com.mapit.sup.entity.Users;
 import com.mapit.sup.exception.SUPBusinessException;
 import com.mapit.sup.repository.RoleRepository;
 import com.mapit.sup.repository.UserRepository;
+import com.mapit.sup.service.CommonService;
 import com.mapit.sup.service.NotificationService;
 import com.mapit.sup.service.UserService;
 import com.mapit.sup.trade.dto.DistrictActiveUserStats;
@@ -61,6 +69,8 @@ public class UserServiceImpl implements UserService {
 	@Autowired
 	private SendWhatsappMessageNotifications sendWhatsappMessageNotifications;
 	
+    @Autowired
+    private CommonService commonService;
 	
 	@Override
 	public Users findByUserName(String userName) {
@@ -141,6 +151,68 @@ public class UserServiceImpl implements UserService {
 		} catch (Exception e) {
 			logger.error("An exception occurred.", e);
 		}
+	}
+	
+	@Override
+	public void resetPassword(
+	        Long userId,
+	        String mobileNumber,
+	        String otp)
+	        throws SUPBusinessException {
+
+	    logger.info("resetPassword method");
+
+	    try {
+
+	        Users userEntity =
+	                userRepository.findById(userId)
+	                        .orElse(null);
+
+	        if (userEntity == null) {
+	            throw new SUPBusinessException(
+	                    "User not found"
+	            );
+	        }
+
+	        // SECURITY CHECK
+	        if (!mobileNumber.equals(userEntity.getMobileNo())) {
+
+	            throw new SUPBusinessException(
+	                    "Selected user does not belong to this mobile number"
+	            );
+	        }
+
+	        String password = otp;
+
+	        PasswordEncoder passwordEncoder =
+	                new BCryptPasswordEncoder();
+
+	        String encodedPassword =
+	                passwordEncoder.encode(
+	                        SHAHashingUtil.encryptPassword(password)
+	                );
+
+	        userEntity.setPassword(encodedPassword);
+
+	        userEntity.setVerificationRandomString(password);
+
+	        userRepository.save(userEntity);
+
+	        notificationService.sendPasswordResetNotification(
+	                userEntity.getEmailId(),
+	                userEntity.getMobileNo(),
+	                password,
+	                userEntity.getUsername()
+	        );
+
+	    } catch (Exception e) {
+
+	        logger.error("An exception occurred.", e);
+
+	        throw new SUPBusinessException(
+	                "Unable to reset password"
+	        );
+	    }
 	}
 	//**************************************************************************
 
@@ -315,6 +387,7 @@ public class UserServiceImpl implements UserService {
 	}
 
 	@Override
+	@Transactional
 	public Users addServiceProvider(UserBean userBean) throws SUPBusinessException {
 		Users user = new Users();
 		try {
@@ -329,7 +402,7 @@ public class UserServiceImpl implements UserService {
 				Set<Role> roles = new HashSet<>();
 				roles.add(roleRepository.findById(Constants.ROLE_SERVICE_PROVIDER).get());
 				user.setRoles(roles);
-				user.setStatus(Constants.STATUS_ACTIVE);
+				user.setStatus(Constants.STATUS_INACTIVE);
 				user= userRepository.save(user);
 				//return user;
 			}
@@ -435,4 +508,271 @@ public class UserServiceImpl implements UserService {
 	}
 
 	
+
+
+	    @Override
+	    public ResponseEntity<Map<String, Object>> getUsersByMobile(String mobile) {
+
+	        Map<String, Object> response = new HashMap<>();
+
+	        try {
+
+	            // validation
+	            if (mobile == null || mobile.trim().isEmpty()) {
+	            	
+	            	 logger.error("Mobile number is required");
+	                response.put("status", false);
+	                response.put("message", "Mobile number is required");
+	                
+
+	                return ResponseEntity.badRequest().body(response);
+	            }
+
+	            // fetch users
+	            List<Users> users = userRepository.findAllByMobileNo(mobile);
+
+	            if (users == null || users.isEmpty()) {
+
+	                response.put("status", false);
+	                response.put("message", "No users found");
+	                logger.error("No users found");
+	                return ResponseEntity.status(HttpStatus.SC_NOT_FOUND).body(response);
+	            }
+
+	            // DTO list
+	            List<UserRoleResponseDto> userList = new ArrayList<>();
+
+	            for (Users u : users) {
+
+	                for (Role role : u.getRoles()) {
+
+	                    UserRoleResponseDto dto = new UserRoleResponseDto();
+
+	                    dto.setUserId(u.getId());
+	                    dto.setUsername(u.getUsername());
+	                    dto.setRole(role.getRoleName());
+	                    dto.setRoleCode(role.getRoleCode());
+
+	                    userList.add(dto);
+	                }
+	            }
+
+	            response.put("status", true);
+	            response.put("users", userList);
+	            logger.error("user fetched successfully ");
+
+	            return ResponseEntity.ok(response);
+
+	        } catch (Exception e) {
+
+	            e.printStackTrace();
+	            logger.error("Error in getUsersByMobile API", e);
+	            logger.error("message ->", e.getMessage());
+	            
+
+	          
+	          
+	            response.put("status", false);
+	            response.put("message", "Error fetching users");
+	            response.put("error",e.getMessage());
+	            response.put("error",e.getStackTrace());
+
+	            return ResponseEntity.status(HttpStatus.SC_INTERNAL_SERVER_ERROR).body(response);
+	        }
+	    }
+	    
+	  
+
+	
+
+	    @Override
+	    public ResponseEntity<Map<String, Object>> sendOtpForgotPassword(
+	            ForgotPasswordOtpRequestDto request) {
+
+	        Map<String, Object> response = new HashMap<>();
+
+	        try {
+
+	            // ---------------- VALIDATION ----------------
+
+	            if (request == null) {
+
+	                response.put("flag", false);
+	                response.put("message", "Invalid request");
+
+	                return ResponseEntity.badRequest().body(response);
+	            }
+
+	            String mobileNo = request.getMobile();
+	            String userId = request.getUserId();
+
+	            if (mobileNo == null || mobileNo.trim().isEmpty()) {
+
+	                response.put("flag", false);
+	                response.put("message", "Mobile number is required");
+
+	                return ResponseEntity.badRequest().body(response);
+	            }
+
+	            if (userId == null || userId.trim().isEmpty()) {
+
+	                response.put("flag", false);
+	                response.put("message", "User is required");
+
+	                return ResponseEntity.badRequest().body(response);
+	            }
+
+	            // ---------------- USER FETCH ----------------
+
+	            Long id = Long.parseLong(userId);
+
+	            Users user = userRepository.findById(id).orElse(null);
+
+	            if (user == null) {
+
+	                response.put("flag", false);
+	                response.put("message", "User not found");
+
+	                return ResponseEntity.ok(response);
+	            }
+
+	            // ---------------- SECURITY CHECK ----------------
+
+	            if (!mobileNo.equals(user.getMobileNo())) {
+
+	                response.put("flag", false);
+	                response.put("message",
+	                        "Selected user does not belong to this mobile number");
+
+	                return ResponseEntity.ok(response);
+	            }
+
+	            // ---------------- OTP SEND ----------------
+
+	            System.out.println("Forgot password OTP for mobile = " + mobileNo);
+	            System.out.println("Selected User = " + user.getUsername());
+
+	            String otp = commonService.generateAndSendOTPMobileNumber(mobileNo);
+
+	            response.put("flag", true);
+	            response.put("status", true);
+	            response.put("message", "OTP sent successfully");
+	            response.put("successMessage", "OTP sent successfully");
+
+	            // testing only
+	            response.put("otp", otp);
+
+	            response.put("userId", user.getId());
+	            response.put("username", user.getUsername());
+
+	            return ResponseEntity.ok(response);
+
+	        } catch (NumberFormatException e) {
+
+	            response.put("flag", false);
+	            response.put("message", "Invalid user id");
+
+	            return ResponseEntity.badRequest().body(response);
+
+	        } catch (Exception ex) {
+
+	            ex.printStackTrace();
+
+	            response.put("flag", false);
+	            response.put("status", false);
+	            response.put("message", "Internal server error");
+	            response.put("errorMessage", "Internal server error");
+
+	            return ResponseEntity.status(HttpStatus.SC_INTERNAL_SERVER_ERROR)
+	                    .body(response);
+	        }
+	    }
+	
+	    @Override
+	    public ResponseEntity<Map<String, Object>> generateOtpForLogin(Long userId) {
+
+	        Map<String, Object> response = new HashMap<>();
+
+	        try {
+
+	            // ---------------- VALIDATION ----------------
+
+	            if (userId == null) {
+
+	                response.put("status", false);
+	                response.put("message", "UserId is required");
+
+	                return ResponseEntity.badRequest().body(response);
+	            }
+
+	            // ---------------- USER FETCH ----------------
+
+	            Users user = userRepository.findById(userId).orElse(null);
+
+	            if (user == null) {
+
+	                response.put("status", false);
+	                response.put("message", "Invalid User");
+
+	                return ResponseEntity.status(HttpStatus.SC_NOT_FOUND)
+	                        .body(response);
+	            }
+
+	            // ---------------- MOBILE CHECK ----------------
+
+	            if (user.getMobileNo() == null
+	                    || user.getMobileNo().trim().isEmpty()) {
+
+	                response.put("status", false);
+	                response.put("message", "Mobile not found");
+
+	                return ResponseEntity.status(HttpStatus.SC_BAD_REQUEST)
+	                        .body(response);
+	            }
+
+	            // ---------------- OTP GENERATE ----------------
+
+	            String otp = commonService.generateAndSendOTPMobile(user);
+
+	            // ---------------- WHATSAPP SEND ----------------
+	            // optional fail-safe
+
+	            try {
+
+	                sendWhatsappMessageNotifications.sendWhatsappMessage(
+	                        WhatsappEvent.LOGIN_OTP,
+	                        "en",
+	                        user.getMobileNo(),
+	                        Arrays.asList(otp)
+	                );
+
+	            } catch (Exception e) {
+
+	                // ignore whatsapp failure
+	                e.printStackTrace();
+	            }
+
+	            // ---------------- SUCCESS RESPONSE ----------------
+
+	            response.put("status", true);
+	            response.put("message", "OTP sent successfully");
+	            response.put("userName", user.getUsername());
+	            response.put("userId", user.getId());
+
+	            // testing only
+	            response.put("otp", otp);
+
+	            return ResponseEntity.ok(response);
+
+	        } catch (Exception e) {
+
+	            e.printStackTrace();
+
+	            response.put("status", false);
+	            response.put("message", "Something went wrong");
+
+	            return ResponseEntity.status(HttpStatus.SC_INTERNAL_SERVER_ERROR)
+	                    .body(response);
+	        }
+	    }
 }

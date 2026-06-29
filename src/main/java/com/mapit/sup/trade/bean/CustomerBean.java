@@ -3,7 +3,6 @@ package com.mapit.sup.trade.bean;
 import java.util.Date;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.mapit.sup.entity.Demography;
 import com.mapit.sup.entity.Users;
 
 public class CustomerBean {

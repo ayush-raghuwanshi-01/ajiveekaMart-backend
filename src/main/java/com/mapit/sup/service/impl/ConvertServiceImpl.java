@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import com.mapit.sup.bean.*;
+import com.mapit.sup.entity.*;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,48 +17,16 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.stereotype.Service;
 
-import com.mapit.sup.bean.AuditableBean;
-import com.mapit.sup.bean.DemographyBean;
-import com.mapit.sup.bean.DemographyTypeBean;
-import com.mapit.sup.bean.DepartmentBean;
-import com.mapit.sup.bean.DesignationBean;
-import com.mapit.sup.bean.OfficeBean;
-import com.mapit.sup.bean.RoleBean;
-import com.mapit.sup.bean.SRLMBankDetailsBean;
-import com.mapit.sup.bean.SchoolOrderSizeDetailBean;
-import com.mapit.sup.bean.SchoolUniformOrderBean;
-import com.mapit.sup.bean.SrlmFpoBean;
-import com.mapit.sup.bean.SrlmPgBean;
-import com.mapit.sup.bean.SrlmSHGMemberBean;
-import com.mapit.sup.bean.SrlmShgBean;
-import com.mapit.sup.bean.SubDepartmentBean;
-import com.mapit.sup.bean.UserBean;
-import com.mapit.sup.bean.UserDepartmentBean;
 import com.mapit.sup.constants.Constants;
 import com.mapit.sup.controller.CommonController;
 import com.mapit.sup.custom.CommonData;
-import com.mapit.sup.entity.DemoGraphyType;
-import com.mapit.sup.entity.Demography;
-import com.mapit.sup.entity.Department;
-import com.mapit.sup.entity.Designation;
-import com.mapit.sup.entity.FPOMasterEntity;
 /*import com.mapit.sup.entity.InitiateDraftOrderFile;
 import com.mapit.sup.entity.MstColor; */
-import com.mapit.sup.entity.Office;
 /*import com.mapit.sup.entity.OrderConfiguration;
-*/import com.mapit.sup.entity.PGMasterEntity;
+*/
 /*import com.mapit.sup.entity.ProjectedAdvancePayment;
-*/import com.mapit.sup.entity.Role;
+*/
 /*import com.mapit.sup.entity.SBIFileMaster;*/
-import com.mapit.sup.entity.SRLMBankDetails;
-import com.mapit.sup.entity.SchoolOrderSizeDetail;
-import com.mapit.sup.entity.SchoolSessionMasterConfig;
-import com.mapit.sup.entity.SchoolUniformOrderDraft;
-import com.mapit.sup.entity.SrlmSHG;
-import com.mapit.sup.entity.SrlmShgMember;
-import com.mapit.sup.entity.SubDepartment;
-import com.mapit.sup.entity.UserDepartment;
-import com.mapit.sup.entity.Users;
 import com.mapit.sup.repository.DebitStatusMasterRepository;
 import com.mapit.sup.repository.DemographyTypeRepository;
 import com.mapit.sup.repository.DepartmentRepository;
@@ -621,7 +591,15 @@ public class ConvertServiceImpl implements ConvertService {
 		bean.setSubDepartmentBean(CommonData.getInstance().subDepartmentBean.get(bean.getSubDepartmentId()));
 
 		// bean.setBankCode(Long.parseLong(entity.getBankCode())); //
-		bean.setBranchCode(Long.parseLong(entity.getBankBranchCode()));
+		if (entity.getBankBranchCode() != null 
+		        && !entity.getBankBranchCode().trim().isEmpty()) {
+
+		    bean.setBranchCode(Long.parseLong(entity.getBankBranchCode()));
+
+		} else {
+
+		    bean.setBranchCode(null); // ya 0L
+		}
 
 		// try { // SRLMBankDetails sulmBankBranchDetails =
 		srlmBankDetailsRepository.findByBankCodeAndBranchCode(entity.getBankCode(), entity.getBankBranchCode()); //
@@ -678,6 +656,41 @@ public class ConvertServiceImpl implements ConvertService {
 		return bean;
 	}
 
+//	@Override 
+//	public SrlmSHGMemberBean srlmShgMemberEntityToBean(SrlmShgMember srlmShgMember, SrlmBankData srlmBankData , SULMBankBranchDetailsBean sulmBankBranchDetailsBean) {
+//
+//		SrlmSHGMemberBean bean =srlmShgMemberEntityToBean(srlmShgMember);
+//		bean.setBankName(srlmBankData.getBankName());
+//		bean.setBranchName(sulmBankBranchDetailsBean.getBranchName());
+//		bean.setIfscCode(sulmBankBranchDetailsBean.getIfsc_Code());
+//
+//		return bean;
+//	}
+	
+	
+	@Override
+	public SrlmSHGMemberBean srlmShgMemberEntityToBean(
+	        SrlmShgMember srlmShgMember,
+	        SrlmBankData srlmBankData,
+	        SULMBankBranchDetailsBean sulmBankBranchDetailsBean) {
+
+	    SrlmSHGMemberBean bean =
+	            srlmShgMemberEntityToBean(srlmShgMember);
+
+	    if (srlmBankData != null) {
+	        bean.setBankName(srlmBankData.getBankName());
+	    }
+
+	    if (sulmBankBranchDetailsBean != null) {
+	        bean.setBranchName(
+	                sulmBankBranchDetailsBean.getBranchName());
+
+	        bean.setIfscCode(
+	                sulmBankBranchDetailsBean.getIfsc_Code());
+	    }
+
+	    return bean;
+	}
 	/*
 	 * @Override public WcdSHGMemberBean wcdShgMemberEntityToBean(WcdSHGMember
 	 * entity) { WcdSHGMemberBean bean = new WcdSHGMemberBean();

@@ -2,8 +2,6 @@ package com.mapit.sup.response;
 
 import java.util.List;
 
-import com.mapit.sup.entity.UniformOrderCancelledDataStatus;
-
 public class Response {
 
 	private String code;

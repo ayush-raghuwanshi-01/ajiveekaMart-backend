@@ -397,7 +397,7 @@ public class InventoryServiceImpl implements InventoryService {
 			Pageable pageable = PageRequest.of(page, size, sort);
 
 			Page<Inventory> pg = filter(compQuery, districtId, blockId, categoryId, subCategoryId, pageable);
-
+			
 			// for avg. rating
 			List<Long> inventoryIds = pg.getContent().stream().map(Inventory::getId).collect(Collectors.toList());
 
@@ -487,13 +487,16 @@ public class InventoryServiceImpl implements InventoryService {
 						d.categoryName = c.get().getCategoryName();
 					}
 				}
-				
+				System.out.print("e-->"+e);
 				String imagePath = e.getImageUrl1();
-				// System.out.println("imagePath: "+ imagePath);
+				 System.out.println("imagePath: "+ imagePath);
 				d.sellingPrice = e.getSalePrice();
 				d.imagePath = imagePath != null ? imagePath : "images/products/" + "Product1.jpg";
 				d.inventoryId = e.getId();
 
+				logger.info("Inventory ID: {} | Raw imagePath from DB: {}", e.getId(), imagePath);
+				logger.info("Inventory ID: {} | Final imagePath set in DTO: {}", e.getId(), d.imagePath);
+				
 				d.supplierId = e.getSupplierId();
 
 				Object[] rating = ratingMap.get(e.getId());
@@ -524,123 +527,238 @@ public class InventoryServiceImpl implements InventoryService {
 		}
 	}
 
+	
 	@Override
 	public InventoryDTO get(Long id) {
 
-		Inventory inv = inventoryRepository.findById(id).orElse(null);
-		if (inv == null) {
-			throw new RuntimeException("Inventory not found: " + id);
-		}
+	    logger.info("========== START InventoryService.get ==========");
+	    logger.info("Fetching inventory details for inventoryId={}", id);
 
-		InventoryDTO dto = InventoryMapper.toDTO(inv);
-		Double discountedMSP = calculateDiscountedMSP(dto.getMsp(), dto.getDiscountPercent());
-		dto.setDiscountedMSP(discountedMSP);
+	    try {
 
-		// -------- Derived pricing for customer UI --------
-		Double mrp = dto.getMrp() == null ? 0d : dto.getMrp();
-		Double gstTotal = dto.getGstTotalAmount() == null ? 0d : dto.getGstTotalAmount();
-		Double discountAmount = dto.getDiscountAmount() == null ? 0d : dto.getDiscountAmount();
+	        Inventory inv = inventoryRepository.findById(id).orElse(null);
 
-		// MRP + GST (original price before discount)
-		Double mrpWithGst = mrp + gstTotal;
+	        if (inv == null) {
+	            logger.error("Inventory not found for inventoryId={}", id);
+	            throw new RuntimeException("Inventory not found: " + id);
+	        }
 
-		// Discount flag
-		boolean hasDiscount = discountAmount > 0;
+	        logger.info(
+	                "Inventory found. inventoryId={}, productMappingId={}, productMasterId={}, warehouseId={}, supplierId={}",
+	                inv.getId(),
+	                inv.getProductMappingId(),
+	                inv.getProductMasterId(),
+	                inv.getWarehouseId(),
+	                inv.getSupplierId());
 
-		// set into DTO
-		dto.mrpWithGst = mrpWithGst;
-		dto.hasDiscount = hasDiscount;
+	        logger.info("Converting Inventory entity to DTO");
+	        InventoryDTO dto = InventoryMapper.toDTO(inv);
+	        logger.info("InventoryDTO created successfully");
 
-		List<Object[]> list = productFeedbackRepository.findRatingByInventoryId(inv.getId());
+	        Double discountedMSP =
+	                calculateDiscountedMSP(dto.getMsp(), dto.getDiscountPercent());
 
-		List<ProductSupplierAttribute> atr =
-		        productSupplierAttributeRepository
-		        .findByProductSupplierMappingId(inv.getProductMappingId());
+	        dto.setDiscountedMSP(discountedMSP);
 
-		List<ProductSupplierAttributeBean> attributeList = new ArrayList<>();
+	        logger.info("Discounted MSP calculated: {}", discountedMSP);
 
-		for(ProductSupplierAttribute a : atr){
+	        Double mrp = dto.getMrp() == null ? 0d : dto.getMrp();
+	        Double gstTotal = dto.getGstTotalAmount() == null ? 0d : dto.getGstTotalAmount();
+	        Double discountAmount = dto.getDiscountAmount() == null ? 0d : dto.getDiscountAmount();
 
-		        ProductSupplierAttributeBean bean = new ProductSupplierAttributeBean();
-		        bean.setAttributeName(a.getAttributeName());
-		        bean.setAttributeValue(a.getAttributeValue());
+	        Double mrpWithGst = mrp + gstTotal;
+	        boolean hasDiscount = discountAmount > 0;
 
-		        attributeList.add(bean);
-		    
-		}
-		dto.setAttributes(attributeList);
-		
-		if(inv.getUomId() != null){
-		    unitRepo.findById(inv.getUomId()).ifPresent(unit -> {
-		        dto.setUnitName(unit.getName());
-		    });
-		}
-		
-		if(inv.getCategoryId() != null){
-		    categoryRepository.findById(inv.getCategoryId()).ifPresent(cat -> {
-		        dto.setCategoryName(cat.getCategoryName());
-		    });
-		}
-		
-		if(inv.getSubCategoryId() != null){
-		    categoryRepository.findById(inv.getSubCategoryId()).ifPresent(sub -> {
-		        dto.setSubCategoryName(sub.getCategoryName());
-		    });
-		}
-		
-		if(inv.getSupplierId() != null){
-		    SHGRegistrationDetails shg =
-		            shgRepository.findByShgGroupCode(inv.getSupplierId());
+	        dto.mrpWithGst = mrpWithGst;
+	        dto.hasDiscount = hasDiscount;
 
-		    if(shg != null){
-		        dto.setSupplierName(shg.getShgGroupName());
-		    }
-		}
-		
-		if(inv.getWarehouseId() != null){
-		    warehouseRepository.findById(inv.getWarehouseId()).ifPresent(w -> {
-		        dto.setWareHouseName(w.getName());
-		    });
-		}
-		
-		if(inv.getProductMasterId() != null){
+	        logger.info(
+	                "Pricing calculated. MRP={}, GST={}, DiscountAmount={}, MRPWithGST={}, HasDiscount={}",
+	                mrp,
+	                gstTotal,
+	                discountAmount,
+	                mrpWithGst,
+	                hasDiscount);
 
-			pmRepo.findById(inv.getProductMasterId())
-		        .ifPresent(pm -> {
+	        logger.info("Fetching ratings for inventoryId={}", inv.getId());
 
-		            dto.setProductName(pm.getProductName());
+	        List<Object[]> list =
+	                productFeedbackRepository.findRatingByInventoryId(inv.getId());
 
-		           
-		        });
-		}
-		
-		if(inv.getProductMappingId() != null){
+	        logger.info("Ratings query executed. Records found={}", list.size());
 
-		    productSupplierMappingRepository
-		        .findById(inv.getProductMappingId())
-		        .ifPresent(mapping -> {
+	        logger.info("Fetching attributes for productMappingId={}",
+	                inv.getProductMappingId());
 
-		            dto.setDescription(mapping.getDescription());
+	        List<ProductSupplierAttribute> atr =
+	                productSupplierAttributeRepository
+	                        .findByProductSupplierMappingId(inv.getProductMappingId());
 
-		        });
-		}
-		
-		if (!list.isEmpty()) {
+	        logger.info("Attributes fetched. Count={}", atr.size());
 
-			Object[] row = list.get(0);
+	        List<ProductSupplierAttributeBean> attributeList = new ArrayList<>();
 
-			Double avg = row[0] != null ? ((Number) row[0]).doubleValue() : 0.0;
+	        for (ProductSupplierAttribute a : atr) {
 
-			Long count = row[1] != null ? ((Number) row[1]).longValue() : 0L;
+	            ProductSupplierAttributeBean bean =
+	                    new ProductSupplierAttributeBean();
 
-			dto.setAvgRating(avg);
-			dto.setTotalReviews(count);
+	            bean.setAttributeName(a.getAttributeName());
+	            bean.setAttributeValue(a.getAttributeValue());
 
-		} else {
-			dto.setAvgRating(0.0);
-			dto.setTotalReviews(0L);
-		}
-		return dto;
+	            attributeList.add(bean);
+	        }
+
+	        dto.setAttributes(attributeList);
+
+	        logger.info("Attribute mapping completed. DTO attribute count={}",
+	                attributeList.size());
+
+	        if (inv.getUomId() != null) {
+
+	            logger.info("Fetching UOM details. uomId={}", inv.getUomId());
+
+	            unitRepo.findById(inv.getUomId()).ifPresent(unit -> {
+	                dto.setUnitName(unit.getName());
+	                logger.info("UOM found. unitName={}", unit.getName());
+	            });
+	        }
+
+	        if (inv.getCategoryId() != null) {
+
+	            logger.info("Fetching category details. categoryId={}",
+	                    inv.getCategoryId());
+
+	            categoryRepository.findById(inv.getCategoryId()).ifPresent(cat -> {
+	                dto.setCategoryName(cat.getCategoryName());
+	                logger.info("Category found. categoryName={}",
+	                        cat.getCategoryName());
+	            });
+	        }
+
+	        if (inv.getSubCategoryId() != null) {
+
+	            logger.info("Fetching sub-category details. subCategoryId={}",
+	                    inv.getSubCategoryId());
+
+	            categoryRepository.findById(inv.getSubCategoryId()).ifPresent(sub -> {
+	                dto.setSubCategoryName(sub.getCategoryName());
+	                logger.info("Sub-category found. subCategoryName={}",
+	                        sub.getCategoryName());
+	            });
+	        }
+
+	        if (inv.getSupplierId() != null) {
+
+	            logger.info("Fetching supplier details. supplierId={}",
+	                    inv.getSupplierId());
+
+	            SHGRegistrationDetails shg =
+	                    shgRepository.findByShgGroupCode(inv.getSupplierId());
+
+	            if (shg != null) {
+
+	                dto.setSupplierName(shg.getShgGroupName());
+
+	                logger.info("Supplier found. supplierName={}",
+	                        shg.getShgGroupName());
+
+	            } else {
+
+	                logger.warn("Supplier not found for supplierId={}",
+	                        inv.getSupplierId());
+	            }
+	        }
+
+	        if (inv.getWarehouseId() != null) {
+
+	            logger.info("Fetching warehouse details. warehouseId={}",
+	                    inv.getWarehouseId());
+
+	            warehouseRepository.findById(inv.getWarehouseId()).ifPresent(w -> {
+
+	                dto.setWareHouseName(w.getName());
+
+	                logger.info("Warehouse found. warehouseName={}",
+	                        w.getName());
+	            });
+	        }
+
+	        if (inv.getProductMasterId() != null) {
+
+	            logger.info("Fetching product master details. productMasterId={}",
+	                    inv.getProductMasterId());
+
+	            pmRepo.findById(inv.getProductMasterId())
+	                    .ifPresent(pm -> {
+
+	                        dto.setProductName(pm.getProductName());
+
+	                        logger.info("Product master found. productName={}",
+	                                pm.getProductName());
+	                    });
+	        }
+
+	        if (inv.getProductMappingId() != null) {
+
+	            logger.info("Fetching product mapping details. productMappingId={}",
+	                    inv.getProductMappingId());
+
+	            productSupplierMappingRepository
+	                    .findById(inv.getProductMappingId())
+	                    .ifPresent(mapping -> {
+
+	                        dto.setDescription(mapping.getDescription());
+
+	                        logger.info("Product mapping found. Description fetched successfully");
+	                    });
+	        }
+
+	        if (!list.isEmpty()) {
+
+	            Object[] row = list.get(0);
+
+	            Double avg =
+	                    row[0] != null ? ((Number) row[0]).doubleValue() : 0.0;
+
+	            Long count =
+	                    row[1] != null ? ((Number) row[1]).longValue() : 0L;
+
+	            dto.setAvgRating(avg);
+	            dto.setTotalReviews(count);
+
+	            logger.info(
+	                    "Ratings calculated. avgRating={}, totalReviews={}",
+	                    avg,
+	                    count);
+
+	        } else {
+
+	            dto.setAvgRating(0.0);
+	            dto.setTotalReviews(0L);
+
+	            logger.info("No ratings found for inventoryId={}",
+	                    inv.getId());
+	        }
+
+	        logger.info(
+	                "Inventory response prepared successfully for inventoryId={}",
+	                id);
+
+	        logger.info("========== END InventoryService.get ==========");
+
+	        return dto;
+
+	    } catch (Exception ex) {
+
+	        logger.error(
+	                "Error while fetching inventory details for inventoryId={}",
+	                id,
+	                ex,
+	                ex.getMessage());
+
+	        throw ex;
+	    }
 	}
 
 	@Override
@@ -1255,7 +1373,33 @@ public class InventoryServiceImpl implements InventoryService {
 	    if (compQuery != null && !compQuery.isBlank())
 	        whereClause += compQuery;
 
-	    String sql      = "SELECT i.* FROM tbl_inventory i " + whereClause + " ORDER BY i.id DESC ";
+	    String sql      = "SELECT\r\n"
+	    		+ "i.id,\r\n"
+	    		+ "i.warehouse_id,\r\n"
+	    		+ "i.product_master_id,\r\n"
+	    		+ "i.category_id,\r\n"
+	    		+ "i.sub_category_id,\r\n"
+	    		+ "i.supplier_id,\r\n"
+	    		+ "i.mrp,\r\n"
+	    		+ "i.msp,\r\n"
+	    		+ "i.sale_price,\r\n"
+	    		+ "i.discount_percent,\r\n"
+	    		+ "i.discount_amount,\r\n"
+	    		+ "i.gst_cgst_percent,\r\n"
+	    		+ "i.gst_sgst_percent,\r\n"
+	    		+ "i.gst_igst_percent,\r\n"
+	    		+ "i.gst_cgst_amount,\r\n"
+	    		+ "i.gst_sgst_amount,\r\n"
+	    		+ "i.gst_igst_amount,\r\n"
+	    		+ "i.gst_total_amount,\r\n"
+	    		+ "i.quantity_available,\r\n"
+	    		+ "i.minimum_quantity,\r\n"
+	    		+ "i.maximum_quantity,\r\n"
+	    		+ "i.is_enabled,\r\n"
+	    		+ "i.image_url_1 AS imageUrl1,\r\n"
+	    		+ "i.image_url_2 AS imageUrl2,\r\n"
+	    		+ "i.image_url_3 AS imageUrl3\r\n"
+	    		+ "FROM tbl_inventory i " + whereClause + " ORDER BY i.id DESC ";
 	    String countSql = "SELECT COUNT(1) FROM tbl_inventory i " + whereClause;
 
 	    String pagedSql = sql + " LIMIT " + pageable.getPageSize() + " OFFSET " + pageable.getOffset();

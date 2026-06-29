@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.mapit.sup.trade.dto.InvoiceItemDTO;
-import com.mapit.sup.trade.dto.OrderItemDTO;
 
 public class InvoiceResponseDTO {
 

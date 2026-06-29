@@ -26,6 +26,12 @@ public interface CartRepository extends JpaRepository<CartEntity, Long> {
 	@Query("SELECT c.quantity FROM CartEntity c WHERE c.inventoryId = :id") 
 	Long findExistingQuantityById(@Param("id") Long Id);
 	
+	@Query("SELECT COALESCE(SUM(c.quantity),0) FROM CartEntity c WHERE c.inventoryId = :inventoryId AND c.userId = :userId")
+	Long findExistingQuantityByInventoryAndCustomer(
+	    @Param("inventoryId") Long inventoryId,
+	    @Param("userId") Long userId
+	);
+	
 	//***********************************************************
 
 

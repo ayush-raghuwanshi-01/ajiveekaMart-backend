@@ -65,7 +65,13 @@ private Long index;
     private String sessionStr;
     private OrderConfigurationBean orderConfigBean;
 	private String payVendorId;
-    
+	private Long stateDemographyId;
+	private Long districtDemographyId;
+	private Long blockDemographyId;
+	private Long localbodyDemographyId;
+
+	private String districtName;
+	private String blockName;
     
     public Long getId() {
 		return id;
@@ -635,6 +641,66 @@ private Long index;
 	}
 
 
+	public Long getStateDemographyId() {
+		return stateDemographyId;
+	}
+
+
+	public void setStateDemographyId(Long stateDemographyId) {
+		this.stateDemographyId = stateDemographyId;
+	}
+
+
+	public Long getDistrictDemographyId() {
+		return districtDemographyId;
+	}
+
+
+	public void setDistrictDemographyId(Long districtDemographyId) {
+		this.districtDemographyId = districtDemographyId;
+	}
+
+
+	public Long getBlockDemographyId() {
+		return blockDemographyId;
+	}
+
+
+	public void setBlockDemographyId(Long blockDemographyId) {
+		this.blockDemographyId = blockDemographyId;
+	}
+
+
+	public Long getLocalbodyDemographyId() {
+		return localbodyDemographyId;
+	}
+
+
+	public void setLocalbodyDemographyId(Long localbodyDemographyId) {
+		this.localbodyDemographyId = localbodyDemographyId;
+	}
+
+
+	public String getDistrictName() {
+		return districtName;
+	}
+
+
+	public void setDistrictName(String districtName) {
+		this.districtName = districtName;
+	}
+
+
+	public String getBlockName() {
+		return blockName;
+	}
+
+
+	public void setBlockName(String blockName) {
+		this.blockName = blockName;
+	}
+
+    
 
 
 }

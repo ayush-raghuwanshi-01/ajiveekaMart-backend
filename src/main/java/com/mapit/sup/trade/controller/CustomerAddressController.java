@@ -12,17 +12,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.mapit.sup.entity.Users;
-import com.mapit.sup.service.UserService;
 import com.mapit.sup.trade.dto.CustomerAddressDto;
 import com.mapit.sup.trade.entity.Customer;
 import com.mapit.sup.trade.entity.CustomerAddress;
-import com.mapit.sup.trade.repository.CustomerAddressRepository;
 import com.mapit.sup.trade.repository.CustomerRepository;
 import com.mapit.sup.trade.service.CustomerAddressService;
-import com.mapit.sup.trade.service.CustomerService;
-
-import jakarta.websocket.server.PathParam;
 
 @RequestMapping("/api/customerAddress")
 @RestController
