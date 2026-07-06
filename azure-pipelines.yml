@@ -63,17 +63,28 @@ stages:
             throw "Offline node_modules not found at $(offlineNodeModules)"
           }
 
-          if (!(Test-Path "$(reactPath)\node_modules")) {
-            Write-Host "Workspace node_modules not found. Copying offline node_modules from $(offlineNodeModules)"
-            robocopy "$(offlineNodeModules)" "$(reactPath)\node_modules" /E /NFL /NDL /NJH /NJS /NC /NS
+          Write-Host "Build.SourcesDirectory = $(Build.SourcesDirectory)"
+          Write-Host "reactPath = $(reactPath)"
+          Write-Host "Workspace node_modules path = $(reactPath)\node_modules"
 
-            if ($LASTEXITCODE -gt 7) {
-              throw "Failed to copy offline node_modules"
-            }
+          cd "$(reactPath)"
+
+          if (!(Test-Path "$(offlineNodeModules)")) {
+            throw "Offline node_modules not found at $(offlineNodeModules)"
           }
-          else {
-            Write-Host "Existing workspace node_modules found. Skipping offline copy."
+
+          Write-Host "Checking workspace node_modules..."
+
+          if (!(Test-Path "$(reactPath)\node_modules\.bin\react-scripts.cmd")) {
+            throw "react-scripts.cmd not found at $(reactPath)\node_modules\.bin\react-scripts.cmd. Please copy complete node_modules once to workspace."
           }
+
+          if (!(Test-Path "$(reactPath)\node_modules\.bin\env-cmd.cmd")) {
+            throw "env-cmd.cmd not found at $(reactPath)\node_modules\.bin\env-cmd.cmd. Please copy complete node_modules once to workspace."
+          }
+
+          Write-Host "Valid workspace node_modules found. Skipping offline copy."
+          Write-Host "Using workspace node_modules. No npm install will be executed."
 
           if (!(Test-Path "$(reactPath)\node_modules\.bin\react-scripts.cmd")) {
             throw "react-scripts not found inside workspace node_modules"
