@@ -78,8 +78,18 @@ public interface UserRepository extends JpaRepository<Users, Long> {
 	
 	@Query("SELECT u FROM Users u JOIN u.role r WHERE u.mobileNo = :mobile AND r.roleCode = :role")
 	Users findByMobileAndRole(@Param("mobile") String mobile, @Param("role") String role);
+
 	@Query("SELECT u FROM Users u JOIN u.role r WHERE u.mobileNo = :mobile AND r.roleCode = :role")
 	List<Users> findListByMobileAndRole(@Param("mobile") String mobile,
 	                                @Param("role") String role);
+	
 	List<Users> findAllByMobileNo(String mobileNo);
+	
+	@Query("""
+			select distinct u
+			from Users u
+			left join fetch u.role r
+			where u.mobileNo = :mobile
+			""")
+			List<Users> findAllByMobileNoWithRoles(@Param("mobile") String mobile);
 }

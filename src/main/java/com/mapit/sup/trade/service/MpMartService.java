@@ -4,12 +4,14 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
 
 import com.mapit.sup.bean.ProfileBean;
 import com.mapit.sup.bean.ResponseObject;
 import com.mapit.sup.bean.SrlmSHGMemberBean;
 import com.mapit.sup.json.ResponseDataTableJson;
 import com.mapit.sup.srlmOnWheels.dto.ApprovalRequestDto;
+import com.mapit.sup.srlmOnWheels.dto.DistrictServiceRequestListDto;
 import com.mapit.sup.srlmOnWheels.dto.ServiceApprovalRequestDTO;
 import com.mapit.sup.srlmOnWheels.dto.ServiceProviderDTO;
 import com.mapit.sup.trade.bean.ActivityListBean;
@@ -54,20 +56,31 @@ public interface MpMartService {
 	int getMySHGProductListCount(Pageable pageable, ProfileBean userProfileBean, Map<String, String> requestMap);
 	
 	Long checkIfProductExist(ProductMappingBean pb);
-	public List<ServiceProviderDTO> getServiceProviderList(
+	List<ServiceProviderDTO> getServiceProviderList(
 	        Pageable pageable,
-	        String search);
+	        String search,
+	        ProfileBean userProfileBean);
 
-	public int getServiceProviderCount(
-	        String search);
+	int getServiceProviderCount(String search, ProfileBean userProfileBean);
 	public ResponseObject updateServiceProviderApproval(
 	        ApprovalRequestDto req);
 	
-	Map<String,Object> fetchApprovedServices(
+	Map<String, Object> fetchApprovedServices(
 	        String searchBoxVal,
 	        Integer iDisplayStart,
-	        Integer iDisplayLength);
+	        Integer iDisplayLength,
+	        ProfileBean userProfileBean);
 	
 	void updateServiceApproval(
 	        ServiceApprovalRequestDTO request);
+	
+	ResponseObject saveDistrictServiceRequest(ProfileBean profileBean);
+	public ResponseObject approveDistrictServiceRequest(Long requestId,
+	        ProfileBean profileBean);
+	
+	public ResponseObject getMyRequest(ProfileBean profileBean);
+//	ResponseEntity<?> fetchDistrictServiceRequests(HttpServletRequest request);
+	
+	public ResponseEntity<DistrictServiceRequestListDto> fetchDistrictServiceRequests(
+	        HttpServletRequest request);
 }

@@ -117,5 +117,11 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long>, Jpa
 			 @Param("search")String search);
 
 	
-
+	@Query("""
+		       SELECT i
+		       FROM Inventory i
+		       LEFT JOIN FETCH i.financialYear
+		       WHERE i.id = :id
+		       """)
+		Optional<Inventory> findByIdWithFinancialYear(@Param("id") Long id);
 }

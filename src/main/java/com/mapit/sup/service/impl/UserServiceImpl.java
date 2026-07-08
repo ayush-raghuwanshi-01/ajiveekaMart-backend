@@ -529,8 +529,9 @@ public class UserServiceImpl implements UserService {
 	            }
 
 	            // fetch users
-	            List<Users> users = userRepository.findAllByMobileNo(mobile);
-
+	           // List<Users> users = userRepository.findAllByMobileNo(mobile);
+	            List<Users> users =  userRepository.findAllByMobileNoWithRoles(mobile);
+	            
 	            if (users == null || users.isEmpty()) {
 
 	                response.put("status", false);

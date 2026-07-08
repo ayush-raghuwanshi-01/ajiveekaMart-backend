@@ -17,6 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.stereotype.Service;
 
 import com.mapit.sup.bean.DemographyBean;
@@ -37,16 +39,22 @@ import com.mapit.sup.repository.ShgRegistrationDetailsRepository;
 import com.mapit.sup.repository.SrlmSHGRepository;
 import com.mapit.sup.repository.SrlmShgMemberRepository;
 import com.mapit.sup.repository.UserRepository;
+import com.mapit.sup.service.CommonService;
 import com.mapit.sup.service.ConvertService;
 import com.mapit.sup.service.DemographyService;
 import com.mapit.sup.srlmOnWheels.dto.ApprovalRequestDto;
+import com.mapit.sup.srlmOnWheels.dto.DistrictServiceRequestListDto;
 import com.mapit.sup.srlmOnWheels.dto.ServiceApprovalRequestDTO;
 import com.mapit.sup.srlmOnWheels.dto.ServiceProviderDTO;
 import com.mapit.sup.srlmOnWheels.dto.ServicesApprovalDTO;
+import com.mapit.sup.srlmOnWheels.entity.DistrictServiceRequest;
 import com.mapit.sup.srlmOnWheels.entity.ServiceProvider;
 import com.mapit.sup.srlmOnWheels.entity.ServiceProviderServices;
+import com.mapit.sup.srlmOnWheels.entity.ServiceRequestStatus;
+import com.mapit.sup.srlmOnWheels.repository.DistrictServiceRequestRepository;
 import com.mapit.sup.srlmOnWheels.repository.ServiceProviderRepository;
 import com.mapit.sup.srlmOnWheels.repository.ServiceProviderServicesRepository;
+import com.mapit.sup.srlmOnWheels.repository.ServiceRequestStatusRepository;
 import com.mapit.sup.srlmOnWheels.service.SrlmOnWheelsService;
 import com.mapit.sup.trade.bean.ActivityListBean;
 import com.mapit.sup.trade.bean.ListBean;
@@ -135,6 +143,16 @@ public class MpMartServiceImpl implements MpMartService {
 	
 	@Autowired
 	private ServiceProviderServicesRepository serviceProviderServicesRepository;
+	
+	
+	@Autowired
+	private DistrictServiceRequestRepository districtServiceRequestRepository;
+	
+	@Autowired
+	private ServiceRequestStatusRepository serviceRequestStatusRepository;
+	
+	@Autowired
+	private CommonService commonService;
 	
 	@Value("${document.upload.productImages}")
 	private String baseUrl1;
@@ -1283,17 +1301,21 @@ public class MpMartServiceImpl implements MpMartService {
 	
 	public List<ServiceProviderDTO> getServiceProviderList(
 	        Pageable pageable,
-	        String search) {
+	        String search,
+	        ProfileBean userProfileBean) {
 
 	    return mpMartDAO.getServiceProviderList(
 	            pageable,
-	            search);
+	            search,
+	            userProfileBean);
 	}
-
 	public int getServiceProviderCount(
-	        String search) {
+	        String search,
+	        ProfileBean userProfileBean) {
 
-	    return mpMartDAO.getServiceProviderCount(search);
+	    return mpMartDAO.getServiceProviderCount(
+	            search,
+	            userProfileBean);
 	}
 	
 	@Transactional
@@ -1440,19 +1462,27 @@ public class MpMartServiceImpl implements MpMartService {
 	public Map<String, Object> fetchApprovedServices(
 	        String searchBoxVal,
 	        Integer iDisplayStart,
-	        Integer iDisplayLength) {
+	        Integer iDisplayLength,
+	        ProfileBean userProfileBean) {
 
 	    Map<String, Object> response = new HashMap<>();
+	    
+	    Long districtId =
+	            userProfileBean.getOffice()
+	                    .getDemography()
+	                    .getDemoGraphyId();
 
 	    List<Object[]> list =
-	    		serviceProviderServicesRepository.fetchApprovedServices(
+	            serviceProviderServicesRepository.fetchApprovedServices(
 	                    searchBoxVal,
+	                    districtId,
 	                    iDisplayStart,
 	                    iDisplayLength);
 
 	    Long totalRecords =
-	    		serviceProviderServicesRepository.countApprovedServices(
-	                    searchBoxVal);
+	            serviceProviderServicesRepository.countApprovedServices(
+	                    searchBoxVal,
+	                    districtId);
 
 	    List<ServicesApprovalDTO> aaData =
 	            new ArrayList<>();
@@ -1591,4 +1621,217 @@ public class MpMartServiceImpl implements MpMartService {
 
 	    serviceProviderServicesRepository.save(service);
 	}
+	
+	@Override
+	@Transactional
+	public ResponseObject saveDistrictServiceRequest(ProfileBean profileBean) {
+
+	    ResponseObject response = new ResponseObject();
+
+		
+	    DemographyBean parentDemography = CommonData.getInstance().demography
+	            .get(profileBean.getOffice().getDemography().getDemoGraphyId());
+
+	    if (parentDemography == null
+	            || parentDemography.getDemographyTypeBean().getDemograpgyTypeId()
+	            != Constants.DEMOGRAPHY_TYPEID_DISTRICT) {
+
+	        response.setStatus(false);
+	        response.setMessage("Only District User can submit request.");
+	        return response;
+	    }
+
+	    
+//	    if (profileBean.getUser().getDistrict() != null) {
+//	        districtId = Integer.parseInt(profileBean.getUser().getDistrict());
+//	    }
+	    Integer demographyId = profileBean
+	            .getOffice()
+	            .getDemographyId()
+	            .intValue();
+
+	 
+	    
+	    	System.out.println("demographyId ->" +demographyId);
+	    	boolean exists = districtServiceRequestRepository
+	    	        .existsByDistrictIdAndIsActive(
+	    	        		demographyId,
+	    	                1);
+
+	    	if (exists) {
+	    	    response.setStatus(false);
+	    	    response.setMessage("Request already submitted.");
+	    	    return response;
+	    	}
+
+	    DistrictServiceRequest entity = new DistrictServiceRequest();
+
+	    entity.setUserId(profileBean.getUser().getId());
+
+	    entity.setDistrictId(demographyId);
+
+	    entity.setStatusId(1); // Pending
+
+	    ServiceRequestStatus pendingStatus =
+	            serviceRequestStatusRepository
+	            .findByStatusNameIgnoreCaseAndIsActive("Pending", 1)
+	            .orElseThrow(() ->
+	                    new RuntimeException("Pending status not found."));
+
+//	    entity.setStatusId(pendingStatus.getStatusId());
+	    entity.setStatusId(pendingStatus.getId());
+	    entity.setIsActive(0);
+
+	    districtServiceRequestRepository.save(entity);
+
+	    response.setStatus(true);
+	    response.setMessage("Request submitted successfully.");
+
+	    return response;
+	}
+	
+	@Override
+	@Transactional
+	public ResponseObject approveDistrictServiceRequest(Long requestId,
+	        ProfileBean profileBean) {
+
+	    ResponseObject response = new ResponseObject();
+
+
+	    
+	    
+	    ////
+	    DemographyBean parentDemography = CommonData.getInstance().demography
+	            .get(profileBean.getOffice().getDemography().getDemoGraphyId());
+	    if (parentDemography == null
+	            || parentDemography.getDemographyTypeBean().getDemograpgyTypeId()
+	            != Constants.DEMOGRAPHY_TYPEID_STATE) {
+	    	
+	    	  response.setStatus(false);
+		        response.setMessage("Only Admin User can accept request.");
+		        return response;
+
+	    }
+	    
+	    ////
+	    
+	    
+
+	    DistrictServiceRequest request =
+	            districtServiceRequestRepository
+	                    .findById(requestId)
+	                    .orElse(null);
+
+	    if (request == null) {
+	        response.setStatus(false);
+	        response.setMessage("Request not found.");
+	        return response;
+	    }
+
+
+
+	    ServiceRequestStatus approvedStatus =
+	            serviceRequestStatusRepository
+	                    .findByStatusNameIgnoreCaseAndIsActive(
+	                            "Accepted",
+	                            1)
+	                    .orElseThrow(() ->
+	                            new RuntimeException("Accepted status not found."));
+
+	    request.setStatusId(approvedStatus.getId());
+	    request.setIsActive(1);
+
+	    districtServiceRequestRepository.save(request);
+
+	    response.setStatus(true);
+	    response.setMessage("Request approved successfully.");
+
+	    return response;
+	}
+	
+	@Override
+	public ResponseObject getMyRequest(ProfileBean profileBean) {
+
+	    ResponseObject response = new ResponseObject();
+
+	    Long id =    profileBean.getUser().getId();
+	    System.out.println("id ->"+id);
+	    Map<String, Object> request =
+	            districtServiceRequestRepository.getMyRequest(id);
+
+	    if (request == null || request.isEmpty()) {
+
+	        response.setStatus(true);
+	        response.setMessage("No request found.");
+	        response.setObject(null);
+	        return response;
+	    }
+
+	    response.setStatus(true);
+	    response.setMessage("Request fetched successfully.");
+	    response.setObject(request);
+
+	    return response;
+	}
+	
+	@Override
+	public ResponseEntity<DistrictServiceRequestListDto> fetchDistrictServiceRequests(
+	        HttpServletRequest request) {
+
+	    User user = SUPUtil.getUserDetail();
+
+	    ProfileBean profileBean =
+	            commonService.getLoggedInUserDetails(user, request);
+
+	    DistrictServiceRequestListDto response =
+	            new DistrictServiceRequestListDto();
+
+	    DemographyBean parentDemography =
+	            CommonData.getInstance().demography
+	                    .get(profileBean.getOffice()
+	                    .getDemography()
+	                    .getDemoGraphyId());
+
+	    if (parentDemography == null
+	            || parentDemography.getDemographyTypeBean()
+	            .getDemograpgyTypeId() != Constants.DEMOGRAPHY_TYPEID_STATE) {
+
+	        response.setStatus(false);
+	        response.setMessage("Only Admin User can view requests.");
+	        response.setAaData(List.of());
+	        response.setiTotalRecords(0L);
+	        response.setiTotalDisplayRecords(0L);
+
+	        return ResponseEntity.ok(response);
+	    }
+
+	    String search = request.getParameter("searchBoxVal") == null
+	            ? ""
+	            : request.getParameter("searchBoxVal");
+
+	    Integer start = request.getParameter("iDisplayStart") == null
+	            ? 0
+	            : Integer.parseInt(request.getParameter("iDisplayStart"));
+
+	    Integer length = request.getParameter("iDisplayLength") == null
+	            ? 10
+	            : Integer.parseInt(request.getParameter("iDisplayLength"));
+
+	    List<Map<String, Object>> list =
+	            districtServiceRequestRepository
+	                    .getDistrictServiceRequests(search, start, length);
+
+	    Long total =
+	            districtServiceRequestRepository
+	                    .countDistrictServiceRequests(search);
+
+	    response.setStatus(true);
+	    response.setMessage("District service requests fetched successfully.");
+	    response.setAaData(list);
+	    response.setiTotalRecords(total);
+	    response.setiTotalDisplayRecords(total);
+
+	    return ResponseEntity.ok(response);
+	}
+	
 }

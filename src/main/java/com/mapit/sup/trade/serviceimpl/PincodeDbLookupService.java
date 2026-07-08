@@ -4,8 +4,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.mapit.sup.srlmOnWheels.repository.DistrictServiceRequestRepository;
 import com.mapit.sup.trade.dto.PincodeLookupResponse;
 import com.mapit.sup.trade.dto.PostOfficeDto;
 import com.mapit.sup.trade.entity.Pincode;
@@ -15,7 +17,10 @@ import com.mapit.sup.trade.repository.MstPincodeRepository;
 public class PincodeDbLookupService {
 
     private final MstPincodeRepository repo;
-
+    
+    @Autowired
+    private DistrictServiceRequestRepository districtServiceRequestRepository;
+    
     public PincodeDbLookupService(MstPincodeRepository repo) {
         this.repo = repo;
     }
@@ -75,6 +80,44 @@ public class PincodeDbLookupService {
             .collect(Collectors.toList());
 
         res.setPostOffices(pos);
+        return res;
+    }
+    
+    
+    
+    public PincodeLookupResponse fetchPinCodeForWheels(Long pinStr) {
+
+        // Existing pincode API call
+        PincodeLookupResponse res = fetchPinCode(pinStr);
+
+        // Agar pincode invalid ya not found hai to wahi response return kar do
+        if (!"Success".equalsIgnoreCase(res.getStatus())) {
+            return res;
+        }
+
+        Integer districtId = res.getDistrictId();
+
+        // District request exist hi nahi karti
+        if (!districtServiceRequestRepository.existsByDistrictId(districtId)) {
+
+            res.setStatus("Error");
+            res.setMessage("Services are not available in this district.");
+            res.setPostOffices(null);
+
+            return res;
+        }
+
+        // District hai but inactive hai
+        if (!districtServiceRequestRepository.existsByDistrictIdAndIsActive(districtId, 1)) {
+
+            res.setStatus("Error");
+            res.setMessage("Services are not available in this district.");
+            res.setPostOffices(null);
+
+            return res;
+        }
+
+        // District active hai
         return res;
     }
 }

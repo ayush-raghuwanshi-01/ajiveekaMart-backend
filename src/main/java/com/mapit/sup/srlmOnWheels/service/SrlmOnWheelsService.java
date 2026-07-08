@@ -75,6 +75,11 @@ public interface SrlmOnWheelsService {
             Long providerId,
             Long serviceId);
     
-
+    public ResponseObject getProfile();
+    
+    public ResponseObject updateProfile(
+            ServiceProviderProfileUpdateRequest request);
+    
+    
  
 }

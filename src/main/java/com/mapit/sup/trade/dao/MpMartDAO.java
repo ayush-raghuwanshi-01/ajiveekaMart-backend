@@ -45,8 +45,10 @@ public interface MpMartDAO {
 	
 	public List<ServiceProviderDTO> getServiceProviderList(
 	        Pageable pageable,
-	        String search);
+	        String search,
+	        ProfileBean userProfileBean);
 	
 	public int getServiceProviderCount(
-	        String search);
+	        String search,
+	        ProfileBean userProfileBean);
 }

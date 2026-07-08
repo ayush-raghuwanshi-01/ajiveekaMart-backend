@@ -59,6 +59,9 @@ public interface ServiceProviderRepository extends JpaRepository<ServiceProvider
 
             WHERE sps.service_id = :serviceId
             AND sps.approval_status = 'APPROVED'
+            -- AND sps.is_enable = 1  --(change me later)
+         
+
             AND sp.approval_status = 'APPROVED'
             AND u.status = 'ACTIVE'
             AND sp.present_district_id = :districtId
@@ -100,6 +103,7 @@ public interface ServiceProviderRepository extends JpaRepository<ServiceProvider
                 INNER JOIN tbl_service_provider_services sps
                         ON sps.service_provider_id = sp.id
                        AND sps.approval_status = 'APPROVED'
+                        -- AND sps.is_enable = 1  --(change me later)
 
                 INNER JOIN mst_service sm
                         ON sm.id = sps.service_id

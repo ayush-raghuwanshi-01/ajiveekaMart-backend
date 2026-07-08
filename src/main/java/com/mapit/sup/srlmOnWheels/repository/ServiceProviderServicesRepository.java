@@ -72,6 +72,8 @@ public interface ServiceProviderServicesRepository extends JpaRepository<Service
 	        "ON sub.id = sps.subcategory_id " +
 
 	        "WHERE sp.approval_status='APPROVED' " +
+	       
+	        "AND sp.present_district_id = :districtId " +
 
 	        "AND ( " +
 	        ":search='' " +
@@ -98,6 +100,7 @@ public interface ServiceProviderServicesRepository extends JpaRepository<Service
 	        nativeQuery = true)
 	List<Object[]> fetchApprovedServices(
 	        @Param("search") String search,
+	        @Param("districtId") Long districtId,
 	        @Param("start") Integer start,
 	        @Param("length") Integer length);
 	
@@ -122,6 +125,8 @@ public interface ServiceProviderServicesRepository extends JpaRepository<Service
 	        "ON sub.id=sps.subcategory_id " +
 
 	        "WHERE sp.approval_status='APPROVED' " +
+	        
+			"AND sp.present_district_id=:districtId " +
 
 	        "AND ( " +
 	        ":search='' " +
@@ -143,7 +148,8 @@ public interface ServiceProviderServicesRepository extends JpaRepository<Service
 	        ")",
 	        nativeQuery = true)
 	Long countApprovedServices(
-	        @Param("search") String search);
+	        @Param("search") String search,
+	        @Param("districtId")Long districtId);
 	
 	
 
@@ -153,6 +159,16 @@ public interface ServiceProviderServicesRepository extends JpaRepository<Service
             Long serviceId,
             String approvalStatus
     );
+    
+    // after payment integration we will use this  repo method instead of this -existsByServiceProviderIdAndServiceIdAndApprovalStatus
+    boolean existsByServiceProviderIdAndServiceIdAndApprovalStatusAndIsEnable(
+            Long serviceProviderId,
+            Long serviceId,
+            String approvalStatus,
+            Boolean isEnable// (change me later)
+    );
+    //-------------------------------------
+    
     
     @Query(value = """
             SELECT sps.*
@@ -167,7 +183,10 @@ public interface ServiceProviderServicesRepository extends JpaRepository<Service
             WHERE sps.service_id = :serviceId
 
             AND sps.approval_status = 'APPROVED'
+            -- AND sps.is_enable = 1  --(change me later)
 
+    
+    		
             AND sp.approval_status = 'APPROVED'
             AND sp.status = 'ACTIVE'
             AND sp.is_available = 1

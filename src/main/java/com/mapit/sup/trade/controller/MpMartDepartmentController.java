@@ -28,6 +28,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -58,6 +59,7 @@ import com.mapit.sup.repository.UserRepository;
 import com.mapit.sup.service.CommonService;
 import com.mapit.sup.service.SHGService;
 import com.mapit.sup.srlmOnWheels.dto.ApprovalRequestDto;
+import com.mapit.sup.srlmOnWheels.dto.DistrictServiceRequestListDto;
 import com.mapit.sup.srlmOnWheels.dto.ServiceApprovalRequestDTO;
 import com.mapit.sup.srlmOnWheels.dto.ServiceProviderDTO;
 import com.mapit.sup.trade.bean.ActivityCategoryBean;
@@ -2096,6 +2098,11 @@ public class MpMartDepartmentController {
 	        return pincodeDbLookupService.fetchPinCode(pin);
 	    }
 	 
+	 @GetMapping("/wheelsPincode/{pin}")
+	 public PincodeLookupResponse lookupForWheels(@PathVariable("pin") Long pin) {
+	     return pincodeDbLookupService.fetchPinCodeForWheels(pin);
+	 }
+	 
 	/*
 	 * @GetMapping("/pincode/{pincode}") public PincodeLookupResponse
 	 * lookup(@PathVariable String pincode) { if (pincode == null ||
@@ -2117,7 +2124,9 @@ public class MpMartDepartmentController {
 	         HttpServletRequest request) throws Exception {
 
 	     user = SUPUtil.getUserDetail();
-
+	     ProfileBean userProfileBean =
+	    	        commonService.getLoggedInUserDetails(user, request);
+	     
 	     ServiceProviderListJson jsonResponse =
 	             new ServiceProviderListJson();
 
@@ -2151,14 +2160,16 @@ public class MpMartDepartmentController {
 	         int rowCount = 0;
 
 	         rowCount = mpMartService.getServiceProviderCount(
-	                 searchBoxVal);
+	        	        searchBoxVal,
+	        	        userProfileBean);
 
-	         if (rowCount > 0) {
+	        	if (rowCount > 0) {
 
-	             list = mpMartService.getServiceProviderList(
-	                     pageable,
-	                     searchBoxVal);
-	         }
+	        	    list = mpMartService.getServiceProviderList(
+	        	            pageable,
+	        	            searchBoxVal,
+	        	            userProfileBean);
+	        	}
 
 	         jsonResponse.setiTotalRecords(rowCount);
 
@@ -2186,12 +2197,17 @@ public class MpMartDepartmentController {
 	 public Map<String, Object> fetchApprovedServices(
 	         @RequestParam(defaultValue = "") String searchBoxVal,
 	         @RequestParam(defaultValue = "0") Integer iDisplayStart,
-	         @RequestParam(defaultValue = "10") Integer iDisplayLength) {
+	         @RequestParam(defaultValue = "10") Integer iDisplayLength,
+	         HttpServletRequest request) {
+		 
+		 ProfileBean userProfileBean =
+			        commonService.getLoggedInUserDetails(user, request);
 
-	     return mpMartService.fetchApprovedServices(
-	             searchBoxVal,
-	             iDisplayStart,
-	             iDisplayLength);
+		 return mpMartService.fetchApprovedServices(
+			        searchBoxVal,
+			        iDisplayStart,
+			        iDisplayLength,
+			        userProfileBean);
 	 }
 	 @PostMapping("/updateServiceApproval")
 	 public ResponseEntity<?> updateServiceApproval(
@@ -2216,4 +2232,73 @@ public class MpMartDepartmentController {
 	                         "message", e.getMessage()));
 	     }
 	 }
+	 
+	 
+	 // when a district want to start wheels system 
+	 @PostMapping("/districtServiceRequest")
+	 public ResponseEntity<?> requestService(HttpServletRequest request) {
+
+		 user = SUPUtil.getUserDetail();
+		    logger.info("User - {}, Role - {} - Displaying viewSHG page", user.getUsername(), user.getAuthorities());
+		    System.out.println("hh user -->"+ user);
+			
+	     ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user, request);
+	     		
+
+	     return ResponseEntity.ok(
+	    		 mpMartService.saveDistrictServiceRequest(userProfileBean)
+	     );
+	 }
+	 
+	 
+	 // district
+	 @GetMapping("/districtServiceRequest/myRequest")
+	 public ResponseObject getMyRequest(HttpServletRequest request) {
+
+		 user = SUPUtil.getUserDetail();
+		    logger.info("User - {}, Role - {} - Displaying viewSHG page", user.getUsername(), user.getAuthorities());
+
+		    ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user, request);
+		    DemographyBean parentDemography = CommonData.getInstance().demography
+		            .get(userProfileBean.getOffice().getDemography().getDemoGraphyId());
+		  
+		    System.out.println("request"+request);
+		    System.out.println( userProfileBean.getUser().getId()+"----"+ userProfileBean.getUser().getDistrict());
+		    System.out.println("userProfileBean ->" +userProfileBean);
+		 
+		 
+		 
+		 logger.info("getMyRequest controller called ");
+
+	     logger.info("out ");
+
+	     return mpMartService.getMyRequest(userProfileBean);
+	 }
+	 
+	 
+	 //admin
+	 @GetMapping("/districtServiceRequest/list")
+	 public ResponseEntity<DistrictServiceRequestListDto> fetchDistrictServiceRequests(
+	         HttpServletRequest request) {
+
+	     return mpMartService.fetchDistrictServiceRequests(request);
+	 }
+	 
+	 	//admin
+		 @PutMapping("/districtServiceRequest/approve")
+		 public ResponseObject approveRequest(
+		         @RequestParam Long requestId,
+		         HttpServletRequest request) {
+
+			 user = SUPUtil.getUserDetail();
+				if (user != null)
+					logger.info("User - {}, Role - {} - Fetching ", user.getUsername(),
+							user.getAuthorities());
+				
+		     ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user, request);
+
+		     return mpMartService
+		             .approveDistrictServiceRequest(requestId, userProfileBean);
+		 }
+		 
 }

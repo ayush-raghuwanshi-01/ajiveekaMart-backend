@@ -270,7 +270,93 @@ public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
 										.getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_BLOCK))) {
 							DepartmentFeatureList.add(DepartmentFeature);
 						}
-					} else {
+					} 
+					//--------------------------------------------------------------------------------------------------
+					else if (DepartmentFeature.getActionUrl().equals("#addService")) {
+
+					    if (userProfileBean != null
+					            && userProfileBean.getOffice() != null
+					            && userProfileBean.getOffice().getSubDepartment()
+					                    .getSubDepartmentCode()
+					                    .equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)
+					            && parentDemography.getDemographyTypeBean()
+					                    .getDemograpgyTypeId()
+					                    == Constants.DEMOGRAPHY_TYPEID_STATE) {
+
+					        DepartmentFeatureList.add(DepartmentFeature);
+					    }
+					}
+					
+					
+					else if (DepartmentFeature.getActionUrl().equals("#serviceRequestList")) {
+
+					    if (userProfileBean != null
+					            && userProfileBean.getOffice() != null
+					            && userProfileBean.getOffice().getSubDepartment()
+					                    .getSubDepartmentCode()
+					                    .equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)
+					            && parentDemography.getDemographyTypeBean()
+					                    .getDemograpgyTypeId()
+					                    == Constants.DEMOGRAPHY_TYPEID_STATE) {
+
+					        DepartmentFeatureList.add(DepartmentFeature);
+					    }
+					}
+					
+					
+					else if (DepartmentFeature.getActionUrl().equals("#serviceProviderApprovalList")) {
+
+					    if (userProfileBean != null
+					            && userProfileBean.getOffice() != null
+					            && userProfileBean.getOffice().getSubDepartment()
+					                    .getSubDepartmentCode()
+					                    .equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)
+					            && parentDemography.getDemographyTypeBean()
+					                    .getDemograpgyTypeId()
+					                    == Constants.DEMOGRAPHY_TYPEID_DISTRICT) {
+
+					        DepartmentFeatureList.add(DepartmentFeature);
+					    }
+					}
+					
+					
+					else if (DepartmentFeature.getActionUrl().equals("#serviceRequest")) {
+
+					    if (userProfileBean != null
+					            && userProfileBean.getOffice() != null
+					            && userProfileBean.getOffice().getSubDepartment()
+					                    .getSubDepartmentCode()
+					                    .equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)
+					            && parentDemography.getDemographyTypeBean()
+					                    .getDemograpgyTypeId()
+					                    == Constants.DEMOGRAPHY_TYPEID_DISTRICT) {
+
+					        DepartmentFeatureList.add(DepartmentFeature);
+					    }
+					}
+					
+					
+					
+					else if (DepartmentFeature.getActionUrl().equals("#servicesApprovalList")) {
+
+					    if (userProfileBean != null
+					            && userProfileBean.getOffice() != null
+					            && userProfileBean.getOffice().getSubDepartment()
+					                    .getSubDepartmentCode()
+					                    .equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)
+					            && parentDemography.getDemographyTypeBean()
+					                    .getDemograpgyTypeId()
+					                    == Constants.DEMOGRAPHY_TYPEID_DISTRICT) {
+
+					        DepartmentFeatureList.add(DepartmentFeature);
+					    }
+					}
+					
+					//--------------------------------------------------------------------------------------------------
+					
+					
+					
+					else {
 						DepartmentFeatureList.add(DepartmentFeature);
 					}
 

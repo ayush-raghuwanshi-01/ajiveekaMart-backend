@@ -536,7 +536,8 @@ public class InventoryServiceImpl implements InventoryService {
 
 	    try {
 
-	        Inventory inv = inventoryRepository.findById(id).orElse(null);
+	      //  Inventory inv = inventoryRepository.findById(id).orElse(null);
+	    	Inventory inv = inventoryRepository.findByIdWithFinancialYear(id).orElse(null);
 
 	        if (inv == null) {
 	            logger.error("Inventory not found for inventoryId={}", id);
@@ -552,7 +553,7 @@ public class InventoryServiceImpl implements InventoryService {
 	                inv.getSupplierId());
 
 	        logger.info("Converting Inventory entity to DTO");
-	        InventoryDTO dto = InventoryMapper.toDTO(inv);
+	        InventoryDTO dto = InventoryMapper.toDTOData(inv);
 	        logger.info("InventoryDTO created successfully");
 
 	        Double discountedMSP =
@@ -750,7 +751,7 @@ public class InventoryServiceImpl implements InventoryService {
 	        return dto;
 
 	    } catch (Exception ex) {
-
+	    	ex.printStackTrace();
 	        logger.error(
 	                "Error while fetching inventory details for inventoryId={}",
 	                id,

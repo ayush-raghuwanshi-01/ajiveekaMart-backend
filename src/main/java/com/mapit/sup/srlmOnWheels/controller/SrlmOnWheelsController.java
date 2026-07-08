@@ -48,8 +48,6 @@ import com.mapit.sup.srlmOnWheels.repository.ServiceProviderRepository;
 import com.mapit.sup.srlmOnWheels.service.SamagraService;
 import com.mapit.sup.srlmOnWheels.service.SrlmOnWheelsService;
 import com.mapit.sup.srlmOnWheels.util.PasswordGenerator;
-
-
 @RestController
 @RequestMapping("/srlm-on-wheels")
 public class SrlmOnWheelsController {
@@ -294,11 +292,12 @@ public class SrlmOnWheelsController {
 
     }
 
+
     @Autowired
     private SamagraService samagraService;
 
     @GetMapping("/samagra/{samagraId}")
-    public ResponseEntity<?> getSamagraData(
+    public ResponseEntity<Map<String, Object>> getSamagraData(
             @PathVariable String samagraId) {
 
         return ResponseEntity.ok(
@@ -478,6 +477,21 @@ public class SrlmOnWheelsController {
     }
     
     
-   
+    @GetMapping("/getProviderProfile")
+    public ResponseObject getProfile() {
+
+        return srlmOnWheelsService.getProfile();
+    }
+    
+    @PutMapping("/update-profile")
+    public ResponseEntity<ResponseObject> updateProfile(
+            @RequestBody ServiceProviderProfileUpdateRequest request) {
+
+        ResponseObject response =
+        		srlmOnWheelsService.updateProfile(request);
+
+        return ResponseEntity.ok(response);
+    }
+    
  
 }

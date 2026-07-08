@@ -1717,13 +1717,20 @@ public class MpMartDAOImpl implements MpMartDAO{
 	
 	public List<ServiceProviderDTO> getServiceProviderList(
 	        Pageable pageable,
-	        String search) {
+	        String search,
+	        ProfileBean userProfileBean) {
 
 	    int size = pageable.getPageSize();
 
 	    long offset = pageable.getOffset();
 
 	    String query = " WHERE 1=1 ";
+	    Long districtId =
+	            userProfileBean.getOffice()
+	                    .getDemography()
+	                    .getDemoGraphyId();
+
+	    query += " AND sp.present_district_id = " + districtId;
 
 	    // ================= SEARCH =================
 
@@ -1932,9 +1939,17 @@ public class MpMartDAOImpl implements MpMartDAO{
 	    });
 	}
 	public int getServiceProviderCount(
-	        String search) {
+	        String search,
+	        ProfileBean userProfileBean) {
 
 	    String query = " WHERE 1=1 ";
+	    Long districtId =
+	            userProfileBean.getOffice()
+	                    .getDemography()
+	                    .getDemoGraphyId();
+	    System.out.println("districtId -->"+districtId);
+
+	    query += " AND sp.present_district_id = " + districtId;
 
 	    if (search != null && !search.trim().isEmpty()) {
 

@@ -375,9 +375,7 @@ public ResponseObject registerServiceProvider(
 
                     if (bean.getServices() != null
                             && !bean.getServices().isEmpty()) {
-
-
-                    	
+	
                     	for (int i = 0;
                     		     i < bean.getServices().size();
                     		     i++) {
@@ -1185,6 +1183,7 @@ private ResponseObject fail(ResponseObject res,
             throw new BadRequestException("Invalid service");
         }
 
+        // need changes (add filter of isActive / paid)
         List<ServiceProviderServices> services =
                 serviceRepository
                         .getProvidersByServiceAndDistrict(
@@ -1404,12 +1403,23 @@ private ResponseObject fail(ResponseObject res,
                 }
 
                 boolean serviceExists =
-                		serviceRepository
+                		serviceRepository //ServiceProviderServicesRepository
                                 .existsByServiceProviderIdAndServiceIdAndApprovalStatus(
                                         provider.getId(),
                                         dto.getServiceId(),
                                         "APPROVED"
                                 );
+                
+                // after payment integration we will use this 
+               /* boolean serviceExists =
+                        serviceRepository
+                                .existsByServiceProviderIdAndServiceIdAndApprovalStatusAndIsEnable(
+                                        provider.getId(),
+                                        dto.getServiceId(),
+                                        "APPROVED",
+                                        true
+                                );*/
+                //--------------
 
                 if (!serviceExists) {
                     throw new BadRequestException(
@@ -3659,5 +3669,460 @@ private ResponseObject fail(ResponseObject res,
         }
     }
     
+    @Override
+    public ResponseObject getProfile() {
 
+        ResponseObject response = new ResponseObject();
+
+        try {
+
+            // ============================
+            // LOGGED IN USER
+            // ============================
+
+            User userDetails = SUPUtil.getUserDetail();
+
+            if (userDetails == null) {
+
+                response.setStatus(false);
+                response.setMessage("User not logged in");
+
+                return response;
+            }
+
+            Users user =
+                    userRepository.findByUsername(
+                            userDetails.getUsername());
+
+            if (user == null) {
+
+                response.setStatus(false);
+                response.setMessage("User not found");
+
+                return response;
+            }
+
+            // ============================
+            // SERVICE PROVIDER
+            // ============================
+
+            ServiceProvider provider =
+                    serviceProviderRepository
+                            .findByUserId(user.getId());
+
+            if (provider == null) {
+
+                response.setStatus(false);
+                response.setMessage("Service Provider not found");
+
+                return response;
+            }
+
+            // ============================
+            // SAMAGRA DETAILS
+            // ============================
+
+            ServiceProviderSamagra samagra =
+                    samagraRepository
+                            .findByServiceProviderId(
+                                    provider.getId())
+                            .orElse(null);
+            
+       
+
+            // ============================
+            // RESPONSE DTO
+            // ============================
+
+            ServiceProviderRequestBean dto =
+                    new ServiceProviderRequestBean();
+
+            // BASIC DETAILS
+
+            dto.setMobileNo(
+                    provider.getMobileNo());
+
+            dto.setBeneficiary(
+                    provider.getBeneficiary());
+
+            dto.setShgMemberCode(
+                    provider.getShgMemberCode());
+
+            dto.setIsShg(
+                    provider.getIsShg());
+
+            // PRESENT ADDRESS
+
+            dto.setPincode(
+                    provider.getPincode());
+
+            dto.setPostOfficeName(
+                    provider.getPostOfficeName());
+
+            dto.setPresentStateId(
+                    provider.getPresentStateId());
+
+            dto.setPresentStateName(
+                    provider.getPresentStateName());
+
+            dto.setPresentDistrictId(
+                    provider.getPresentDistrictId());
+
+            dto.setPresentDistrictName(
+                    provider.getPresentDistrictName());
+
+            dto.setFullAddress(
+                    provider.getFullAddress());
+
+            // ============================
+            // SAMAGRA DTO
+            // ============================
+
+            if (samagra != null) {
+
+                SamagraDetailsDto samagraDto =
+                        new SamagraDetailsDto();
+
+                samagraDto.setSamagraId(
+                        samagra.getSamagraId());
+
+                samagraDto.setFirstName(
+                        samagra.getFirstName());
+
+                samagraDto.setMiddleName(
+                        samagra.getMiddleName());
+
+                samagraDto.setLastName(
+                        samagra.getLastName());
+
+                samagraDto.setGender(
+                        samagra.getGender());
+
+                samagraDto.setDob(
+                        samagra.getDob());
+
+                samagraDto.setEmailId(
+                        samagra.getEmailId());
+
+                samagraDto.setPermanentHomeAddress(
+                        samagra.getPermanentHomeAddress());
+
+                samagraDto.setPermanentDistrictName(
+                        samagra.getPermanentDistrictName());
+
+                samagraDto.setPermanentPincode(
+                        samagra.getPermanentPincode());
+
+                samagraDto.setPermanentStateName(
+                        samagra.getPermanentStateName());
+
+                samagraDto.setEducation(
+                        samagra.getEducation());
+
+                samagraDto.setIsResident(
+                        samagra.getIsResident());
+
+                samagraDto.setEkycStatus(
+                        samagra.getEkycStatus());
+
+                dto.setSamagraDetails(
+                        samagraDto);
+            }
+            
+         // ============================
+         // SERVICES
+         // ============================
+
+         List<ServiceProviderServices> providerServices =
+        		 serviceRepository
+                         .findByServiceProvider_Id(
+                                 provider.getId());
+
+         List<ServiceMappingDto> serviceDtos =
+                 new ArrayList<>();
+
+         if (providerServices != null &&
+                 !providerServices.isEmpty()) {
+
+             List<Long> serviceIds =
+                     providerServices.stream()
+                             .map(ServiceProviderServices::getServiceId)
+                             .toList();
+
+             Map<Long, String> serviceNameMap =
+                     serviceMasterRepository
+                             .findByIdIn(serviceIds)
+                             .stream()
+                             .collect(Collectors.toMap(
+                                     ServiceMaster::getId,
+                                     ServiceMaster::getServiceName
+                             ));
+
+             for (ServiceProviderServices service :
+                     providerServices) {
+
+                 ServiceMappingDto serviceDto =
+                         new ServiceMappingDto();
+                 serviceDto.setProviderServiceId(
+                	        service.getId());
+                 serviceDto.setServiceId(
+                         service.getServiceId());
+
+                 serviceDto.setServiceName(
+                         serviceNameMap.get(
+                                 service.getServiceId()));
+
+                 serviceDto.setCategoryId(
+                         service.getCategoryId());
+
+                 serviceDto.setSubcategoryId(
+                         service.getSubcategoryId());
+
+                 serviceDto.setServiceDescription(
+                         service.getServiceDescription());
+
+                 serviceDto.setServiceCost(
+                         service.getServiceCost());
+
+                 serviceDto.setRating(
+                         service.getRating());
+
+                 serviceDto.setTotalJobsCompleted(
+                         service.getTotalJobsCompleted());
+
+                 serviceDto.setIsEnable(
+                         service.getIsEnable());
+
+                 serviceDto.setActivationStartDate(
+                         service.getActivationStartDate());
+
+                 serviceDto.setActivationEndDate(
+                         service.getActivationEndDate());
+
+                 serviceDtos.add(serviceDto);
+             }
+         }
+
+         dto.setServices(serviceDtos);
+
+            response.setStatus(true);
+            response.setMessage(
+                    "Profile fetched successfully");
+
+            response.setObject(dto);
+
+            return response;
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
+            response.setStatus(false);
+            response.setMessage(
+                    "Something went wrong");
+
+            return response;
+        }
+    }
+    @Override
+    @Transactional
+    public ResponseObject updateProfile(
+            ServiceProviderProfileUpdateRequest request) {
+
+        ResponseObject response = new ResponseObject();
+
+        try {
+
+            // ==========================
+            // LOGGED IN USER
+            // ==========================
+
+            User userDetails = SUPUtil.getUserDetail();
+
+            if (userDetails == null) {
+
+                response.setStatus(false);
+                response.setMessage("User not logged in");
+
+                return response;
+            }
+
+            Users user =
+                    userRepository.findByUsername(
+                            userDetails.getUsername());
+
+            if (user == null) {
+
+                response.setStatus(false);
+                response.setMessage("User not found");
+
+                return response;
+            }
+
+            // ==========================
+            // SERVICE PROVIDER
+            // ==========================
+
+            ServiceProvider provider =
+                    serviceProviderRepository
+                            .findByUserId(user.getId());
+
+            if (provider == null) {
+
+                response.setStatus(false);
+                response.setMessage("Service Provider not found");
+
+                return response;
+            }
+
+            // ==========================
+            // MOBILE VALIDATION
+            // ==========================
+
+            String newMobile = request.getMobileNo();
+
+            if (newMobile != null &&
+                    !newMobile.trim().isEmpty()) {
+
+                ServiceProvider existingProvider =
+                        serviceProviderRepository
+                                .findByMobileNo(newMobile);
+
+                if (existingProvider != null
+                        && !existingProvider.getId()
+                        .equals(provider.getId())) {
+
+                    response.setStatus(false);
+
+                    response.setMessage(
+                            "Mobile number already registered with another Service Provider");
+
+                    return response;
+                }
+            }
+
+            // ==========================
+            // VALIDATE ALL SERVICES FIRST
+            // ==========================
+
+            if (request.getServices() != null &&
+                    !request.getServices().isEmpty()) {
+
+                for (ServiceUpdateDto dto :
+                        request.getServices()) {
+
+                    Optional<ServiceProviderServices> optional =
+                            serviceRepository
+                                    .findByIdAndServiceProvider_Id(
+                                            dto.getProviderServiceId(),
+                                            provider.getId());
+
+                    if (optional.isEmpty()) {
+
+                        response.setStatus(false);
+
+                        response.setMessage(
+                                "You are not authorized to update Service Id : "
+                                        + dto.getProviderServiceId());
+
+                        return response;
+                    }
+                }
+            }
+
+            // ==========================
+            // UPDATE MOBILE
+            // ==========================
+
+            if (newMobile != null &&
+                    !newMobile.trim().isEmpty()) {
+
+                provider.setMobileNo(newMobile);
+
+                user.setMobileNo(newMobile);
+
+                // username = mobile number
+
+                user.setUsername(newMobile);
+            }
+
+            // ==========================
+            // UPDATE ADDRESS
+            // ==========================
+
+            provider.setPincode(
+                    request.getPincode());
+
+            provider.setPostOfficeName(
+                    request.getPostOfficeName());
+
+            provider.setPresentStateId(
+                    request.getPresentStateId());
+
+            provider.setPresentStateName(
+                    request.getPresentStateName());
+
+            provider.setPresentDistrictId(
+                    request.getPresentDistrictId());
+
+            provider.setPresentDistrictName(
+                    request.getPresentDistrictName());
+
+            provider.setModifiedBy(
+                    user.getUsername());
+
+            // ==========================
+            // SAVE USER & PROVIDER
+            // ==========================
+
+            userRepository.save(user);
+
+            serviceProviderRepository.save(provider);
+
+            // ==========================
+            // UPDATE SERVICES
+            // ==========================
+
+            if (request.getServices() != null &&
+                    !request.getServices().isEmpty()) {
+
+                for (ServiceUpdateDto dto :
+                        request.getServices()) {
+
+                    ServiceProviderServices service =
+                            serviceRepository
+                                    .findByIdAndServiceProvider_Id(
+                                            dto.getProviderServiceId(),
+                                            provider.getId())
+                                    .get();
+
+                    service.setServiceDescription(
+                            dto.getServiceDescription());
+
+                    service.setServiceCost(
+                            dto.getServiceCost());
+
+                    serviceRepository.save(service);
+                }
+            }
+
+            response.setStatus(true);
+
+            response.setMessage(
+                    "Profile updated successfully");
+
+            return response;
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
+            response.setStatus(false);
+
+            response.setMessage(
+                    "Something went wrong");
+
+            return response;
+        }
+    }
 }
