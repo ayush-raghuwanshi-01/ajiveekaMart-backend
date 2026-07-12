@@ -523,6 +523,7 @@ public class UserServiceImpl implements UserService {
 	            	 logger.error("Mobile number is required");
 	                response.put("status", false);
 	                response.put("message", "Mobile number is required");
+	                response.put("users", null);
 	                
 
 	                return ResponseEntity.badRequest().body(response);
@@ -536,6 +537,7 @@ public class UserServiceImpl implements UserService {
 
 	                response.put("status", false);
 	                response.put("message", "No users found");
+	                response.put("users", null);
 	                logger.error("No users found");
 	                return ResponseEntity.status(HttpStatus.SC_NOT_FOUND).body(response);
 	            }
@@ -560,6 +562,8 @@ public class UserServiceImpl implements UserService {
 
 	            response.put("status", true);
 	            response.put("users", userList);
+	            response.put("message", "user fetched successfully ");
+	          
 	            logger.error("user fetched successfully ");
 
 	            return ResponseEntity.ok(response);
@@ -569,14 +573,12 @@ public class UserServiceImpl implements UserService {
 	            e.printStackTrace();
 	            logger.error("Error in getUsersByMobile API", e);
 	            logger.error("message ->", e.getMessage());
-	            
-
-	          
-	          
+	       
 	            response.put("status", false);
 	            response.put("message", "Error fetching users");
 	            response.put("error",e.getMessage());
-	            response.put("error",e.getStackTrace());
+	            response.put("users", null);
+	           
 
 	            return ResponseEntity.status(HttpStatus.SC_INTERNAL_SERVER_ERROR).body(response);
 	        }
