@@ -17,9 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mapit.sup.trade.dto.ApiResponse;
-import com.mapit.sup.trade.dto.ApiResponseDTO;
 import com.mapit.sup.trade.dto.CancellationReasonDTO;
-import com.mapit.sup.trade.dto.ReturnReasonDTO;
 import com.mapit.sup.trade.order.dto.CancellationResponseDTO;
 import com.mapit.sup.trade.order.dto.CreateOrderCancellationRequest;
 import com.mapit.sup.trade.order.dto.PartialCancellationRequest;
@@ -160,60 +158,27 @@ public class OrderCancellationController {
 		}
 	}
 	
-  
-	@GetMapping("/cancellation-reasons")
-	public ResponseEntity<ApiResponseDTO<List<CancellationReasonDTO>>> getAllActiveReasons() {
-	    
-	    try {
-	        // Success Case
+
+
+	
+	  
+
+	    @GetMapping("/cancellation-reasons")
+	    public ResponseEntity<?> getAllActiveReasons() {
+	        
 	        List<CancellationReasonDTO> reasons = cancellationReasonService.getAllActiveReasons();
-	        
-	        ApiResponseDTO<List<CancellationReasonDTO>> response = new ApiResponseDTO<>(
-	                "success", 
-	                "Cancellation reasons fetched successfully", 
-	                reasons
-	        );
-	        
-	        return ResponseEntity.ok(response); // HTTP 200 OK
-	        
-	    } catch (Exception e) {
-	      
-	        ApiResponseDTO<List<CancellationReasonDTO>> errorResponse = new ApiResponseDTO<>(
-	                "failed", 
-	                "Failed to fetch cancellation reasons: " + e.getMessage(), 
-	                null 
-	        );  
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+	        return ResponseEntity.ok(reasons);
 	    }
-	}
+
+	    
 	
 
-	@GetMapping("/return-reasons")
-	public ResponseEntity<ApiResponseDTO<List<ReturnReasonDTO>>> getReturnReasons() {
+	     
+
+	        @GetMapping("/return-reasons")
+	        public ResponseEntity<?> getReturnReasons() {
+	            return ResponseEntity.ok(service.getAllReasons());
+	        }
 	    
-	    try {
-	      
-	        List<ReturnReasonDTO> reasons = service.getAllReasons();
-	        
-	        ApiResponseDTO<List<ReturnReasonDTO>> response = new ApiResponseDTO<>(
-	                "success", 
-	                "Return reasons fetched successfully", 
-	                reasons
-	        );
-	        
-	        return ResponseEntity.ok(response);
-	        
-	    } catch (Exception e) {
-	        
-	        ApiResponseDTO<List<ReturnReasonDTO>> errorResponse = new ApiResponseDTO<>(
-	                "failed", 
-	                "Failed to fetch return reasons: " + e.getMessage(), 
-	                null 
-	        );
-	        
-	        
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
-	    }
-	}
 
 }

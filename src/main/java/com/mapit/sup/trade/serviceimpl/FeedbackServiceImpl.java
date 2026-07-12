@@ -114,13 +114,10 @@ public class FeedbackServiceImpl implements FeedbackService {
         if(sellerId == null) {
             throw new IllegalArgumentException("Seller not found in order");
         }
-     
-        //SrlmSHG srlmSHG = srlmSHGRepo.findById(sellerId).orElse(null);
-        SrlmSHG srlmSHG = srlmSHGRepo.findByShgGroupCode(String.valueOf(sellerId));
-          
-        
+
+        SrlmSHG srlmSHG = srlmSHGRepo.findById(sellerId).orElse(null);
         if (srlmSHG == null) {
-            throw new IllegalArgumentException("Seller not foundss");
+            throw new IllegalArgumentException("Seller not found");
         }
 
 		ProductFeedback feedback = feedbackRepository

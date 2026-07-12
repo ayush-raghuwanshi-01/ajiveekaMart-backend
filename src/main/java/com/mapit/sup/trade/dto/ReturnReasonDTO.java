@@ -2,9 +2,9 @@ package com.mapit.sup.trade.dto;
 
 public class ReturnReasonDTO {
 
-    private Long reasonId;     
+    private Long reasonId;     // 👈 Long
     private String reasonText;
-    private Boolean isOther;   
+    private Boolean isOther;   // Boolean fine (wrapper ok)
 
     public ReturnReasonDTO(Long reasonId, String reasonText, Boolean isOther) {
         this.reasonId = reasonId;
