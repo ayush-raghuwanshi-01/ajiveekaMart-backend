@@ -22,80 +22,140 @@ public interface ServiceProviderServicesRepository extends JpaRepository<Service
 	void deleteByServiceProvider_Id(Long serviceProviderId);
 	
 	
+//	@Query(value =
+//	        "SELECT " +
+//	        "sps.id, " +
+//	        "sp.id, " +
+//
+//	        "CONCAT(" +
+//	        "COALESCE(sam.first_name,''),' '," +
+//	        "COALESCE(sam.middle_name,''),' '," +
+//	        "COALESCE(sam.last_name,'')" +
+//	        ") AS serviceProviderName, " +
+//
+//	        "sam.samagra_id, " +
+//	        "sam.email_id, " +
+//	        "sp.mobile_no, " +
+//
+//	        "srv.id, " +
+//	        "srv.service_name, " +
+//
+//	        "cat.id, " +
+//	        "cat.name, " +
+//
+//	        "sub.id, " +
+//	        "sub.name, " +
+//
+//	        "sps.service_description, " +
+//	        "sps.service_cost, " +
+//	        "sps.gst_percent, " +
+//	        "sps.document_path, " +
+//	        "sps.subscription_amount, " +
+//	        "sps.approval_status, " +
+//	        "sps.reject_remark " +
+//
+//	        "FROM tbl_service_provider_services sps " +
+//
+//	        "INNER JOIN tbl_service_providers sp " +
+//	        "ON sp.id = sps.service_provider_id " +
+//
+//	        "LEFT JOIN tbl_service_provider_samagra sam " +
+//	        "ON sam.service_provider_id = sp.id " +
+//
+//	        "LEFT JOIN mst_service srv " +
+//	        "ON srv.id = sps.service_id " +
+//
+//	        "LEFT JOIN mst_service_category cat " +
+//	        "ON cat.id = sps.category_id " +
+//
+//	        "LEFT JOIN mst_service_subcategory sub " +
+//	        "ON sub.id = sps.subcategory_id " +
+//
+////	        "WHERE sp.approval_status='APPROVED' " +
+//"WHERE sp.approval_status_id = 2" +
+//	       
+//	        "AND sp.present_district_id = :districtId " +
+//
+//	        "AND ( " +
+//	        ":search='' " +
+//
+//	        "OR sp.mobile_no LIKE CONCAT('%',:search,'%') " +
+//
+//	        "OR sam.samagra_id LIKE CONCAT('%',:search,'%') " +
+//
+//	        "OR sam.first_name LIKE CONCAT('%',:search,'%') " +
+//
+//	        "OR sam.last_name LIKE CONCAT('%',:search,'%') " +
+//
+//	        "OR srv.service_name LIKE CONCAT('%',:search,'%') " +
+//
+//	        "OR cat.name LIKE CONCAT('%',:search,'%') " +
+//
+//	        "OR sub.name LIKE CONCAT('%',:search,'%') " +
+//
+//	        ") " +
+//
+//	        "ORDER BY sps.id DESC " +
+//
+//	        "LIMIT :start,:length",
+//	        nativeQuery = true)
+//	List<Object[]> fetchApprovedServices(
+//	        @Param("search") String search,
+//	        @Param("districtId") Long districtId,
+//	        @Param("start") Integer start,
+//	        @Param("length") Integer length);
+	
 	@Query(value =
 	        "SELECT " +
 	        "sps.id, " +
 	        "sp.id, " +
-
 	        "CONCAT(" +
 	        "COALESCE(sam.first_name,''),' '," +
 	        "COALESCE(sam.middle_name,''),' '," +
 	        "COALESCE(sam.last_name,'')" +
 	        ") AS serviceProviderName, " +
-
 	        "sam.samagra_id, " +
 	        "sam.email_id, " +
 	        "sp.mobile_no, " +
-
 	        "srv.id, " +
 	        "srv.service_name, " +
-
 	        "cat.id, " +
 	        "cat.name, " +
-
 	        "sub.id, " +
 	        "sub.name, " +
-
 	        "sps.service_description, " +
 	        "sps.service_cost, " +
 	        "sps.gst_percent, " +
 	        "sps.document_path, " +
 	        "sps.subscription_amount, " +
-	        "sps.approval_status, " +
+	        
+	        "ss.status_name AS approval_status, " + 
+	        
 	        "sps.reject_remark " +
 
 	        "FROM tbl_service_provider_services sps " +
+	        "INNER JOIN tbl_service_providers sp ON sp.id = sps.service_provider_id " +
+	        "LEFT JOIN tbl_service_provider_samagra sam ON sam.service_provider_id = sp.id " +
+	        "LEFT JOIN mst_service srv ON srv.id = sps.service_id " +
+	        "LEFT JOIN mst_service_category cat ON cat.id = sps.category_id " +
+	        "LEFT JOIN mst_service_subcategory sub ON sub.id = sps.subcategory_id " +
+	        
 
-	        "INNER JOIN tbl_service_providers sp " +
-	        "ON sp.id = sps.service_provider_id " +
+	        "LEFT JOIN mst_service_status ss ON ss.id = sps.approval_status_id " + 
 
-	        "LEFT JOIN tbl_service_provider_samagra sam " +
-	        "ON sam.service_provider_id = sp.id " +
-
-	        "LEFT JOIN mst_service srv " +
-	        "ON srv.id = sps.service_id " +
-
-	        "LEFT JOIN mst_service_category cat " +
-	        "ON cat.id = sps.category_id " +
-
-	        "LEFT JOIN mst_service_subcategory sub " +
-	        "ON sub.id = sps.subcategory_id " +
-
-	        "WHERE sp.approval_status='APPROVED' " +
-	       
+	        "WHERE sp.approval_status_id = 2 " +
 	        "AND sp.present_district_id = :districtId " +
-
 	        "AND ( " +
 	        ":search='' " +
-
 	        "OR sp.mobile_no LIKE CONCAT('%',:search,'%') " +
-
 	        "OR sam.samagra_id LIKE CONCAT('%',:search,'%') " +
-
 	        "OR sam.first_name LIKE CONCAT('%',:search,'%') " +
-
 	        "OR sam.last_name LIKE CONCAT('%',:search,'%') " +
-
 	        "OR srv.service_name LIKE CONCAT('%',:search,'%') " +
-
 	        "OR cat.name LIKE CONCAT('%',:search,'%') " +
-
 	        "OR sub.name LIKE CONCAT('%',:search,'%') " +
-
 	        ") " +
-
 	        "ORDER BY sps.id DESC " +
-
 	        "LIMIT :start,:length",
 	        nativeQuery = true)
 	List<Object[]> fetchApprovedServices(
@@ -124,7 +184,8 @@ public interface ServiceProviderServicesRepository extends JpaRepository<Service
 	        "LEFT JOIN mst_service_subcategory sub " +
 	        "ON sub.id=sps.subcategory_id " +
 
-	        "WHERE sp.approval_status='APPROVED' " +
+//	        "WHERE sp.approval_status='APPROVED' " +
+"WHERE sp.approval_status_id = 2 " +
 	        
 			"AND sp.present_district_id=:districtId " +
 
@@ -153,24 +214,67 @@ public interface ServiceProviderServicesRepository extends JpaRepository<Service
 	
 	
 
-	
-    boolean existsByServiceProviderIdAndServiceIdAndApprovalStatus(
-            Long serviceProviderId,
-            Long serviceId,
-            String approvalStatus
-    );
+	//old enum
+//    boolean existsByServiceProviderIdAndServiceIdAndApprovalStatus(
+//            Long serviceProviderId,
+//            Long serviceId,
+//            String approvalStatus
+//    );
     
-    // after payment integration we will use this  repo method instead of this -existsByServiceProviderIdAndServiceIdAndApprovalStatus
-    boolean existsByServiceProviderIdAndServiceIdAndApprovalStatusAndIsEnable(
+	boolean existsByServiceProviderIdAndServiceIdAndApprovalStatusId(
             Long serviceProviderId,
             Long serviceId,
-            String approvalStatus,
-            Boolean isEnable// (change me later)
+            Integer approvalStatusId
+    );
+	
+	
+	// old enum
+//     boolean existsByServiceProviderIdAndServiceIdAndApprovalStatusAndIsEnable(
+//            Long serviceProviderId,
+//            Long serviceId,
+//            String approvalStatus,
+//            Boolean isEnable// (change me later)
+//    );
+	
+	boolean existsByServiceProviderIdAndServiceIdAndApprovalStatusIdAndIsEnable(
+            Long serviceProviderId,
+            Long serviceId,
+            Integer approvalStatusId,
+            Boolean isEnable
     );
     //-------------------------------------
     
-    
-    @Query(value = """
+    //enum
+//    @Query(value = """
+//            SELECT sps.*
+//            FROM tbl_service_provider_services sps
+//
+//            INNER JOIN tbl_service_providers sp
+//                    ON sp.id = sps.service_provider_id
+//
+//            INNER JOIN users u
+//                    ON u.id = sp.user_id
+//
+//            WHERE sps.service_id = :serviceId
+//
+//            AND sps.approval_status = 'APPROVED'
+//            -- AND sps.is_enable = 1  --(change me later)
+//
+//    
+//    		
+//            AND sp.approval_status = 'APPROVED'
+//            AND sp.status = 'ACTIVE'
+//            AND sp.is_available = 1
+//
+//            AND u.status = 'ACTIVE'
+//
+//            AND sp.present_district_id = :districtId
+//            """,
+//            nativeQuery = true)
+//    List<ServiceProviderServices> getProvidersByServiceAndDistrict(
+//            @Param("serviceId") Long serviceId,
+//            @Param("districtId") Long districtId);
+	@Query(value = """
             SELECT sps.*
             FROM tbl_service_provider_services sps
 
@@ -182,17 +286,14 @@ public interface ServiceProviderServicesRepository extends JpaRepository<Service
 
             WHERE sps.service_id = :serviceId
 
-            AND sps.approval_status = 'APPROVED'
-            -- AND sps.is_enable = 1  --(change me later)
-
-    
-    		
-            AND sp.approval_status = 'APPROVED'
+           
+            AND sps.approval_status_id = 2
+            AND sp.approval_status_id = 2
+             -- AND sps.is_enable = 1  --(change me later)
+            
             AND sp.status = 'ACTIVE'
             AND sp.is_available = 1
-
             AND u.status = 'ACTIVE'
-
             AND sp.present_district_id = :districtId
             """,
             nativeQuery = true)

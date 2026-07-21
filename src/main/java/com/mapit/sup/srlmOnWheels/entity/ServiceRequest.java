@@ -42,8 +42,11 @@ public class ServiceRequest {
     @Column(name = "pincode", length = 10)
     private String pincode;
 
-    @Column(name = "status", length = 20)
-    private String status = "PENDING";
+    @Column(name = "status_id")
+    private Integer statusId = 1; // Default PENDING (1)
+
+    public Integer getStatusId() { return statusId; }
+    public void setStatusId(Integer statusId) { this.statusId = statusId; }
     
     @Column(name = "cancellation_reason")
     private String cancellationReason;
@@ -63,25 +66,27 @@ public class ServiceRequest {
     public ServiceRequest() {
     }
 
-    // Parameterized Constructor
-
-    public ServiceRequest(Long id, Long userId, Long serviceId, String requestDescription, LocalDate preferredDate, LocalTime preferredStartTime, LocalTime preferredEndTime, String serviceAddress, String pincode, String status, LocalDateTime createdDate, LocalDateTime modifiedDate) {
-        this.id = id;
-        this.userId = userId;
-        this.serviceId = serviceId;
-        this.requestDescription = requestDescription;
-        this.preferredDate = preferredDate;
-        this.preferredStartTime = preferredStartTime;
-        this.preferredEndTime = preferredEndTime;
-        this.serviceAddress = serviceAddress;
-        this.pincode = pincode;
-        this.status = status;
-        this.createdDate = createdDate;
-        this.modifiedDate = modifiedDate;
-    }
-
-    //getters and setters
-
+ 
+    public ServiceRequest(Long id, Long userId, Long serviceId, String requestDescription, LocalDate preferredDate,
+			LocalTime preferredStartTime, LocalTime preferredEndTime, String serviceAddress, String pincode,
+			Integer statusId, String cancellationReason, LocalDateTime cancelledDate, LocalDateTime createdDate,
+			LocalDateTime modifiedDate) {
+		super();
+		this.id = id;
+		this.userId = userId;
+		this.serviceId = serviceId;
+		this.requestDescription = requestDescription;
+		this.preferredDate = preferredDate;
+		this.preferredStartTime = preferredStartTime;
+		this.preferredEndTime = preferredEndTime;
+		this.serviceAddress = serviceAddress;
+		this.pincode = pincode;
+		this.statusId = statusId;
+		this.cancellationReason = cancellationReason;
+		this.cancelledDate = cancelledDate;
+		this.createdDate = createdDate;
+		this.modifiedDate = modifiedDate;
+	}
 
     public Long getId() {
         return id;
@@ -171,13 +176,7 @@ public class ServiceRequest {
         this.pincode = pincode;
     }
 
-    public String getStatus() {
-        return status;
-    }
 
-    public void setStatus(String status) {
-        this.status = status;
-    }
 
     public LocalDateTime getCreatedDate() {
         return createdDate;

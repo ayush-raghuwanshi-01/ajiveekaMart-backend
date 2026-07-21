@@ -13,106 +13,103 @@ import com.mapit.sup.srlmOnWheels.dto.ServiceDetailsDto;
 import com.mapit.sup.srlmOnWheels.entity.ServiceMaster;
 
 @Repository
-public interface ServiceMasterRepository  extends JpaRepository<ServiceMaster,Long> {
+public interface ServiceMasterRepository extends JpaRepository<ServiceMaster, Long> {
 
-    Boolean existsByCategoryIdAndSubcategoryId(Long categoryId ,Long subCategoryId);
-    @Query("""
-    	    SELECT new com.mapit.sup.srlmOnWheels.dto.ServiceDetailsDto(
-    	        s.id,
-    	        s.serviceName,
-    	        s.description,
-    	        s.status,
-    	        s.serviceSubscriptionAmount,
-    	        s.serviceGstPercent,
+	Boolean existsByCategoryIdAndSubcategoryId(Long categoryId, Long subCategoryId);
 
-    	        c.id,
-    	        c.name,
-    	        c.nameHi,
-    	        c.price,
-    	        c.sgst,
-    	        c.cgst,
-    	        c.igst,
+	@Query("""
+			    SELECT new com.mapit.sup.srlmOnWheels.dto.ServiceDetailsDto(
+			        s.id,
+			        s.serviceName,
+			        s.description,
+			        s.status,
+			        s.serviceSubscriptionAmount,
+			        s.serviceGstPercent,
 
-    	        sc.id,
-    	        sc.name,
-    	        sc.nameHi,
-    	        sc.price,
-    	        sc.sgst,
-    	        sc.cgst,
-    	        sc.igst
-    	    )
-    	    FROM ServiceMaster s,
-    	         ServiceCategoryMaster c,
-    	         ServiceSubcategoryMaster sc
-    	    WHERE c.id = s.categoryId
-    	      AND sc.id = s.subcategoryId
-    	      AND sc.category.id = c.id
-    	      AND c.isActive = true
-    	      AND sc.isActive = true
-    	    ORDER BY s.id DESC
-    	""")
-    	List<ServiceDetailsDto> fetchServiceDetails();
-    
-    @Query("""
-    	    SELECT new com.mapit.sup.srlmOnWheels.dto.ServiceDetailsDto(
+			        c.id,
+			        c.name,
+			        c.nameHi,
+			        c.price,
+			        c.sgst,
+			        c.cgst,
+			        c.igst,
 
-    	        s.id,
-    	        s.serviceName,
-    	        s.description,
-    	        s.status,
-    	        s.serviceSubscriptionAmount,
-    	        s.serviceGstPercent,
+			        sc.id,
+			        sc.name,
+			        sc.nameHi,
+			        sc.price,
+			        sc.sgst,
+			        sc.cgst,
+			        sc.igst
+			    )
+			    FROM ServiceMaster s,
+			         ServiceCategoryMaster c,
+			         ServiceSubcategoryMaster sc
+			    WHERE c.id = s.categoryId
+			      AND sc.id = s.subcategoryId
+			      AND sc.category.id = c.id
+			      AND c.isActive = true
+			      AND sc.isActive = true
+			    ORDER BY s.id DESC
+			""")
+	List<ServiceDetailsDto> fetchServiceDetails();
 
-    	        c.id,
-    	        c.name,
-    	        c.nameHi,
-    	        c.price,
-    	        c.sgst,
-    	        c.cgst,
-    	        c.igst,
+	@Query("""
+			    SELECT new com.mapit.sup.srlmOnWheels.dto.ServiceDetailsDto(
 
-    	        sc.id,
-    	        sc.name,
-    	        sc.nameHi,
-    	        sc.price,
-    	        sc.sgst,
-    	        sc.cgst,
-    	        sc.igst
-    	    )
+			        s.id,
+			        s.serviceName,
+			        s.description,
+			        s.status,
+			        s.serviceSubscriptionAmount,
+			        s.serviceGstPercent,
 
-    	    FROM ServiceMaster s
-    	    JOIN ServiceCategoryMaster c
-    	        ON c.id = s.categoryId
+			        c.id,
+			        c.name,
+			        c.nameHi,
+			        c.price,
+			        c.sgst,
+			        c.cgst,
+			        c.igst,
 
-    	    JOIN ServiceSubcategoryMaster sc
-    	        ON sc.id = s.subcategoryId
+			        sc.id,
+			        sc.name,
+			        sc.nameHi,
+			        sc.price,
+			        sc.sgst,
+			        sc.cgst,
+			        sc.igst
+			    )
 
-    	    WHERE c.isActive = true
-    	      AND sc.isActive = true
+			    FROM ServiceMaster s
+			    JOIN ServiceCategoryMaster c
+			        ON c.id = s.categoryId
 
-    	      AND (
-    	            :search IS NULL
-    	            OR LOWER(s.serviceName) LIKE LOWER(CONCAT('%', :search, '%'))
-    	            OR LOWER(s.description) LIKE LOWER(CONCAT('%', :search, '%'))
-    	          )
+			    JOIN ServiceSubcategoryMaster sc
+			        ON sc.id = s.subcategoryId
 
-    	      AND (
-    	            :categoryId IS NULL
-    	            OR c.id = :categoryId
-    	          )
+			    WHERE c.isActive = true
+			      AND sc.isActive = true
 
-    	      AND (
-    	            :subCategoryId IS NULL
-    	            OR sc.id = :subCategoryId
-    	          )
-    	""")
-    	Page<ServiceDetailsDto> getAllServices(
-    	        @Param("search") String search,
-    	        @Param("categoryId") Long categoryId,
-    	        @Param("subCategoryId") Long subCategoryId,
-    	        Pageable pageable
-    	);
-    
-    List<ServiceMaster> findByIdIn(List<Long> ids);
+			      AND (
+			            :search IS NULL
+			            OR LOWER(s.serviceName) LIKE LOWER(CONCAT('%', :search, '%'))
+			            OR LOWER(s.description) LIKE LOWER(CONCAT('%', :search, '%'))
+			          )
+
+			      AND (
+			            :categoryId IS NULL
+			            OR c.id = :categoryId
+			          )
+
+			      AND (
+			            :subCategoryId IS NULL
+			            OR sc.id = :subCategoryId
+			          )
+			""")
+	Page<ServiceDetailsDto> getAllServices(@Param("search") String search, @Param("categoryId") Long categoryId,
+			@Param("subCategoryId") Long subCategoryId, Pageable pageable);
+
+	List<ServiceMaster> findByIdIn(List<Long> ids);
 
 }

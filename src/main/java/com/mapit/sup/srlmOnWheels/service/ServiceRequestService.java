@@ -16,9 +16,7 @@ public interface ServiceRequestService {
     //List<ServiceRequestResponseDto> getServiceRequest(Long serviceId, Long pincode);
 
     AddServiceDto addService(AddServiceDto dto);
-
     List<ServiceCategoryMaster> getCategoriesWithChild();
-
     List<ServiceDetailsDto> getServiceDetails();
     Page<ServiceDetailsDto> getAllServices(
             int page,
