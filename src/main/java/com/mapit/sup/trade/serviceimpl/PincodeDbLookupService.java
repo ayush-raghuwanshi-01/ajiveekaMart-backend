@@ -87,17 +87,16 @@ public class PincodeDbLookupService {
     
     public PincodeLookupResponse fetchPinCodeForWheels(Long pinStr) {
 
-        // Existing pincode API call
         PincodeLookupResponse res = fetchPinCode(pinStr);
 
-        // Agar pincode invalid ya not found hai to wahi response return kar do
+       
         if (!"Success".equalsIgnoreCase(res.getStatus())) {
             return res;
         }
 
         Integer districtId = res.getDistrictId();
 
-        // District request exist hi nahi karti
+      
         if (!districtServiceRequestRepository.existsByDistrictId(districtId)) {
 
             res.setStatus("Error");
@@ -107,7 +106,7 @@ public class PincodeDbLookupService {
             return res;
         }
 
-        // District hai but inactive hai
+      
         if (!districtServiceRequestRepository.existsByDistrictIdAndIsActive(districtId, 1)) {
 
             res.setStatus("Error");
@@ -117,7 +116,7 @@ public class PincodeDbLookupService {
             return res;
         }
 
-        // District active hai
+        
         return res;
     }
 }

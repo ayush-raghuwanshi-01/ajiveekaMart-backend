@@ -1317,140 +1317,96 @@ public class MpMartServiceImpl implements MpMartService {
 	            search,
 	            userProfileBean);
 	}
-	
+
 	@Transactional
 	@Override
-	public ResponseObject updateServiceProviderApproval(
-	        ApprovalRequestDto req) {
+	public ResponseObject updateServiceProviderApproval(ApprovalRequestDto req) {
 
 	    ResponseObject res = new ResponseObject();
 
 	    try {
-
+	        // =====================================================
+	        // BASIC VALIDATION
+	        // =====================================================
 	        if (req.getId() == null) {
-
 	            res.setStatus(false);
 	            res.setMessage("Service Provider Id required");
-
 	            return res;
 	        }
 
-	        if (req.getDecision() == null
-	                || req.getDecision().trim().isEmpty()) {
-
+	        if (req.getDecision() == null || req.getDecision().trim().isEmpty()) {
 	            res.setStatus(false);
 	            res.setMessage("Decision required");
-
 	            return res;
 	        }
 
-	        ServiceProvider sp =
-	                serviceProviderRepository
-	                        .findById(req.getId())
-	                        .orElseThrow(() ->
-	                                new RuntimeException(
-	                                        "Service Provider not found"));
+	        ServiceProvider sp = serviceProviderRepository.findById(req.getId())
+	                .orElseThrow(() -> new RuntimeException("Service Provider not found"));
 
-	        // ================= APPROVE =================
+	        String decisionStr = req.getDecision().trim().toUpperCase();
 
-	        if ("APPROVE".equalsIgnoreCase(
-	                req.getDecision())) {
-
-//	            srlmOnWheelsService.saveHistory(
-//	                    sp,
-//	                    "APPROVE",
-//	                    "DISTRICT_USER");
+	        // =====================================================
+	        // APPROVE FLOW (approvalStatusId = 2)
+	        // =====================================================
+	        if ("APPROVE".equals(decisionStr)) {
 
 	            sp.setIsApproved(true);
-
-	            sp.setApprovalStatus("APPROVED");
-
-	            sp.setApproveDate(
-	                    LocalDateTime.now());
-
+	            sp.setApprovalStatusId(2); 
+	            sp.setApproveDate(LocalDateTime.now());
 	            sp.setRejectRemark(null);
 
-	            // ================= USER ACTIVE =================
-
-	            Users user =
-	                    userRepository.findById(
-	                            sp.getUserId())
-	                            .orElseThrow(() ->
-	                                    new RuntimeException(
-	                                            "User not found"));
+	            // USER STATUS ACTIVE
+	            Users user = userRepository.findById(sp.getUserId())
+	                    .orElseThrow(() -> new RuntimeException("User not found"));
 
 	            user.setStatus("ACTIVE");
-
 	            userRepository.save(user);
 	        }
 
-	        // ================= REJECT =================
+	        // =====================================================
+	        // REJECT FLOW (approvalStatusId = 3)
+	        // =====================================================
+	        else if ("REJECT".equals(decisionStr)) {
 
-	        else if ("REJECT".equalsIgnoreCase(
-	                req.getDecision())) {
-
-	            if (req.getRemark() == null
-	                    || req.getRemark().trim().isEmpty()) {
-
-	                throw new RuntimeException(
-	                        "Reject remark required");
+	            if (req.getRemark() == null || req.getRemark().trim().isEmpty()) {
+	                res.setStatus(false);
+	                res.setMessage("Reject remark required");
+	                return res;
 	            }
 
-//	            srlmOnWheelsService.saveHistory(
-//	                    sp,
-//	                    "REJECT",
-//	                    "DISTRICT_USER");
-
 	            sp.setIsApproved(false);
-
-	            sp.setApprovalStatus("REJECTED");
-
-	            sp.setRejectRemark(
-	                    req.getRemark());
-
+	            sp.setApprovalStatusId(3); 
+	            sp.setRejectRemark(req.getRemark().trim());
 	            sp.setApproveDate(null);
 
-	            // ================= USER INACTIVE =================
-
-	            Users user =
-	                    userRepository.findById(
-	                            sp.getUserId())
-	                            .orElseThrow(() ->
-	                                    new RuntimeException(
-	                                            "User not found"));
+	            // USER STATUS INACTIVE
+	            Users user = userRepository.findById(sp.getUserId())
+	                    .orElseThrow(() -> new RuntimeException("User not found"));
 
 	            user.setStatus("INACTIVE");
-
 	            userRepository.save(user);
 	        }
 
 	        else {
-
-	            throw new RuntimeException(
-	                    "Invalid decision");
+	            res.setStatus(false);
+	            res.setMessage("Invalid decision. Allowed values are APPROVE or REJECT");
+	            return res;
 	        }
 
-	        // ================= SAVE =================
-
+	        // ================= SAVE & RESPONSE =================
 	        serviceProviderRepository.save(sp);
 
 	        res.setStatus(true);
-
 	        res.setFlag(true);
-
-	        res.setMessage(
-	                "Service Provider "
-	                        + sp.getApprovalStatus()
-	                        + " successfully");
+	        
+	     
+	        String finalStatusText = "APPROVE".equals(decisionStr) ? "APPROVED" : "REJECTED";
+	        res.setMessage("Service Provider " + finalStatusText + " successfully");
 
 	    } catch (Exception e) {
-
 	        e.printStackTrace();
-
 	        res.setStatus(false);
-
 	        res.setFlag(false);
-
 	        res.setMessage(e.getMessage());
 	    }
 
@@ -1579,200 +1535,240 @@ public class MpMartServiceImpl implements MpMartService {
 
 	    return response;
 	}
-	
-	
 
+	
 	@Transactional
-	public void updateServiceApproval(
-	        ServiceApprovalRequestDTO request) {
+	public void updateServiceApproval(ServiceApprovalRequestDTO request) {
 
-	    ServiceProviderServices service =
-	            serviceProviderServicesRepository
-	                    .findById(request.getId())
-	                    .orElseThrow(() ->
-	                            new RuntimeException(
-	                                    "Service not found"));
+	    if (request.getId() == null) {
+	        throw new RuntimeException("Service Mapping Id is required");
+	    }
 
-	    if ("APPROVE".equalsIgnoreCase(
-	            request.getDecision())) {
+	    ServiceProviderServices service = serviceProviderServicesRepository
+	            .findById(request.getId())
+	            .orElseThrow(() -> new RuntimeException("Service not found"));
 
-	        service.setApprovalStatus("APPROVED");
+	    String decisionStr = request.getDecision() != null ? request.getDecision().trim().toUpperCase() : "";
+
+	    // =====================================================
+	    // APPROVE FLOW (approvalStatusId = 2)
+	    // =====================================================
+	    if ("APPROVE".equals(decisionStr)) {
+	        
+	         service.setApprovalStatusId(2); 
 	        service.setRejectRemark(null);
 
-	    } else if ("REJECT".equalsIgnoreCase(
-	            request.getDecision())) {
+	    } 
+	    // =====================================================
+	    // REJECT FLOW (approvalStatusId = 3)
+	    // =====================================================
+	    else if ("REJECT".equals(decisionStr)) {
 
-	        if (request.getRemark() == null
-	                || request.getRemark().trim().isEmpty()) {
-
-	            throw new RuntimeException(
-	                    "Reject remark is required");
+	        if (request.getRemark() == null || request.getRemark().trim().isEmpty()) {
+	            throw new RuntimeException("Reject remark is required");
 	        }
 
-	        service.setApprovalStatus("REJECTED");
-	        service.setRejectRemark(
-	                request.getRemark());
+	        service.setApprovalStatusId(3); 
+	        service.setRejectRemark(request.getRemark().trim());
 
 	    } else {
-
-	        throw new RuntimeException(
-	                "Invalid decision");
+	        throw new RuntimeException("Invalid decision. Allowed values are APPROVE or REJECT");
 	    }
 
 	    serviceProviderServicesRepository.save(service);
 	}
-	
-	@Override
+
 	@Transactional
-	public ResponseObject saveDistrictServiceRequest(ProfileBean profileBean) {
+    @Override
+    public ResponseObject saveDistrictServiceRequest(ProfileBean profileBean) {
 
-	    ResponseObject response = new ResponseObject();
+        ResponseObject response = new ResponseObject();
 
-		
-	    DemographyBean parentDemography = CommonData.getInstance().demography
-	            .get(profileBean.getOffice().getDemography().getDemoGraphyId());
+        try {
+            // =====================================================
+            // OFFICE & DEMOGRAPHY VALIDATION
+            // =====================================================
+            if (profileBean.getOffice() == null || profileBean.getOffice().getDemography() == null) {
+                response.setStatus(false);
+                response.setMessage("Office or Demography details missing in user profile.");
+                return response;
+            }
 
-	    if (parentDemography == null
-	            || parentDemography.getDemographyTypeBean().getDemograpgyTypeId()
-	            != Constants.DEMOGRAPHY_TYPEID_DISTRICT) {
+            DemographyBean parentDemography = CommonData.getInstance().demography
+                    .get(profileBean.getOffice().getDemography().getDemoGraphyId());
 
-	        response.setStatus(false);
-	        response.setMessage("Only District User can submit request.");
-	        return response;
-	    }
+            if (parentDemography == null
+                    || parentDemography.getDemographyTypeBean().getDemograpgyTypeId()
+                    != Constants.DEMOGRAPHY_TYPEID_DISTRICT) {
 
-	    
-//	    if (profileBean.getUser().getDistrict() != null) {
-//	        districtId = Integer.parseInt(profileBean.getUser().getDistrict());
-//	    }
-	    Integer demographyId = profileBean
-	            .getOffice()
-	            .getDemographyId()
-	            .intValue();
+                response.setStatus(false);
+                response.setMessage("Only District User can submit request.");
+                return response;
+            }
 
-	 
-	    
-	    	System.out.println("demographyId ->" +demographyId);
-	    	boolean exists = districtServiceRequestRepository
-	    	        .existsByDistrictIdAndIsActive(
-	    	        		demographyId,
-	    	                1);
+            Integer demographyId = profileBean.getOffice().getDemographyId().intValue();
+            System.out.println("Processing Demography (District) ID -> " + demographyId);
 
-	    	if (exists) {
-	    	    response.setStatus(false);
-	    	    response.setMessage("Request already submitted.");
-	    	    return response;
-	    	}
+            // =====================================================
+            // DUPLICATE REQUEST CHECK (IsActive = 1)
+            // =====================================================
+            boolean exists = districtServiceRequestRepository
+                    .existsByDistrictIdAndIsActive(demographyId, 1);
 
-	    DistrictServiceRequest entity = new DistrictServiceRequest();
+            if (exists) {
+                response.setStatus(false);
+                response.setMessage("An active wheels system request already exists for this district.");
+                return response;
+            }
 
-	    entity.setUserId(profileBean.getUser().getId());
+            // =====================================================
+            // FETCH STATUS ID FROM MASTER
+            // =====================================================
+            Integer targetStatusId = 1; // Default PENDING = 1
+            try {
+                ServiceRequestStatus pendingStatus = serviceRequestStatusRepository
+                        .findByStatusNameIgnoreCaseAndIsActive("Pending", 1)
+                        .orElse(null);
+                
+                if (pendingStatus != null) {
+                    targetStatusId = pendingStatus.getId();
+                }
+            } catch (Exception e) {
+                logger.error("Error fetching status from ServiceRequestStatusRepository, falling back to default ID 1", e);
+            }
 
-	    entity.setDistrictId(demographyId);
+            // =====================================================
+            // SAVE DISTRICT SERVICE REQUEST
+            // =====================================================
+            DistrictServiceRequest entity = new DistrictServiceRequest();
+            entity.setUserId(profileBean.getUser().getId());
+            entity.setDistrictId(demographyId);
+            entity.setStatusId(targetStatusId);
+            entity.setIsActive(0); // Keval Admin approval ke baad active (1) hoga
 
-	    entity.setStatusId(1); // Pending
+            districtServiceRequestRepository.save(entity);
 
-	    ServiceRequestStatus pendingStatus =
-	            serviceRequestStatusRepository
-	            .findByStatusNameIgnoreCaseAndIsActive("Pending", 1)
-	            .orElseThrow(() ->
-	                    new RuntimeException("Pending status not found."));
+            response.setStatus(true);
+            response.setMessage("District service request submitted successfully.");
 
-//	    entity.setStatusId(pendingStatus.getStatusId());
-	    entity.setStatusId(pendingStatus.getId());
-	    entity.setIsActive(0);
+        } catch (Exception e) {
+            e.printStackTrace();
+            response.setStatus(false);
+            response.setMessage("Something went wrong while submitting request: " + e.getMessage());
+        }
 
-	    districtServiceRequestRepository.save(entity);
-
-	    response.setStatus(true);
-	    response.setMessage("Request submitted successfully.");
-
-	    return response;
-	}
+        return response;
+    }
 	
+    @Override
+    public ResponseObject approveDistrictServiceRequest(Long requestId, ProfileBean profileBean) {
+
+        ResponseObject response = new ResponseObject();
+
+        try {
+            // =====================================================
+            // ADMIN ROLE VALIDATION
+            // =====================================================
+            if (profileBean.getOffice() == null || profileBean.getOffice().getDemography() == null) {
+                response.setStatus(false);
+                response.setMessage("Office or Demography details missing in user profile.");
+                return response;
+            }
+
+            DemographyBean parentDemography = CommonData.getInstance().demography
+                    .get(profileBean.getOffice().getDemography().getDemoGraphyId());
+            
+            if (parentDemography == null
+                    || parentDemography.getDemographyTypeBean().getDemograpgyTypeId()
+                    != Constants.DEMOGRAPHY_TYPEID_STATE) {
+                
+                response.setStatus(false);
+                response.setMessage("Only Admin User can accept request.");
+                return response;
+            }
+
+            // =====================================================
+            // FETCH DISTRICT REQUEST
+            // =====================================================
+            DistrictServiceRequest districtReq = districtServiceRequestRepository.findById(requestId)
+                    .orElse(null);
+
+            if (districtReq == null) {
+                response.setStatus(false);
+                response.setMessage("District service request not found.");
+                return response;
+            }
+
+            // =====================================================
+            // FETCH STATUS ID FROM MASTER (With Fallback Support)
+            // =====================================================
+            Integer targetStatusId = 2; // Default ACCEPTED/APPROVED = 2
+            try {
+                ServiceRequestStatus approvedStatus = serviceRequestStatusRepository
+                        .findByStatusNameIgnoreCaseAndIsActive("Accepted", 1)
+                        .orElse(null);
+
+                if (approvedStatus != null) {
+                    targetStatusId = approvedStatus.getId();
+                }
+            } catch (Exception e) {
+                logger.error("Error fetching 'Accepted' status from master table, falling back to default ID 2", e);
+            }
+
+            // =====================================================
+            // UPDATE & SAVE REQUEST
+            // =====================================================
+            districtReq.setStatusId(targetStatusId);
+            districtReq.setIsActive(1); // Approval ke baad district wheels system active (1) ho gaya
+
+            districtServiceRequestRepository.save(districtReq);
+
+            response.setStatus(true);
+            response.setMessage("District service request approved successfully.");
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            response.setStatus(false);
+            response.setMessage("Something went wrong while approving request: " + e.getMessage());
+        }
+
+        return response;
+    }
+
 	@Override
-	@Transactional
-	public ResponseObject approveDistrictServiceRequest(Long requestId,
-	        ProfileBean profileBean) {
+    public ResponseObject getMyRequest(ProfileBean profileBean) {
 
-	    ResponseObject response = new ResponseObject();
+        ResponseObject response = new ResponseObject();
 
+        try {
+            if (profileBean == null || profileBean.getUser() == null) {
+                response.setStatus(false);
+                response.setMessage("User profile details missing.");
+                return response;
+            }
 
-	    
-	    
-	    ////
-	    DemographyBean parentDemography = CommonData.getInstance().demography
-	            .get(profileBean.getOffice().getDemography().getDemoGraphyId());
-	    if (parentDemography == null
-	            || parentDemography.getDemographyTypeBean().getDemograpgyTypeId()
-	            != Constants.DEMOGRAPHY_TYPEID_STATE) {
-	    	
-	    	  response.setStatus(false);
-		        response.setMessage("Only Admin User can accept request.");
-		        return response;
+            Long id = profileBean.getUser().getId();
+            Map<String, Object> requestMap = districtServiceRequestRepository.getMyRequest(id);
 
-	    }
-	    
-	    ////
-	    
-	    
+            if (requestMap == null || requestMap.isEmpty()) {
+                response.setStatus(true);
+                response.setMessage("No request found.");
+                response.setObject(null);
+                return response;
+            }
 
-	    DistrictServiceRequest request =
-	            districtServiceRequestRepository
-	                    .findById(requestId)
-	                    .orElse(null);
+            response.setStatus(true);
+            response.setMessage("Request fetched successfully.");
+            response.setObject(requestMap);
 
-	    if (request == null) {
-	        response.setStatus(false);
-	        response.setMessage("Request not found.");
-	        return response;
-	    }
+        } catch (Exception e) {
+            e.printStackTrace();
+            response.setStatus(false);
+            response.setMessage("Something went wrong while fetching request: " + e.getMessage());
+        }
 
-
-
-	    ServiceRequestStatus approvedStatus =
-	            serviceRequestStatusRepository
-	                    .findByStatusNameIgnoreCaseAndIsActive(
-	                            "Accepted",
-	                            1)
-	                    .orElseThrow(() ->
-	                            new RuntimeException("Accepted status not found."));
-
-	    request.setStatusId(approvedStatus.getId());
-	    request.setIsActive(1);
-
-	    districtServiceRequestRepository.save(request);
-
-	    response.setStatus(true);
-	    response.setMessage("Request approved successfully.");
-
-	    return response;
-	}
-	
-	@Override
-	public ResponseObject getMyRequest(ProfileBean profileBean) {
-
-	    ResponseObject response = new ResponseObject();
-
-	    Long id =    profileBean.getUser().getId();
-	    System.out.println("id ->"+id);
-	    Map<String, Object> request =
-	            districtServiceRequestRepository.getMyRequest(id);
-
-	    if (request == null || request.isEmpty()) {
-
-	        response.setStatus(true);
-	        response.setMessage("No request found.");
-	        response.setObject(null);
-	        return response;
-	    }
-
-	    response.setStatus(true);
-	    response.setMessage("Request fetched successfully.");
-	    response.setObject(request);
-
-	    return response;
-	}
+        return response;
+    }
 	
 	@Override
 	public ResponseEntity<DistrictServiceRequestListDto> fetchDistrictServiceRequests(

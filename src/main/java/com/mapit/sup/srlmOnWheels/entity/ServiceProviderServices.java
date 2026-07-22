@@ -68,11 +68,19 @@ public class ServiceProviderServices {
     @Column(name = "activation_end_date")
     private Date activationEndDate;
 
-    @Column(name = "approval_status")
-    private String approvalStatus;
 
     @Column(name = "reject_remark")
     private String rejectRemark;
+    @Column(name = "approval_status_id")
+    private Integer approvalStatusId = 1; // Default PENDING
+
+    public Integer getApprovalStatusId() {
+        return approvalStatusId;
+    }
+
+    public void setApprovalStatusId(Integer approvalStatusId) {
+        this.approvalStatusId = approvalStatusId;
+    }
 
 	public Long getId() {
 		return id;
@@ -194,13 +202,7 @@ public class ServiceProviderServices {
 		this.activationEndDate = activationEndDate;
 	}
 
-	public String getApprovalStatus() {
-		return approvalStatus;
-	}
 
-	public void setApprovalStatus(String approvalStatus) {
-		this.approvalStatus = approvalStatus;
-	}
 
 	public String getRejectRemark() {
 		return rejectRemark;
@@ -210,7 +212,6 @@ public class ServiceProviderServices {
 		this.rejectRemark = rejectRemark;
 	}
 
-    // getters setters
-    
+
     
 }

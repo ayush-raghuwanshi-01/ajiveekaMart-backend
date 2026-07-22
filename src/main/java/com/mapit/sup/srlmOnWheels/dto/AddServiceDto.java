@@ -15,7 +15,7 @@ public class AddServiceDto {
     private String serviceName;
 
     private String description;
-    private Double serviceSubscriptionAmount;
+
     private Double serviceGstPercent;
     private String status;
 
@@ -89,13 +89,7 @@ public class AddServiceDto {
         this.flag = flag;
     }
 
-	public Double getServiceSubscriptionAmount() {
-		return serviceSubscriptionAmount;
-	}
 
-	public void setServiceSubscriptionAmount(Double serviceSubscriptionAmount) {
-		this.serviceSubscriptionAmount = serviceSubscriptionAmount;
-	}
 
 	public Double getServiceGstPercent() {
 		return serviceGstPercent;

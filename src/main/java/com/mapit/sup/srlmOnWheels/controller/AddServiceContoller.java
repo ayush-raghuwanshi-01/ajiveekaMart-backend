@@ -23,70 +23,46 @@ import com.mapit.sup.trade.exception.ResourceNotFoundException;
 @RequestMapping("")
 public class AddServiceContoller {
 
-    @Autowired
-    ServiceRequestService serviceRequestService;
+	@Autowired
+	ServiceRequestService serviceRequestService;
 
-    @PostMapping("/addService")
-    public ResponseEntity<AddServiceDto> addService(@RequestBody AddServiceDto dto){
-    	
-        AddServiceDto res= serviceRequestService.addService(dto);
+	@PostMapping("/addService")
+	public ResponseEntity<AddServiceDto> addService(@RequestBody AddServiceDto dto) {
+		AddServiceDto res = serviceRequestService.addService(dto);
 
-        if (!Boolean.TRUE.equals(res.getFlag())){
-           return ResponseEntity.badRequest().body(res);
-        }
+		if (!Boolean.TRUE.equals(res.getFlag())) {
+			return ResponseEntity.badRequest().body(res);
+		}
+		return ResponseEntity.ok(res);
+	}
 
-       return ResponseEntity.ok(res);
+	@GetMapping("/getServiceCategoriesWithChild")
+	public List<ServiceCategoryMaster> getCategoriesWithChild() {
+		return serviceRequestService.getCategoriesWithChild();
+	}
 
+	@GetMapping("/getServiceDetails")
+	public List<ServiceDetailsDto> getServiceDetails() {
 
-    }
+		List<ServiceDetailsDto> res = serviceRequestService.getServiceDetails();
 
-    @GetMapping("/getServiceCategoriesWithChild")
-    public List<ServiceCategoryMaster> getCategoriesWithChild(){
-        return serviceRequestService.getCategoriesWithChild();
-    }
+		if (res == null || res.isEmpty()) {
+			throw new ResourceNotFoundException("Data not found");
+		}
+		return res;
+	}
 
-    @GetMapping("/getServiceDetails")
-    public List<ServiceDetailsDto> getServiceDetails(){
+	@GetMapping("/getAllServices")
+	public Page<ServiceDetailsDto> getAllServices(@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "10") int size, @RequestParam(defaultValue = "id") String sortBy,
+			@RequestParam(defaultValue = "desc") String sortDir, @RequestParam(required = false) String search,
+			@RequestParam(required = false) Long categoryId, @RequestParam(required = false) Long subCategoryId) {
 
-        List<ServiceDetailsDto> res=serviceRequestService.getServiceDetails();
+		return serviceRequestService.getAllServices(page, size, sortBy, sortDir, search, categoryId, subCategoryId);
+	}
 
-        if (res==null||res.isEmpty() ){
-            throw new ResourceNotFoundException("Data not found");
-        }
-
-        return res;
-    }
-    
-    @GetMapping("/getAllServices")
-    public Page<ServiceDetailsDto> getAllServices(
-
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-
-            @RequestParam(defaultValue = "id") String sortBy,
-            @RequestParam(defaultValue = "desc") String sortDir,
-
-            @RequestParam(required = false) String search,
-
-            @RequestParam(required = false) Long categoryId,
-            @RequestParam(required = false) Long subCategoryId
-    ) {
-
-        return serviceRequestService.getAllServices(
-                page,
-                size,
-                sortBy,
-                sortDir,
-                search,
-                categoryId,
-                subCategoryId
-        );
-    }
-
-    
-    @GetMapping("/timeSlots")
-    public ResponseObject getTimeSlots() {
-
-        return serviceRequestService.getTimeSlots();
-    }
+	@GetMapping("/timeSlots")
+	public ResponseObject getTimeSlots() {
+		return serviceRequestService.getTimeSlots();
+	}
 }

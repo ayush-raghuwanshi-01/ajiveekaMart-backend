@@ -1,0 +1,40 @@
+
+ALTER TABLE tbl_service_providers ADD COLUMN approval_status_id INT DEFAULT 1;
+
+UPDATE tbl_service_providers SET approval_status_id = 1 WHERE approval_status = 'PENDING';
+UPDATE tbl_service_providers SET approval_status_id = 2 WHERE approval_status IN ('APPROVED', 'ACCEPTED');
+UPDATE tbl_service_providers SET approval_status_id = 3 WHERE approval_status = 'REJECTED';
+
+ALTER TABLE tbl_service_providers DROP COLUMN approval_status;
+
+-----------------------------------------------------------------------------------
+ALTER TABLE tbl_service_provider_services ADD COLUMN approval_status_id INT DEFAULT 1;
+
+UPDATE tbl_service_provider_services SET approval_status_id = 1 WHERE approval_status = 'PENDING';
+UPDATE tbl_service_provider_services SET approval_status_id = 2 WHERE approval_status IN ('APPROVED', 'ACCEPTED');
+UPDATE tbl_service_provider_services SET approval_status_id = 3 WHERE approval_status = 'REJECTED';
+
+ALTER TABLE tbl_service_provider_services DROP COLUMN approval_status;
+
+---------------------------------------------------------------------------------
+
+
+-- 1. tbl_service_request table migration
+ALTER TABLE tbl_service_request ADD COLUMN status_id INT DEFAULT 1;
+UPDATE tbl_service_request SET status_id = 1 WHERE status = 'PENDING';
+UPDATE tbl_service_request SET status_id = 2 WHERE status = 'ACCEPTED';
+UPDATE tbl_service_request SET status_id = 3 WHERE status = 'REJECTED';
+UPDATE tbl_service_request SET status_id = 5 WHERE status = 'COMPLETED';
+UPDATE tbl_service_request SET status_id = 6 WHERE status = 'EXPIRED';
+UPDATE tbl_service_request SET status_id = 7 WHERE status = 'CANCELLED';
+ALTER TABLE tbl_service_request DROP COLUMN status;
+
+-- 2. tbl_service_request_assignment table migration
+ALTER TABLE tbl_service_request_assignment ADD COLUMN status_id INT DEFAULT 1;
+UPDATE tbl_service_request_assignment SET status_id = 1 WHERE status = 'PENDING';
+UPDATE tbl_service_request_assignment SET status_id = 2 WHERE status = 'ACCEPTED';
+UPDATE tbl_service_request_assignment SET status_id = 3 WHERE status = 'REJECTED';
+UPDATE tbl_service_request_assignment SET status_id = 5 WHERE status = 'COMPLETED';
+UPDATE tbl_service_request_assignment SET status_id = 6 WHERE status = 'EXPIRED';
+UPDATE tbl_service_request_assignment SET status_id = 7 WHERE status = 'CANCELLED';
+ALTER TABLE tbl_service_request_assignment DROP COLUMN status;

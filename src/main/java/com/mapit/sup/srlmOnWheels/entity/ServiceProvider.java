@@ -14,25 +14,15 @@ public class ServiceProvider {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
     private Long userId;
-
     private String gstinNo;
-
     private String status;
-
     private Boolean isMobileVerified;
     private Boolean isEmailVerified;
-
     private String beneficiary;
-
     private String shgMemberCode;
     private Boolean isShg;
-
-
     private Boolean isAvailable;
-
- 
     private Integer totalJobsCompleted;
 
 
@@ -44,24 +34,11 @@ public class ServiceProvider {
     private String presentStateName;
     private Long presentDistrictId;
     private String presentDistrictName;
-    //  private String presentCity;
     private String fullAddress;
 
     //  PERMANENT ADDRESS
-
-//    private Long permanentStateId;
-//    private String permanentStateName;
-//    private Long permanentDistrictId;
-//    private String permanentDistrictName;
-//    private String permanentCity;
-//    private String permanentPinCode;
-//    private String permanentPostofficeName;
-//    private String permanentFullAddress;
-
-
-
-    //  AUDIT FIELDS
-
+    @Column(name = "approval_status_id")
+    private Integer approvalStatusId = 1; // Default PENDING
     private String createdBy;
 
     @CreationTimestamp
@@ -82,7 +59,7 @@ public class ServiceProvider {
     @JoinColumn(name = "financial_year_id")
     private FinancialYear financialYear;
 
-    private String approvalStatus;
+//    private String approvalStatus;
     private String mobileNo;
     private String rejectRemark;
     
@@ -91,7 +68,13 @@ public class ServiceProvider {
 	}
 
 
+    public Integer getApprovalStatusId() {
+        return approvalStatusId;
+    }
 
+    public void setApprovalStatusId(Integer approvalStatusId) {
+        this.approvalStatusId = approvalStatusId;
+    }
 	public String getRejectRemark() {
 		return rejectRemark;
 	}
@@ -109,16 +92,6 @@ public class ServiceProvider {
 	}
 
 
-
-	public String getApprovalStatus() {
-		return approvalStatus;
-	}
-    
-
-
-	public void setApprovalStatus(String approvalStatus) {
-		this.approvalStatus = approvalStatus;
-	}
 
 
 
