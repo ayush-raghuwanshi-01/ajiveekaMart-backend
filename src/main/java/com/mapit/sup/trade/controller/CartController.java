@@ -375,7 +375,7 @@ public class CartController {
 				return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
 						.body(new ApiResponse<>(false, "User not found. Please login.", null));
 			}
-System.out.println("user.getId() --->"+user.getId());
+
 			// Create order
 
            //Order order = cartService.createOrderFromCart(user.getId());

@@ -1,6 +1,8 @@
 package com.mapit.sup.trade.serviceimpl;
 
 import java.io.File;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -1545,7 +1547,8 @@ public class ProductMasterServiceImpl implements ProductMasterService {
 			boolean hasDiscount = discountAmount > 0;
 
 			// set into DTO
-			d.mrpWithGst = mrpWithGst;
+			d.mrpWithGst = BigDecimal.valueOf(mrpWithGst).setScale(2, RoundingMode.HALF_UP).doubleValue();
+			
 			d.hasDiscount = hasDiscount;
 
 			d.supplierId = (String) r[i];

@@ -60,6 +60,7 @@ import com.mapit.sup.srlmOnWheels.dto.ServiceProviderAssignmentResponseDTO;
 import com.mapit.sup.srlmOnWheels.dto.ServiceProviderDTO;
 import com.mapit.sup.srlmOnWheels.dto.ServiceProviderProfileUpdateRequest;
 import com.mapit.sup.srlmOnWheels.dto.ServiceRequestAssignmentDto;
+import com.mapit.sup.srlmOnWheels.dto.ServiceRequestStatusDTO;
 import com.mapit.sup.srlmOnWheels.dto.ServiceUpdateDto;
 import com.mapit.sup.srlmOnWheels.entity.ServiceFeedback;
 import com.mapit.sup.srlmOnWheels.entity.ServiceMaster;
@@ -68,6 +69,7 @@ import com.mapit.sup.srlmOnWheels.entity.ServiceProviderSamagra;
 import com.mapit.sup.srlmOnWheels.entity.ServiceProviderServices;
 import com.mapit.sup.srlmOnWheels.entity.ServiceRequest;
 import com.mapit.sup.srlmOnWheels.entity.ServiceRequestAssignment;
+import com.mapit.sup.srlmOnWheels.entity.ServiceRequestStatus;
 import com.mapit.sup.srlmOnWheels.repository.ServiceFeedbackRepository;
 import com.mapit.sup.srlmOnWheels.repository.ServiceMasterRepository;
 import com.mapit.sup.srlmOnWheels.repository.ServiceProviderRepository;
@@ -75,6 +77,7 @@ import com.mapit.sup.srlmOnWheels.repository.ServiceProviderSamagraRepository;
 import com.mapit.sup.srlmOnWheels.repository.ServiceProviderServicesRepository;
 import com.mapit.sup.srlmOnWheels.repository.ServiceRequestAssignmentRepository;
 import com.mapit.sup.srlmOnWheels.repository.ServiceRequestRepository;
+import com.mapit.sup.srlmOnWheels.repository.ServiceRequestStatusRepository;
 import com.mapit.sup.srlmOnWheels.service.SrlmOnWheelsService;
 import com.mapit.sup.trade.entity.Customer;
 import com.mapit.sup.trade.entity.FinancialYear;
@@ -139,6 +142,9 @@ public class SrlmOnWheelsServiceImpl implements SrlmOnWheelsService {
 	@Autowired
 	private ServiceProviderServicesRepository serviceRepository;
 
+	@Autowired
+	private ServiceRequestStatusRepository serviceRequestStatusRepository;
+	
 	@Transactional(rollbackFor = Exception.class)
 	@Override
 	public ResponseObject registerServiceProvider(ServiceProviderRequestBean bean, List<MultipartFile> files) {
@@ -2382,4 +2388,43 @@ public class SrlmOnWheelsServiceImpl implements SrlmOnWheelsService {
 			return response;
 		}
 	}
+	
+	
+	@Override
+    public ResponseObject getAllServiceStatuses() {
+        ResponseObject response = new ResponseObject();
+
+        try {
+            List<ServiceRequestStatus> statusList = 
+                    serviceRequestStatusRepository.findByIsActiveOrderByIdAsc(1);
+
+            if (statusList == null || statusList.isEmpty()) {
+                response.setStatus(false);
+                response.setMessage("No active service status found.");
+                response.setObject(List.of());
+                return response;
+            }
+
+          
+            List<ServiceRequestStatusDTO> dtoList = new ArrayList<>();
+
+            for (ServiceRequestStatus status : statusList) {
+                ServiceRequestStatusDTO dto = new ServiceRequestStatusDTO();
+                dto.setId(status.getId());
+                dto.setStatusName(status.getStatusName());
+                dtoList.add(dto);
+            }
+
+            response.setStatus(true);
+            response.setMessage("Master service statuses fetched successfully.");
+            response.setObject(dtoList);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            response.setStatus(false);
+            response.setMessage("Error fetching service statuses: " + e.getMessage());
+        }
+
+        return response;
+    }
 }

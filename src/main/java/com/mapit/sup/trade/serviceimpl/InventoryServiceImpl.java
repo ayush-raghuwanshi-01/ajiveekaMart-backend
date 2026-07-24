@@ -468,7 +468,9 @@ public class InventoryServiceImpl implements InventoryService {
 
 				// set into DTO
 				d.mrp = e.getMrp();
-				d.mrpWithGst = mrpWithGst;
+				d.mrpWithGst = BigDecimal.valueOf(mrpWithGst)
+			            .setScale(2, RoundingMode.HALF_UP)
+			            .doubleValue();
 				d.hasDiscount = hasDiscount;
 
 				// Populate details for UI
@@ -487,7 +489,7 @@ public class InventoryServiceImpl implements InventoryService {
 						d.categoryName = c.get().getCategoryName();
 					}
 				}
-				System.out.print("e-->"+e);
+				//System.out.print("e-->"+e);
 				String imagePath = e.getImageUrl1();
 				 System.out.println("imagePath: "+ imagePath);
 				d.sellingPrice = e.getSalePrice();
@@ -570,7 +572,7 @@ public class InventoryServiceImpl implements InventoryService {
 	        Double mrpWithGst = mrp + gstTotal;
 	        boolean hasDiscount = discountAmount > 0;
 
-	        dto.mrpWithGst = mrpWithGst;
+	        dto.mrpWithGst = BigDecimal.valueOf(mrpWithGst).setScale(2, RoundingMode.HALF_UP).doubleValue();
 	        dto.hasDiscount = hasDiscount;
 
 	        logger.info(

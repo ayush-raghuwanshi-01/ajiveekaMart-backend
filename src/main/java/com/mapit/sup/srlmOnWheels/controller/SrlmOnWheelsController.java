@@ -359,10 +359,14 @@ public class SrlmOnWheelsController {
 
 	@PutMapping("/update-profile")
 	public ResponseEntity<ResponseObject> updateProfile(@RequestBody ServiceProviderProfileUpdateRequest request) {
-
 		ResponseObject response = srlmOnWheelsService.updateProfile(request);
-
 		return ResponseEntity.ok(response);
 	}
+	
+	@GetMapping("/fetchMasterServiceStatuses")
+    public ResponseEntity<ResponseObject> getAllServiceStatuses() {
+        ResponseObject response = srlmOnWheelsService.getAllServiceStatuses();
+        return ResponseEntity.ok(response);
+    }
 
 }

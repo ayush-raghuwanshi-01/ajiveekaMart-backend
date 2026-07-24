@@ -80,6 +80,8 @@ public interface SrlmOnWheelsService {
     public ResponseObject updateProfile(
             ServiceProviderProfileUpdateRequest request);
     
+    public ResponseObject getAllServiceStatuses();
+    
     
  
 }
