@@ -2103,16 +2103,6 @@ public class MpMartDepartmentController {
 	     return pincodeDbLookupService.fetchPinCodeForWheels(pin);
 	 }
 	 
-	/*
-	 * @GetMapping("/pincode/{pincode}") public PincodeLookupResponse
-	 * lookup(@PathVariable String pincode) { if (pincode == null ||
-	 * !pincode.matches("\\d{6}")) { PincodeLookupResponse r = new
-	 * PincodeLookupResponse(); r.setStatus("Error");
-	 * r.setMessage("Invalid pincode"); r.setPincode(pincode); return r; } return
-	 * pincodeLookupService.lookup(pincode);
-	 * 
-	 * }
-	 */
 	// ================= SERVICE PROVIDER LIST =================
 
 	 @RequestMapping(
@@ -2240,7 +2230,7 @@ public class MpMartDepartmentController {
 
 		 user = SUPUtil.getUserDetail();
 		    logger.info("User - {}, Role - {} - Displaying viewSHG page", user.getUsername(), user.getAuthorities());
-		    System.out.println("hh user -->"+ user);
+		   // System.out.println("hh user -->"+ user);
 			
 	     ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user, request);
 	     		
@@ -2251,30 +2241,16 @@ public class MpMartDepartmentController {
 	 }
 	 
 	 
-	 // district
 	 @GetMapping("/districtServiceRequest/myRequest")
-	 public ResponseObject getMyRequest(HttpServletRequest request) {
+	    public ResponseObject getMyRequest(HttpServletRequest request) {
 
-		 user = SUPUtil.getUserDetail();
-		    logger.info("User - {}, Role - {} - Displaying viewSHG page", user.getUsername(), user.getAuthorities());
+	        user = SUPUtil.getUserDetail();
+	        logger.info("User - {} - Fetching active district service request", user.getUsername());
 
-		    ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user, request);
-		    DemographyBean parentDemography = CommonData.getInstance().demography
-		            .get(userProfileBean.getOffice().getDemography().getDemoGraphyId());
-		  
-		    System.out.println("request"+request);
-		    System.out.println( userProfileBean.getUser().getId()+"----"+ userProfileBean.getUser().getDistrict());
-		    System.out.println("userProfileBean ->" +userProfileBean);
-		 
-		 
-		 
-		 logger.info("getMyRequest controller called ");
+	        ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user, request);
 
-	     logger.info("out ");
-
-	     return mpMartService.getMyRequest(userProfileBean);
-	 }
-	 
+	        return mpMartService.getMyRequest(userProfileBean);
+	    }
 	 
 	 //admin
 	 @GetMapping("/districtServiceRequest/list")

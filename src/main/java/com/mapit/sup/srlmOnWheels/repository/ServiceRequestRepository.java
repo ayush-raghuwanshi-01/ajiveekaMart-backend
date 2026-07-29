@@ -21,90 +21,125 @@ import jakarta.transaction.Transactional;
 public interface ServiceRequestRepository extends JpaRepository<ServiceRequest ,Long> {
 
 
-//
+    //enum
 //    @Query("""
-//            SELECT new com.mapit.sup.srlmOnWheels.dto.ServiceRequestResponseDto(
-//                u.username,
-//                svc.serviceName,
-//                sr.requestDescription,
-//                sr.preferredDate,
-//                sr.preferredStartTime,
-//                sr.preferredEndTime,
-//                sr.serviceAddress,
-//                sr.pincode,
-//                sr.status
-//            )
-//            FROM ServiceRequest sr, Users u, ServiceMaster svc
-//            WHERE sr.userId = u.id
-//              AND sr.serviceId = svc.id
-//              AND svc.id = :serviceId
-//              AND sr.pincode = :pincode
-//            """)
-//    List<ServiceRequestResponseDto> getServiceRequestDetails(@Param("serviceId") Long serviceId , @Param("pincode")Long pincode);
-
-    
-    @Query("""
-    	       SELECT COUNT(sr) > 0
-    	       FROM ServiceRequest sr
-    	       WHERE sr.userId = :userId
-    	       AND sr.serviceId = :serviceId
-    	       AND sr.preferredDate = :date
-    	       AND sr.status IN :statuses
-    	       AND (
-    	            sr.preferredStartTime < :endTime
-    	            AND sr.preferredEndTime > :startTime
-    	       )
-    	       """)
-    	boolean existsOverlappingRequest(
-    	        Long userId,
-    	        Long serviceId,
-    	        LocalDate date,
-    	        LocalTime startTime,
-    	        LocalTime endTime,
-    	        List<String> statuses
-    	);
+//    	       SELECT COUNT(sr) > 0
+//    	       FROM ServiceRequest sr
+//    	       WHERE sr.userId = :userId
+//    	       AND sr.serviceId = :serviceId
+//    	       AND sr.preferredDate = :date
+//    	       AND sr.status IN :statuses
+//    	       AND (
+//    	            sr.preferredStartTime < :endTime
+//    	            AND sr.preferredEndTime > :startTime
+//    	       )
+//    	       """)
+//    	boolean existsOverlappingRequest(
+//    	        Long userId,
+//    	        Long serviceId,
+//    	        LocalDate date,
+//    	        LocalTime startTime,
+//    	        LocalTime endTime,
+//    	        List<String> statuses
+//    	);
+	@Query("""
+	           SELECT COUNT(sr) > 0
+	           FROM ServiceRequest sr
+	           WHERE sr.userId = :userId
+	           AND sr.serviceId = :serviceId
+	           AND sr.preferredDate = :date
+	           AND sr.statusId IN :statuses       
+	           AND (
+	                sr.preferredStartTime < :endTime
+	                AND sr.preferredEndTime > :startTime
+	           )
+	           """)
+	    boolean existsOverlappingRequest(
+	            Long userId,
+	            Long serviceId,
+	            LocalDate date,
+	            LocalTime startTime,
+	            LocalTime endTime,
+	            List<Integer> statuses          
+	    );
     
     Optional<ServiceRequest> findById(Long id);
     
     
 //    List<ServiceRequest> findByUserIdOrderByCreatedDateDesc(Long userId);
+    
+    //enum
+//    @Query("""
+//            SELECT sr
+//            FROM ServiceRequest sr
+//            WHERE sr.userId = :userId
+//
+//            AND (
+//                    :status IS NULL
+//                    OR :status = ''
+//                    OR sr.status = :status
+//                )
+//            """)
+//    Page<ServiceRequest> findCustomerRequests(
+//            @Param("userId") Long userId,
+//            @Param("status") String status,
+//            Pageable pageable);
     @Query("""
             SELECT sr
             FROM ServiceRequest sr
             WHERE sr.userId = :userId
 
             AND (
-                    :status IS NULL
-                    OR :status = ''
-                    OR sr.status = :status
+                    :statusId IS NULL
+                    OR sr.statusId = :statusId
                 )
             """)
     Page<ServiceRequest> findCustomerRequests(
             @Param("userId") Long userId,
-            @Param("status") String status,
+            @Param("statusId") Integer statusId,  
             Pageable pageable);
     
-    
     //for schedular------------------------------
+    
+    //enum
+//    @Modifying
+//    @Transactional
+//    @Query(value = """
+//        UPDATE tbl_service_request
+//        SET status = 'EXPIRED',
+//            modified_date = NOW()
+//        WHERE status IN ('PENDING','ACCEPTED')
+//        AND (
+//                preferred_date < CURDATE()
+//
+//                OR
+//
+//                (
+//                    preferred_date = CURDATE()
+//                    AND preferred_end_time <= CURTIME()
+//                )
+//            )
+//        """,
+//        nativeQuery = true)
+//    int expireServiceRequests();
+    
+    
     @Modifying
     @Transactional
     @Query(value = """
         UPDATE tbl_service_request
-        SET status = 'EXPIRED',
+        SET status_id = 6,                  
             modified_date = NOW()
-        WHERE status IN ('PENDING','ACCEPTED')
+        WHERE status_id IN (1, 2)           
         AND (
                 preferred_date < CURDATE()
-
                 OR
-
                 (
                     preferred_date = CURDATE()
                     AND preferred_end_time <= CURTIME()
                 )
             )
-        """,
-        nativeQuery = true)
+        """, nativeQuery = true)
     int expireServiceRequests();
     //----------------------------------------
 }

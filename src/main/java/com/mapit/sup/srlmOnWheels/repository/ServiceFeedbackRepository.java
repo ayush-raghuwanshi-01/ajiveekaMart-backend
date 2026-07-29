@@ -9,16 +9,14 @@ import com.mapit.sup.srlmOnWheels.entity.ServiceFeedback;
 
 public interface ServiceFeedbackRepository extends JpaRepository<ServiceFeedback, Long> {
 
-boolean existsByRequestId(Long requestId);
+	boolean existsByRequestId(Long requestId);
 
-@Query("""
-	       SELECT f
-	       FROM ServiceFeedback f
-	       WHERE f.providerId = :providerId
-	       AND (:serviceId IS NULL OR f.serviceId = :serviceId)
-	       ORDER BY f.createdDate DESC
-	       """)
-	List<ServiceFeedback> getFeedbacks(
-	        Long providerId,
-	        Long serviceId);
+	@Query("""
+			SELECT f
+			FROM ServiceFeedback f
+			WHERE f.providerId = :providerId
+			AND (:serviceId IS NULL OR f.serviceId = :serviceId)
+			ORDER BY f.createdDate DESC
+			""")
+	List<ServiceFeedback> getFeedbacks(Long providerId, Long serviceId);
 }

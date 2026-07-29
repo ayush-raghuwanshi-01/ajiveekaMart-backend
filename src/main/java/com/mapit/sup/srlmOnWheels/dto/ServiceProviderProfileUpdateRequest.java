@@ -5,19 +5,12 @@ import java.util.List;
 public class ServiceProviderProfileUpdateRequest {
 
     private String mobileNo;
-
     private String pincode;
-
     private String postOfficeName;
-
-    private Long presentStateId;
-
+   private Long presentStateId;
     private String presentStateName;
-
     private Long presentDistrictId;
-
     private String presentDistrictName;
-
     private List<ServiceUpdateDto> services;
 
 	public String getMobileNo() {

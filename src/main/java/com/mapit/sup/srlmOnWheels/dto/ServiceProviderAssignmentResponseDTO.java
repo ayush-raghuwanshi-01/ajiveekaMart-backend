@@ -4,47 +4,35 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
-//DONT CHANGE  , COZ IT IS USED IN ServiceRequestAssignmentRepository(using its constructor) and in getMyAssignments controller method
-
-
 public class ServiceProviderAssignmentResponseDTO {
 
     private Long assignmentId;
     private Long requestId;
-
-    private String assignmentStatus;
+    private String assignmentStatus; 
     private String remarks;
     private LocalDateTime responseDate;
     private String verificationCode;
-
     private Long serviceId;
     private String serviceName;
-
     private String requestDescription;
-
     private LocalDate preferredDate;
     private LocalTime preferredStartTime;
     private LocalTime preferredEndTime;
-
     private String serviceAddress;
     private String pincode;
-
-    private String requestStatus;
-
+    private String requestStatus; 
     private String customerName;
     private String customerMobile;
-
     private LocalDateTime createdDate;
     private Long providerId;
-
     private String cancellationReason;
-
     private LocalDateTime cancelledDate;
 
+    
     public ServiceProviderAssignmentResponseDTO(
             Long assignmentId,
             Long requestId,
-            String assignmentStatus,
+            Integer assignmentStatusId,
             String remarks,
             LocalDateTime responseDate,
             String verificationCode,
@@ -56,7 +44,7 @@ public class ServiceProviderAssignmentResponseDTO {
             LocalTime preferredEndTime,
             String serviceAddress,
             String pincode,
-            String requestStatus,
+            Integer requestStatusId, 
             String customerName,
             String customerMobile,
             LocalDateTime createdDate,
@@ -66,7 +54,10 @@ public class ServiceProviderAssignmentResponseDTO {
 
         this.assignmentId = assignmentId;
         this.requestId = requestId;
-        this.assignmentStatus = assignmentStatus;
+        
+       
+        this.assignmentStatus = getStatusNameFromId(assignmentStatusId);
+        
         this.remarks = remarks;
         this.responseDate = responseDate;
         this.verificationCode = verificationCode;
@@ -78,7 +69,10 @@ public class ServiceProviderAssignmentResponseDTO {
         this.preferredEndTime = preferredEndTime;
         this.serviceAddress = serviceAddress;
         this.pincode = pincode;
-        this.requestStatus = requestStatus;
+        
+      
+        this.requestStatus = getStatusNameFromId(requestStatusId);
+        
         this.customerName = customerName;
         this.customerMobile = customerMobile;
         this.createdDate = createdDate;
@@ -87,6 +81,26 @@ public class ServiceProviderAssignmentResponseDTO {
         this.cancelledDate = cancelledDate;
     }
 
+    private String getStatusNameFromId(Integer statusId) {
+        if (statusId == null) return "PENDING";
+        return switch (statusId) {
+            case 1 -> "PENDING";
+            case 2 -> "ACCEPTED";
+            case 3 -> "REJECTED";
+            case 4 -> "IN_PROGRESS";
+            case 5 -> "COMPLETED";
+            case 6 -> "EXPIRED";
+            case 7 -> "CANCELLED";
+            default -> "PENDING";
+        };
+    }
+
+
+    public String getAssignmentStatus() { return assignmentStatus; }
+    public void setAssignmentStatus(String assignmentStatus) { this.assignmentStatus = assignmentStatus; }
+    public String getRequestStatus() { return requestStatus; }
+    public void setRequestStatus(String requestStatus) { this.requestStatus = requestStatus; }
+   
 	public Long getAssignmentId() {
 		return assignmentId;
 	}
@@ -101,14 +115,6 @@ public class ServiceProviderAssignmentResponseDTO {
 
 	public void setRequestId(Long requestId) {
 		this.requestId = requestId;
-	}
-
-	public String getAssignmentStatus() {
-		return assignmentStatus;
-	}
-
-	public void setAssignmentStatus(String assignmentStatus) {
-		this.assignmentStatus = assignmentStatus;
 	}
 
 	public String getRemarks() {
@@ -199,14 +205,6 @@ public class ServiceProviderAssignmentResponseDTO {
 		this.pincode = pincode;
 	}
 
-	public String getRequestStatus() {
-		return requestStatus;
-	}
-
-	public void setRequestStatus(String requestStatus) {
-		this.requestStatus = requestStatus;
-	}
-
 	public String getCustomerName() {
 		return customerName;
 	}
@@ -232,26 +230,29 @@ public class ServiceProviderAssignmentResponseDTO {
 	}
 
 	public Long getProviderId() {
-	    return providerId;
+		return providerId;
 	}
 
 	public void setProviderId(Long providerId) {
-	    this.providerId = providerId;
+		this.providerId = providerId;
 	}
 
 	public String getCancellationReason() {
-	    return cancellationReason;
+		return cancellationReason;
 	}
 
 	public void setCancellationReason(String cancellationReason) {
-	    this.cancellationReason = cancellationReason;
+		this.cancellationReason = cancellationReason;
 	}
 
 	public LocalDateTime getCancelledDate() {
-	    return cancelledDate;
+		return cancelledDate;
 	}
 
 	public void setCancelledDate(LocalDateTime cancelledDate) {
-	    this.cancelledDate = cancelledDate;
+		this.cancelledDate = cancelledDate;
 	}
+
+
+
 }

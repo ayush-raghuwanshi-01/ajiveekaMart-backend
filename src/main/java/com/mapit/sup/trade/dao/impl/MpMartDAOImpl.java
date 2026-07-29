@@ -1714,265 +1714,179 @@ public class MpMartDAOImpl implements MpMartDAO{
 //
 //		return bean;
 //	}
+		
 	
 	public List<ServiceProviderDTO> getServiceProviderList(
-	        Pageable pageable,
-	        String search,
-	        ProfileBean userProfileBean) {
+            Pageable pageable,
+            String search,
+            ProfileBean userProfileBean) {
 
-	    int size = pageable.getPageSize();
+        int size = pageable.getPageSize();
+        long offset = pageable.getOffset();
 
-	    long offset = pageable.getOffset();
+        String query = " WHERE 1=1 ";
+        Long districtId = userProfileBean.getOffice()
+                .getDemography()
+                .getDemoGraphyId();
 
-	    String query = " WHERE 1=1 ";
-	    Long districtId =
-	            userProfileBean.getOffice()
-	                    .getDemography()
-	                    .getDemoGraphyId();
+        query += " AND sp.present_district_id = " + districtId;
 
-	    query += " AND sp.present_district_id = " + districtId;
+        // ================= SEARCH =================
+        if (search != null && !search.trim().isEmpty()) {
+            query += " AND ( " +
+                    " LOWER(sps.first_name) LIKE LOWER('%" + search + "%') " +
+                    " OR LOWER(sps.last_name) LIKE LOWER('%" + search + "%') " +
+                    " OR sp.mobile_no LIKE '%" + search + "%' " +
+                    " OR LOWER(ss.status_name) LIKE LOWER('%" + search + "%') " +
+                    " ) ";
+        }
 
-	    // ================= SEARCH =================
+        String sql =
+                " SELECT " +
+                " sp.id, " +
+                " sp.user_id, " +
+                " sp.mobile_no, " +
+                " sp.status, " +
+                " sp.beneficiary, " +
+                " sp.shg_member_code, " +
+                " sp.pincode, " +
+                " sp.post_office_name, " +
+                " sp.present_state_id, " +
+                " sp.present_state_name, " +
+                " sp.present_district_id, " +
+                " sp.present_district_name, " +
+                " sp.full_address, " +
+                " sp.created_by, " +
+                " sp.created_date, " +
+                " sp.modified_date, " +
+                " sp.is_mobile_verified, " +
+                " sp.is_email_verified, " +
+                " sp.is_shg, " +
+                " sp.is_available, " +
+                " sp.is_approved, " +
+                " sp.approve_by, " +
+                " sp.approve_date, " +
+                " sp.reject_remark, " +
+                
+             
+                " ss.status_name AS approval_status, " + 
 
-	    if (search != null && !search.trim().isEmpty()) {
+                " fy.id as fy_id, " +
+                " fy.financial_year, " +
 
-	        query += " AND ( " +
-	                " LOWER(sps.first_name) LIKE LOWER('%" + search + "%') " +
-	                " OR LOWER(sps.last_name) LIKE LOWER('%" + search + "%') " +
-	                " OR sp.mobile_no LIKE '%" + search + "%' " +
-	                " OR LOWER(sp.approval_status) LIKE LOWER('%" + search + "%') " +
-	                " ) ";
-	    }
+                " sps.samagra_id, " +
+                " sps.first_name, " +
+                " sps.middle_name, " +
+                " sps.last_name, " +
+                " sps.gender, " +
+                " sps.dob, " +
+                " sps.email_id, " +
+                " sps.education, " +
+                " sps.ekyc_status ," +
+                " sps.permanent_home_address, " +
+                " sps.permanent_district_name, " +
+                " sps.permanent_pincode, " +
+                " sps.permanent_state_name " +
 
-	    String sql =
-	            " SELECT " +
-	            " sp.id, " +
-	            " sp.user_id, " +
-	            " sp.mobile_no, " +
-	            " sp.status, " +
-	            " sp.beneficiary, " +
-	            " sp.shg_member_code, " +
-	            " sp.pincode, " +
-	            " sp.post_office_name, " +
-	            " sp.present_state_id, " +
-	            " sp.present_state_name, " +
-	            " sp.present_district_id, " +
-	            " sp.present_district_name, " +
-	            " sp.full_address, " +
-	            " sp.created_by, " +
-	            " sp.created_date, " +
-	            " sp.modified_date, " +
-	            " sp.is_mobile_verified, " +
-	            " sp.is_email_verified, " +
-	            " sp.is_shg, " +
-	            " sp.is_available, " +
-	            " sp.is_approved, " +
-	            " sp.approve_by, " +
-	            " sp.approve_date, " +
-	            " sp.approval_status, " +
-	            " sp.reject_remark, " +
+                " FROM tbl_service_providers sp " +
+                " LEFT JOIN tbl_service_provider_samagra sps ON sps.service_provider_id = sp.id " +
+                " LEFT JOIN mst_financial_year fy ON fy.id = sp.financial_year_id " +
+               
+                " LEFT JOIN mst_service_status ss ON ss.id = sp.approval_status_id " + 
 
-	            " fy.id as fy_id, " +
-	            " fy.financial_year, " +
+                query +
 
-	            " sps.samagra_id, " +
-	            " sps.first_name, " +
-	            " sps.middle_name, " +
-	            " sps.last_name, " +
-	            " sps.gender, " +
-	            " sps.dob, " +
-	            " sps.email_id, " +
-	            " sps.education, " +
-	            " sps.ekyc_status ," +
-	            " sps.permanent_home_address, " +
-	            " sps.permanent_district_name, " +
-	            " sps.permanent_pincode, " +
-	            " sps.permanent_state_name " +
+                " ORDER BY sp.created_date DESC " +
+                " LIMIT " + offset + "," + size;
 
-	            " FROM tbl_service_providers sp " +
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
 
-	            " LEFT JOIN tbl_service_provider_samagra sps " +
-	            " ON sps.service_provider_id = sp.id " +
+            ServiceProviderDTO dto = new ServiceProviderDTO();
 
-	            " LEFT JOIN mst_financial_year fy " +
-	            " ON fy.id = sp.financial_year_id " +
+            dto.setId(rs.getLong("id"));
+            dto.setUserId(rs.getLong("user_id"));
+            dto.setMobileNo(rs.getString("mobile_no"));
+            dto.setStatus(rs.getString("status"));
+            dto.setBeneficiary(rs.getString("beneficiary"));
+            dto.setShgMemberCode(rs.getString("shg_member_code"));
+            dto.setPincode(rs.getString("pincode"));
+            dto.setPostOfficeName(rs.getString("post_office_name"));
+            dto.setPresentStateId(rs.getLong("present_state_id"));
+            dto.setPresentStateName(rs.getString("present_state_name"));
+            dto.setPresentDistrictId(rs.getLong("present_district_id"));
+            dto.setPresentDistrictName(rs.getString("present_district_name"));
+            dto.setFullAddress(rs.getString("full_address"));
+            dto.setCreatedBy(rs.getString("created_by"));
 
-	            query +
+            dto.setCreatedDate(rs.getTimestamp("created_date") != null ? rs.getTimestamp("created_date").toString() : null);
+            dto.setModifiedDate(rs.getTimestamp("modified_date") != null ? rs.getTimestamp("modified_date").toString() : null);
+            dto.setIsMobileVerified(rs.getBoolean("is_mobile_verified"));
+            dto.setIsEmailVerified(rs.getBoolean("is_email_verified"));
+            dto.setIsShg(rs.getBoolean("is_shg"));
+            dto.setIsAvailable(rs.getBoolean("is_available"));
+            dto.setIsApproved(rs.getBoolean("is_approved"));
+            dto.setApproveBy(rs.getString("approve_by"));
+            dto.setApproveDate(rs.getTimestamp("approve_date") != null ? rs.getTimestamp("approve_date").toString() : null);
+            
+           
+            dto.setApprovalStatus(rs.getString("approval_status"));
+            
+            dto.setRejectRemark(rs.getString("reject_remark"));
 
-	            " ORDER BY sp.created_date DESC " +
+            // FINANCIAL YEAR
+            dto.setFinancialYearId(rs.getLong("fy_id"));
+            dto.setFinancialYear(rs.getString("financial_year"));
 
-	            " LIMIT " + offset + "," + size;
+            // SAMAGRA
+            dto.setSamagraId(rs.getString("samagra_id"));
+            dto.setFirstName(rs.getString("first_name"));
+            dto.setMiddleName(rs.getString("middle_name"));
+            dto.setLastName(rs.getString("last_name"));
+            dto.setGender(rs.getString("gender"));
+            dto.setDob(rs.getString("dob"));
+            dto.setEmailId(rs.getString("email_id"));
+            dto.setEducation(rs.getString("education"));
+            dto.setEkycStatus(rs.getString("ekyc_status"));
+            dto.setPermanentHomeAddress(rs.getString("permanent_home_address"));
+            dto.setPermanentDistrictName(rs.getString("permanent_district_name"));
+            dto.setPermanentPincode(rs.getString("permanent_pincode"));
+            dto.setPermanentStateName(rs.getString("permanent_state_name"));
 
-	    System.out.println("SQL => " + sql);
+            return dto;
+        });
+    }
 
-	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
-
-	        ServiceProviderDTO dto =
-	                new ServiceProviderDTO();
-
-	        dto.setId(rs.getLong("id"));
-
-	        dto.setUserId(rs.getLong("user_id"));
-
-	        dto.setMobileNo(rs.getString("mobile_no"));
-
-	        dto.setStatus(rs.getString("status"));
-
-	        dto.setBeneficiary(rs.getString("beneficiary"));
-
-	        dto.setShgMemberCode(
-	                rs.getString("shg_member_code"));
-
-	        dto.setPincode(rs.getString("pincode"));
-
-	        dto.setPostOfficeName(
-	                rs.getString("post_office_name"));
-
-	        dto.setPresentStateId(
-	                rs.getLong("present_state_id"));
-
-	        dto.setPresentStateName(
-	                rs.getString("present_state_name"));
-
-	        dto.setPresentDistrictId(
-	                rs.getLong("present_district_id"));
-
-	        dto.setPresentDistrictName(
-	                rs.getString("present_district_name"));
-
-	        dto.setFullAddress(
-	                rs.getString("full_address"));
-
-	        dto.setCreatedBy(
-	                rs.getString("created_by"));
-
-	        dto.setCreatedDate(
-	                rs.getTimestamp("created_date") != null
-	                        ? rs.getTimestamp("created_date").toString()
-	                        : null);
-
-	        dto.setModifiedDate(
-	                rs.getTimestamp("modified_date") != null
-	                        ? rs.getTimestamp("modified_date").toString()
-	                        : null);
-
-	        dto.setIsMobileVerified(
-	                rs.getBoolean("is_mobile_verified"));
-
-	        dto.setIsEmailVerified(
-	                rs.getBoolean("is_email_verified"));
-
-	        dto.setIsShg(
-	                rs.getBoolean("is_shg"));
-
-	        dto.setIsAvailable(
-	                rs.getBoolean("is_available"));
-
-	        dto.setIsApproved(
-	                rs.getBoolean("is_approved"));
-
-	        dto.setApproveBy(
-	                rs.getString("approve_by"));
-
-	        dto.setApproveDate(
-	                rs.getTimestamp("approve_date") != null
-	                        ? rs.getTimestamp("approve_date").toString()
-	                        : null);
-
-	        dto.setApprovalStatus(
-	                rs.getString("approval_status"));
-
-	        dto.setRejectRemark(
-	                rs.getString("reject_remark"));
-
-	        // ================= FINANCIAL YEAR =================
-
-	        dto.setFinancialYearId(
-	                rs.getLong("fy_id"));
-
-	        dto.setFinancialYear(
-	                rs.getString("financial_year"));
-
-	        // ================= SAMAGRA =================
-
-	        dto.setSamagraId(
-	                rs.getString("samagra_id"));
-
-	        dto.setFirstName(
-	                rs.getString("first_name"));
-
-	        dto.setMiddleName(
-	                rs.getString("middle_name"));
-
-	        dto.setLastName(
-	                rs.getString("last_name"));
-
-	        dto.setGender(
-	                rs.getString("gender"));
-
-	        dto.setDob(
-	                rs.getString("dob"));
-
-	        dto.setEmailId(
-	                rs.getString("email_id"));
-
-	        dto.setEducation(
-	                rs.getString("education"));
-
-	        dto.setEkycStatus(
-	                rs.getString("ekyc_status"));
-	     // ================= PERMANENT ADDRESS =================
-
-	        dto.setPermanentHomeAddress(
-	                rs.getString("permanent_home_address"));
-
-	        dto.setPermanentDistrictName(
-	                rs.getString("permanent_district_name"));
-
-	        dto.setPermanentPincode(
-	                rs.getString("permanent_pincode"));
-
-	        dto.setPermanentStateName(
-	                rs.getString("permanent_state_name"));
-
-	        return dto;
-	    });
-	}
 	public int getServiceProviderCount(
-	        String search,
-	        ProfileBean userProfileBean) {
+            String search,
+            ProfileBean userProfileBean) {
 
-	    String query = " WHERE 1=1 ";
-	    Long districtId =
-	            userProfileBean.getOffice()
-	                    .getDemography()
-	                    .getDemoGraphyId();
-	    System.out.println("districtId -->"+districtId);
+        String query = " WHERE 1=1 ";
+        Long districtId = userProfileBean.getOffice()
+                .getDemography()
+                .getDemoGraphyId();
+       
 
-	    query += " AND sp.present_district_id = " + districtId;
+        query += " AND sp.present_district_id = " + districtId;
 
-	    if (search != null && !search.trim().isEmpty()) {
+        if (search != null && !search.trim().isEmpty()) {
+            query += " AND ( " +
+                    " LOWER(sps.first_name) LIKE LOWER('%" + search + "%') " +
+                    " OR LOWER(sps.last_name) LIKE LOWER('%" + search + "%') " +
+                    " OR sp.mobile_no LIKE '%" + search + "%' " +
+                    " OR LOWER(ss.status_name) LIKE LOWER('%" + search + "%') " + 
+                    " ) ";
+        }
 
-	        query += " AND ( " +
-	                " LOWER(sps.first_name) LIKE LOWER('%" + search + "%') " +
-	                " OR LOWER(sps.last_name) LIKE LOWER('%" + search + "%') " +
-	                " OR sp.mobile_no LIKE '%" + search + "%' " +
-	                " OR LOWER(sp.approval_status) LIKE LOWER('%" + search + "%') " +
-	                " ) ";
-	    }
+        String sql =
+                " SELECT COUNT(*) " +
+                " FROM tbl_service_providers sp " +
+                " LEFT JOIN tbl_service_provider_samagra sps ON sps.service_provider_id = sp.id " +
+               
+                " LEFT JOIN mst_service_status ss ON ss.id = sp.approval_status_id " + 
+                query;
 
-	    String sql =
-	            " SELECT COUNT(*) " +
-	            " FROM tbl_service_providers sp " +
-
-	            " LEFT JOIN tbl_service_provider_samagra sps " +
-	            " ON sps.service_provider_id = sp.id " +
-
-	            query;
-
-	    return jdbcTemplate.queryForObject(
-	            sql,
-	            Integer.class);
-	}
-	
+        return jdbcTemplate.queryForObject(
+                sql,
+                Integer.class);
+    }
 }
