@@ -133,7 +133,7 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 					: userDepartmentBean.getSelectedUserType().trim().toLowerCase();
 
 			// ==========================
-			// ✅ SHG specific validations
+			//  SHG specific validations
 			// ==========================
 			if ("shg".equals(selectedType)) {
 
@@ -166,7 +166,7 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 			Users userExits = null;
 
 			// =====================================
-			// ✅ Duplicate check: SHG vs others
+			//  Duplicate check: SHG vs others
 			// =====================================
 			if ("shg".equals(selectedType)) {
 
@@ -180,12 +180,6 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 					return "Mobile No. is required";
 				}
 
-				/*
-				 * userExits = userService.findByUserNameOrMobileNo(toCheckUsername, mobile); if
-				 * (userExits != null) { if ("warehouse".equals(selectedType)) { return
-				 * "Mobile No. already exists for Warehouse user"; } else { return
-				 * "Mobile No. already exists"; } }
-				 */
 				// *********************ruralmart user add******************************
 				userExits = userService.findByUserNameOrMobileNo(toCheckUsername, mobile);
 
@@ -201,8 +195,46 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 				// ************************************************************************
 			}
 
+			// =========================================================================
+			//  NEW LOGIC: Active User Check per Office/Warehouse (Before saving User)
+			// =========================================================================
+			Long targetOfficeId = null;
+
+			if ("warehouse".equals(selectedType)) {
+				if (userDepartmentBean.getWarehouseId() == null || userDepartmentBean.getWarehouseId() == 0) {
+					return "Warehouse ID is required";
+				}
+				Optional<Warehouse> w = warehouseRepository.findById(userDepartmentBean.getWarehouseId());
+				if (w.isPresent() && w.get().getOffice() != null) {
+					targetOfficeId = w.get().getOffice().getOfficeId();
+				} else {
+					return "Invalid Warehouse or Office details not found";
+				}
+			} 
+			else if ("department".equals(selectedType)) {
+				// Department/District/Block validation
+				if (userDepartmentBean.getOffice() == null || userDepartmentBean.getOffice().getOfficeId() == null || userDepartmentBean.getOffice().getOfficeId() == 0) {
+					return "Office is required for Department User";
+				}
+				targetOfficeId = userDepartmentBean.getOffice().getOfficeId();
+			}
+
+			
+			if (targetOfficeId != null) {
+				boolean isUserActiveInOffice = userDepartmentRepository.existsActiveUserByOfficeId(targetOfficeId, Constants.STATUS_ACTIVE);
+				
+				if (isUserActiveInOffice) {
+					if ("warehouse".equals(selectedType)) {
+						return "An active user already exists for this Warehouse. Please deactivate the current user to add a new one.";
+					} else {
+						return "An active user already exists for this Office. Please deactivate the current user to add a new one.";
+					}
+				}
+			}
+			// =========================================================================
+
 			// ==========================
-			// ✅ User entity mapping
+			//  User entity mapping
 			// ==========================
 			Users userAdd = new Users();
 			userAdd = convertService.userBeanToEntity(userAdd, userDepartmentBean.getUser());
@@ -232,7 +264,7 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 			userAdd.setUsername(generatedUsername);
 
 			// ==========================
-			// ✅ Password generation
+			// Password generation
 			// ==========================
 			String rawPassword = SHAHashingUtil.generatePassword();
 			PasswordEncoder encoder = new BCryptPasswordEncoder();
@@ -241,7 +273,7 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 			userAdd.setVerificationRandomString(rawPassword);
 
 			// ==========================
-			// ✅ Roles mapping
+			// Roles mapping
 			// ==========================
 			Set<Role> roles = new HashSet<>();
 			if ("shg".equals(selectedType)) {
@@ -267,7 +299,7 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 			userAdd = userRepository.save(userAdd);
 
 			// ==========================
-			// ✅ UserDepartment mapping
+			//  UserDepartment mapping
 			// ==========================
 			UserDepartment ud = new UserDepartment();
 			ud.setUserId(userAdd.getId());
@@ -283,33 +315,19 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 				ud.setSubDepartmentId(userDepartmentBean.getOffice().getSubDepartmentId());		
 			}
 
-			if (!"shg".equals(selectedType) && !"warehouse".equals(selectedType)) {
-				if (ud.getOfficeId() == null || ud.getOfficeId() == 0) {
-					return "Office is required for Department User";
-				}
+			if (targetOfficeId != null) {
+				ud.setOfficeId(targetOfficeId);
 			}
 
-			if ("warehouse".equals(selectedType)) { 
-				Optional<Warehouse> w = warehouseRepository.findById(userDepartmentBean.getWarehouseId());
-				ud.setOfficeId(w.get().getOffice().getOfficeId());
-				
-			} else if("department".equals(selectedType)){
+			if ("department".equals(selectedType)) {
 				if(userDepartmentBean.getIsDistrictLogin()) {
 					ud.setDemographyId(0L);
 					ud.setSubDepartmentId(0L);
-				}else {
+				} else {
 					ud.setDemographyId(userDepartmentBean.getOffice().getDemographyId());
 					ud.setSubDepartmentId(userDepartmentBean.getOffice().getSubDepartmentId());	
-					
 				}
-				ud.setOfficeId(userDepartmentBean.getOffice().getOfficeId());
-
 			} 
-//			else { //for shg
-//				ud.setDemographyId(1L);
-//				ud.setSubDepartmentId(2L);	
-//				
-//			}
 
 			ud = userDepartmentRepository.save(ud);
 
@@ -323,7 +341,6 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 			throw new SUPBusinessException(e.getMessage());
 		}
 	}
-
 	/*
 	 * @Override
 	 * 

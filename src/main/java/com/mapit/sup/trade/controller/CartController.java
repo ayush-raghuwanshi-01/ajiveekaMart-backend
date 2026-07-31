@@ -191,6 +191,19 @@ public class CartController {
 			}
 
 			int quantity = cartDto.getQuantity();
+			
+			user = SUPUtil.getUserDetail();
+	        if (user == null || user.getUsername() == null) {
+	            logger.warn("User not logged in");
+	            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+	                    .body(new ApiResponse<>(false, "User not logged in", null));
+	        }
+
+	        Users dbuser = userRepository.findByUsername(user.getUsername());
+	        if (dbuser == null || dbuser.getUsername() == null) {
+	            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+	                    .body(new ApiResponse<>(false, "User not found", null));
+	        }
 			logger.info("quantity = : {}",quantity);
 			//******************
 			Long maxQty = inventoryRepository.findmaxQuantityById(inventoryId);
@@ -205,7 +218,12 @@ public class CartController {
 			if(minQty!=null && minQty>0) {
 				quantity = minQty.intValue();
 			}*/
-			Long existingQty = cartRepository.findExistingQuantityById(inventoryId);
+//			Long existingQty = cartRepository.findExistingQuantityById(inventoryId);
+			Long existingQty = cartRepository.findExistingQuantityByInventoryAndCustomer(inventoryId, dbuser.getId());
+	        
+	        if (existingQty == null) {
+	            existingQty = 0L;
+	        }
 			logger.info("existingQty = : {}",existingQty);
             //******************
 			Long availableQty = inventoryRepository.findTotalQuantityById(inventoryId);
@@ -245,20 +263,6 @@ public class CartController {
                
 
           //****************************************************
-			// 2️ Logged-in or Guest
-			user = SUPUtil.getUserDetail();
-			if (user == null || user.getUsername() == null) {
-				logger.warn("User not logged in");
-				return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-						.body(new ApiResponse<>(false, "User not logged in", null));
-			}
-
-			Users dbuser = userRepository.findByUsername(user.getUsername());
-			if (dbuser == null || dbuser.getUsername() == null) {
-				logger.warn("User not found in DB for username={}", user.getUsername());
-				return ResponseEntity.status(HttpStatus.NOT_FOUND)
-						.body(new ApiResponse<>(false, "User not found", null));
-			}
 
 			// 3️ Save cart
 			CartDto cartDtoResponse = cartService.saveCustomerCartDetails(String.valueOf(inventoryId), quantity,

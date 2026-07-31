@@ -62,6 +62,7 @@ import com.mapit.sup.srlmOnWheels.dto.ServiceProviderProfileUpdateRequest;
 import com.mapit.sup.srlmOnWheels.dto.ServiceRequestAssignmentDto;
 import com.mapit.sup.srlmOnWheels.dto.ServiceRequestStatusDTO;
 import com.mapit.sup.srlmOnWheels.dto.ServiceUpdateDto;
+import com.mapit.sup.srlmOnWheels.dto.SpServicesListDto;
 import com.mapit.sup.srlmOnWheels.entity.ServiceFeedback;
 import com.mapit.sup.srlmOnWheels.entity.ServiceMaster;
 import com.mapit.sup.srlmOnWheels.entity.ServiceProvider;
@@ -144,6 +145,13 @@ public class SrlmOnWheelsServiceImpl implements SrlmOnWheelsService {
 
 	@Autowired
 	private ServiceRequestStatusRepository serviceRequestStatusRepository;
+
+    @Autowired
+    private ServiceProviderServicesRepository spServicesRepository;
+
+    @Autowired
+    private ServiceRequestStatusRepository statusRepository;
+
 	
 	@Transactional(rollbackFor = Exception.class)
 	@Override
@@ -2423,6 +2431,93 @@ public class SrlmOnWheelsServiceImpl implements SrlmOnWheelsService {
             e.printStackTrace();
             response.setStatus(false);
             response.setMessage("Error fetching service statuses: " + e.getMessage());
+        }
+
+        return response;
+    }
+	
+    @Override
+    public ResponseObject getLoggedInSpServicesList() {
+        ResponseObject response = new ResponseObject();
+
+        try {
+            
+            User o = SUPUtil.getUserDetail();
+            if (o == null || o.getUsername() == null) {
+                response.setStatus(false);
+                response.setMessage("Unauthorized: Please login.");
+                return response;
+            }
+
+            Users user = userRepository.findByUsername(o.getUsername());
+            if (user == null) {
+                response.setStatus(false);
+                response.setMessage("User not found.");
+                return response;
+            }
+
+            ServiceProvider sp = serviceProviderRepository.findByUserId(user.getId());
+            if (sp == null) {
+                response.setStatus(false);
+                response.setMessage("Service Provider profile not found.");
+                response.setObject(new ArrayList<>());
+                return response;
+            }
+
+            List<ServiceProviderServices> spServicesList = 
+                    spServicesRepository.findByServiceProviderIdOrderByIdDesc(sp.getId());
+
+
+            List<SpServicesListDto> dtoList = new ArrayList<>();
+
+          
+            for (ServiceProviderServices entity : spServicesList) {
+            	SpServicesListDto dto = new SpServicesListDto();
+                
+                dto.setServiceProviderServiceId(entity.getId());
+                dto.setServiceId(entity.getServiceId());
+                dto.setApprovalStatusId(entity.getApprovalStatusId());
+                dto.setIsEnable(entity.getIsEnable());
+                dto.setSubscriptionAmount(entity.getSubscriptionAmount());
+                dto.setActivationStartDate(entity.getActivationStartDate());
+                dto.setActivationEndDate(entity.getActivationEndDate());
+                dto.setServiceProviderId(entity.getServiceProvider().getId());
+                
+                if (entity.getRejectRemark() != null) {
+                    dto.setRejectRemark(entity.getRejectRemark());
+                }
+               
+                Long serviceId = entity.getServiceId();
+                Optional<ServiceMaster> sm = serviceMasterRepository.findById(serviceId);
+                
+                if (sm.isEmpty()) {
+        			response.setStatus(false);
+        			response.setMessage("Service Master  not found");
+        			return response;
+        		}
+
+                ServiceMaster ServiceMaster = sm.get();
+                dto.setServiceName(ServiceMaster.getServiceName());
+
+              
+                if (entity.getApprovalStatusId() != null) {
+                    statusRepository.findById(entity.getApprovalStatusId())
+                            .ifPresent(status -> dto.setApprovalStatusName(status.getStatusName()));
+                }
+
+          
+
+                dtoList.add(dto);
+            }
+
+            response.setStatus(true);
+            response.setMessage("Services fetched successfully.");
+            response.setObject(dtoList);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            response.setStatus(false);
+            response.setMessage("Error fetching services: " + e.getMessage());
         }
 
         return response;
