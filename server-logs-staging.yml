@@ -29,9 +29,12 @@ stages:
 
           $serverLogsRoot = "$(serverLogsRoot)"
           $artifactLogsRoot = "$(artifactLogsRoot)"
-          $since = (Get-Date).AddHours(-24)
+          $collectionEnd = Get-Date
+          $since = $collectionEnd.AddHours(-24)
 
-          Write-Host "Collecting logs modified since: $since"
+          Write-Host "Log collection window (server local time):"
+          Write-Host "From: $since"
+          Write-Host "To  : $collectionEnd"
 
           if (Test-Path $serverLogsRoot) {
             Write-Host "Removing old server_logs folder: $serverLogsRoot"
@@ -109,9 +112,73 @@ stages:
               $targetDirectory = Split-Path $targetFile -Parent
 
               New-Item -ItemType Directory -Path $targetDirectory -Force | Out-Null
-              Copy-Item $logFile.FullName $targetFile -Force
 
-              Write-Host "Collected: $($logFile.FullName)"
+              Write-Host "Filtering: $($logFile.FullName)"
+
+              # Supported common Tomcat / Spring Boot timestamps:
+              # 2026-07-15 14:25:10,123
+              # 15-Jul-2026 14:25:10.123
+              # [15/Jul/2026:14:25:10 +0530]
+              $timestampPatterns = @(
+                @{ Regex = '^(?<ts>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d{1,3})?)'; Formats = @('yyyy-MM-dd HH:mm:ss,fff','yyyy-MM-dd HH:mm:ss.fff','yyyy-MM-dd HH:mm:ss','yyyy-MM-ddTHH:mm:ss,fff','yyyy-MM-ddTHH:mm:ss.fff','yyyy-MM-ddTHH:mm:ss') },
+                @{ Regex = '^(?<ts>\d{1,2}-[A-Za-z]{3}-\d{4} \d{2}:\d{2}:\d{2}(?:[.,]\d{1,3})?)'; Formats = @('d-MMM-yyyy HH:mm:ss,fff','dd-MMM-yyyy HH:mm:ss,fff','d-MMM-yyyy HH:mm:ss.fff','dd-MMM-yyyy HH:mm:ss.fff','d-MMM-yyyy HH:mm:ss','dd-MMM-yyyy HH:mm:ss') },
+                @{ Regex = '^\[(?<ts>\d{1,2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2})'; Formats = @('d/MMM/yyyy:HH:mm:ss','dd/MMM/yyyy:HH:mm:ss') }
+              )
+
+              $outputLines = New-Object System.Collections.Generic.List[string]
+              $includeCurrentEntry = $false
+              $timestampFound = $false
+
+              Get-Content -Path $logFile.FullName -ReadCount 1000 -ErrorAction Stop | ForEach-Object {
+                foreach ($line in $_) {
+                  $lineTimestamp = $null
+
+                  foreach ($pattern in $timestampPatterns) {
+                    if ($line -match $pattern.Regex) {
+                      $parsedTimestamp = [datetime]::MinValue
+                      $matchedText = $Matches['ts']
+
+                      foreach ($format in $pattern.Formats) {
+                        if ([datetime]::TryParseExact(
+                            $matchedText,
+                            $format,
+                            [System.Globalization.CultureInfo]::InvariantCulture,
+                            [System.Globalization.DateTimeStyles]::None,
+                            [ref]$parsedTimestamp)) {
+                          $lineTimestamp = $parsedTimestamp
+                          break
+                        }
+                      }
+
+                      break
+                    }
+                  }
+
+                  if ($null -ne $lineTimestamp) {
+                    $timestampFound = $true
+                    $includeCurrentEntry = ($lineTimestamp -ge $since -and $lineTimestamp -le $collectionEnd)
+                  }
+
+                  # Lines without a timestamp are treated as continuation lines
+                  # (for example Java stack traces) of the previous log entry.
+                  if ($includeCurrentEntry) {
+                    $outputLines.Add($line)
+                  }
+                }
+              }
+
+              if ($timestampFound -and $outputLines.Count -gt 0) {
+                $outputLines | Set-Content -Path $targetFile -Encoding UTF8
+                Write-Host "Collected filtered log: $targetFile ($($outputLines.Count) lines)"
+              }
+              elseif (!$timestampFound) {
+                # Keep files with unknown timestamp formats so useful logs are not silently lost.
+                Copy-Item $logFile.FullName $targetFile -Force
+                Write-Warning "Timestamp format not recognized. Copied complete file: $($logFile.FullName)"
+              }
+              else {
+                Write-Host "No entries inside requested 24-hour window: $($logFile.FullName)"
+              }
             }
           }
 
