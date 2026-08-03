@@ -81,6 +81,7 @@ public interface SrlmOnWheelsService {
             ServiceProviderProfileUpdateRequest request);
     
     public ResponseObject getAllServiceStatuses();
+    public ResponseObject getLoggedInSpServicesList();
     
     
  

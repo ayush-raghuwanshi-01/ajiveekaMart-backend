@@ -368,5 +368,16 @@ public class SrlmOnWheelsController {
         ResponseObject response = srlmOnWheelsService.getAllServiceStatuses();
         return ResponseEntity.ok(response);
     }
+	
+	@GetMapping("/getLoggedInSpServicesList")
+    public ResponseEntity<ResponseObject> getMyServices() {
+        ResponseObject response = srlmOnWheelsService.getLoggedInSpServicesList();
+        
+        if (response.isStatus()) {
+            return ResponseEntity.ok(response);
+        } else {
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
 
 }

@@ -324,4 +324,8 @@ public interface ServiceProviderServicesRepository extends JpaRepository<Service
     findByServiceProvider_IdAndServiceId(
             Long providerId,
             Long serviceId);
+    
+    
+    List<ServiceProviderServices> findByServiceProviderIdOrderByIdDesc(Long serviceProviderId);
+    
 }

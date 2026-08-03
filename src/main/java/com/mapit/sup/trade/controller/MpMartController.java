@@ -683,7 +683,6 @@ public class MpMartController {
 
 	public String fetchProductList(HttpServletRequest request) {
 		List<Map<String, String>> searchMap = new ArrayList<>();
-		System.out.println("test one");
 		Gson gson = new GsonBuilder().setPrettyPrinting().create();
 		String json = gson.toJson(productMasterService.getProductList(searchMap));
 		return json;
@@ -878,9 +877,7 @@ public class MpMartController {
 
 	@RequestMapping(value = "/fetchUserDetail", method = RequestMethod.GET)
 	public ProfileBean fetchUserDetail(HttpServletRequest request) {
-
 		user = SUPUtil.getUserDetail();
-
 		logger.info("User - {}, Role - {} - fetching User Details for Edit Profile", user.getUsername(),
 				user.getAuthorities());
 		return commonService.getLoggedInUserDetails(user, request);
