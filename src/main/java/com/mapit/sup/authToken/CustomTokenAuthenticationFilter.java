@@ -87,7 +87,8 @@ public class CustomTokenAuthenticationFilter extends OncePerRequestFilter {
 		return path.startsWith("/api/auth/user-login") || path.startsWith("/api/auth/logout")
 //			        || path.startsWith("/mpmart")
 				|| path.startsWith("/captcha") || path.startsWith("/api/orders")
-				|| path.startsWith("/api/payments/unipay") || path.startsWith("/forgotpassword");
+				|| path.startsWith("/api/payments/unipay") || path.startsWith("/srlm-on-wheels/unipay")
+				|| path.startsWith("/forgotpassword");
 	}
 
 }
