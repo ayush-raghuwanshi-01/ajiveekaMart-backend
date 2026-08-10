@@ -103,3 +103,13 @@ CREATE TABLE `tbl_wheels_unipay_txn` (
   PRIMARY KEY (`id`),
   KEY `idx_wheels_unipay_req` (`request_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+
+    
+    ALTER TABLE tbl_inventory
+    ADD COLUMN package_length DECIMAL(10, 2) NULL AFTER discount_amount,
+    ADD COLUMN package_width DECIMAL(10, 2) NULL AFTER package_length,
+    ADD COLUMN package_height DECIMAL(10, 2) NULL AFTER package_width,
+    ADD COLUMN package_weight DECIMAL(10, 3) NULL AFTER package_height,
+    ADD COLUMN dimension_unit VARCHAR(10) NULL AFTER package_weight,
+    ADD COLUMN weight_unit VARCHAR(10) NULL AFTER dimension_unit;

@@ -142,6 +142,24 @@ public class Inventory extends Auditable implements Serializable {
 
     @Column(name = "discount_amount")
     private Double discountAmount;
+
+    @Column(name = "package_length")
+    private Double packageLength;
+
+    @Column(name = "package_width")
+    private Double packageWidth;
+
+    @Column(name = "package_height")
+    private Double packageHeight;
+
+    @Column(name = "package_weight")
+    private Double packageWeight;
+
+    @Column(name = "dimension_unit", length = 10)
+    private String dimensionUnit;
+
+    @Column(name = "weight_unit", length = 10)
+    private String weightUnit;
     
     
     public Double getDiscountAmount() {
@@ -477,6 +495,54 @@ public class Inventory extends Auditable implements Serializable {
 
 	public void setImageUrl5(String imageUrl5) {
 		this.imageUrl5 = imageUrl5;
+	}
+
+	public Double getPackageLength() {
+		return packageLength;
+	}
+
+	public void setPackageLength(Double packageLength) {
+		this.packageLength = packageLength;
+	}
+
+	public Double getPackageWidth() {
+		return packageWidth;
+	}
+
+	public void setPackageWidth(Double packageWidth) {
+		this.packageWidth = packageWidth;
+	}
+
+	public Double getPackageHeight() {
+		return packageHeight;
+	}
+
+	public void setPackageHeight(Double packageHeight) {
+		this.packageHeight = packageHeight;
+	}
+
+	public Double getPackageWeight() {
+		return packageWeight;
+	}
+
+	public void setPackageWeight(Double packageWeight) {
+		this.packageWeight = packageWeight;
+	}
+
+	public String getDimensionUnit() {
+		return dimensionUnit;
+	}
+
+	public void setDimensionUnit(String dimensionUnit) {
+		this.dimensionUnit = dimensionUnit;
+	}
+
+	public String getWeightUnit() {
+		return weightUnit;
+	}
+
+	public void setWeightUnit(String weightUnit) {
+		this.weightUnit = weightUnit;
 	}
 
 	@Override

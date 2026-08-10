@@ -72,6 +72,13 @@ public class InventoryDTO {
     public Double mrpWithGst;   // derived = MRP + GST
     public Boolean hasDiscount;
 
+    public Double packageLength;
+    public Double packageWidth;
+    public Double packageHeight;
+    public Double packageWeight;
+    public String dimensionUnit;
+    public String weightUnit;
+
     public Double avgRating;
     public Long totalReviews;
     
@@ -508,6 +515,54 @@ public class InventoryDTO {
 
 	public void setImage5(MultipartFile image5) {
 		this.image5 = image5;
+	}
+
+	public Double getPackageLength() {
+		return packageLength;
+	}
+
+	public void setPackageLength(Double packageLength) {
+		this.packageLength = packageLength;
+	}
+
+	public Double getPackageWidth() {
+		return packageWidth;
+	}
+
+	public void setPackageWidth(Double packageWidth) {
+		this.packageWidth = packageWidth;
+	}
+
+	public Double getPackageHeight() {
+		return packageHeight;
+	}
+
+	public void setPackageHeight(Double packageHeight) {
+		this.packageHeight = packageHeight;
+	}
+
+	public Double getPackageWeight() {
+		return packageWeight;
+	}
+
+	public void setPackageWeight(Double packageWeight) {
+		this.packageWeight = packageWeight;
+	}
+
+	public String getDimensionUnit() {
+		return dimensionUnit;
+	}
+
+	public void setDimensionUnit(String dimensionUnit) {
+		this.dimensionUnit = dimensionUnit;
+	}
+
+	public String getWeightUnit() {
+		return weightUnit;
+	}
+
+	public void setWeightUnit(String weightUnit) {
+		this.weightUnit = weightUnit;
 	}
 
 
