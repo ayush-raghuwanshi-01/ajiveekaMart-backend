@@ -38,3 +38,78 @@ UPDATE tbl_service_request_assignment SET status_id = 5 WHERE status = 'COMPLETE
 UPDATE tbl_service_request_assignment SET status_id = 6 WHERE status = 'EXPIRED';
 UPDATE tbl_service_request_assignment SET status_id = 7 WHERE status = 'CANCELLED';
 ALTER TABLE tbl_service_request_assignment DROP COLUMN status;
+
+
+
+
+----------------------------------------------------------------------------------------------------
+
+CREATE TABLE `tbl_wheels_unipay_request` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `sp_service_id` bigint NOT NULL,
+  `application_number` varchar(100) NOT NULL,
+  `application_ref_number` varchar(100) NOT NULL,
+  `sp_id` varchar(50) DEFAULT NULL,
+  `sp_name` varchar(100) DEFAULT NULL,
+  `email` varchar(100) DEFAULT NULL,
+  `mobile` varchar(20) DEFAULT NULL,
+  `amount` decimal(10,2) NOT NULL,
+  `enc_request` text,
+  `plain_request` text,
+  `service_key` varchar(100) DEFAULT NULL,
+  `society_code` varchar(45) DEFAULT NULL,
+  `status` varchar(20) DEFAULT 'INITIATED',
+  `response_status` varchar(20) DEFAULT 'PENDING',
+  `financial_year` varchar(9) DEFAULT NULL,
+  `response_received_on` datetime DEFAULT NULL,
+  `last_status_query_on` datetime DEFAULT NULL,
+  `last_status_query_raw` text,
+  `created_on` datetime DEFAULT NULL,
+  `updated_on` datetime DEFAULT NULL,
+  `created_by` varchar(45) DEFAULT NULL,
+  `updated_by` varchar(45) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `application_ref_number` (`application_ref_number`),
+  KEY `fk_wheels_sp_service_idx` (`sp_service_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=21 DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `tbl_wheels_unipay_txn` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `request_id` bigint(20) NOT NULL,
+  `sp_service_id` bigint(20) NOT NULL,
+  `application_number` varchar(45) NOT NULL,
+  `application_ref_number` varchar(45) NOT NULL,
+  `app_code` varchar(255) DEFAULT NULL,
+  `sp_id` varchar(45) DEFAULT NULL,
+  `sp_name` varchar(100) DEFAULT NULL,
+  `email` varchar(100) DEFAULT NULL,
+  `mobile` varchar(20) DEFAULT NULL,
+  `amount` decimal(10,2) NOT NULL,
+  `enc_request` text,
+  `resp_txn_id` varchar(45) DEFAULT NULL,
+  `resp_ref_txn_id` varchar(100) DEFAULT NULL,
+  `status` varchar(20) DEFAULT NULL,
+  `status_desc` varchar(255) DEFAULT NULL,
+  `pg_amount` decimal(10,2) DEFAULT NULL,
+  `pg_txn_charge` decimal(10,2) DEFAULT NULL,
+  `other_parameters` varchar(255) DEFAULT NULL,
+  `payment_mode` varchar(45) DEFAULT NULL,
+  `raw_response` text,
+  `created_on` datetime DEFAULT NULL,
+  `updated_on` datetime DEFAULT NULL,
+  `created_by` varchar(45) DEFAULT NULL,
+  `updated_by` varchar(45) DEFAULT NULL,
+  `financial_year` varchar(9) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_wheels_unipay_req` (`request_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+
+    
+    ALTER TABLE tbl_inventory
+    ADD COLUMN package_length DECIMAL(10, 2) NULL AFTER discount_amount,
+    ADD COLUMN package_width DECIMAL(10, 2) NULL AFTER package_length,
+    ADD COLUMN package_height DECIMAL(10, 2) NULL AFTER package_width,
+    ADD COLUMN package_weight DECIMAL(10, 3) NULL AFTER package_height,
+    ADD COLUMN dimension_unit VARCHAR(10) NULL AFTER package_weight,
+    ADD COLUMN weight_unit VARCHAR(10) NULL AFTER dimension_unit;

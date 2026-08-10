@@ -145,6 +145,7 @@ public class SpringSecurityConfig {
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/api/payments/unipay/response", unipayCfg);
+		source.registerCorsConfiguration("/srlm-on-wheels/unipay/response", unipayCfg);
 		
 		
 //		source.registerCorsConfiguration("/api/**", cfg);
@@ -203,7 +204,7 @@ public class SpringSecurityConfig {
 					"/api/inventory", "/api/inventory/**",
 					"/api/order/**", "/api/orders/**",
 					"/api/cancellation/**", "/api/nav/**", "/api/warehouses/**" , "/api/unipay/**","/api/Payments/**",
-					"/api/sanctionOrder/**","/api/payments/unipay/**", "/mpmart/**"
+					"/api/sanctionOrder/**","/api/payments/unipay/**", "/srlm-on-wheels/unipay/**", "/mpmart/**"
 				).permitAll()
 				.requestMatchers(SWAGGER_WHITELIST).permitAll()
 				.requestMatchers(

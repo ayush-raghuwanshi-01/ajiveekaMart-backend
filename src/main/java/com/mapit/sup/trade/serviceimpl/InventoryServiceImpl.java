@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -147,39 +148,45 @@ public class InventoryServiceImpl implements InventoryService {
 		if (dto.getMaxQuantity() > dto.getQuantityTotal()) {
 			throw new IllegalArgumentException("Max quantity cannot exceed total quantity");
 		}
-//		
-//		Double quantityTotal = dto.getQuantityTotal();
-//		Long minQuantity = dto.getMinQuantity();
-//		Long maxQuantity = dto.getMaxQuantity();
+	}
 
-//		// quantityTotal
-//		if (quantityTotal == null) {
-//			throw new IllegalArgumentException("Total Quantity is required.");
-//		}
-//		if (quantityTotal < 0) {
-//			throw new IllegalArgumentException("Total Quantity cannot be negative.");
-//		}
-//
-//		// minQuantity
-//		if (minQuantity == null) {
-//			throw new IllegalArgumentException("Min Quantity is required.");
-//		}
-//		if (minQuantity < 1) {
-//			throw new IllegalArgumentException("Min Quantity must be at least 1.");
-//		}
-//
-//		// maxQuantity
-//		if (maxQuantity == null) {
-//			throw new IllegalArgumentException("Max Quantity is required.");
-//		}
-//		if (maxQuantity < minQuantity) {
-//			throw new IllegalArgumentException("Max Quantity cannot be less than Min Quantity.");
-//		}
-//
-//		// cross check
-//		if (maxQuantity > quantityTotal) {
-//			throw new IllegalArgumentException("Max Quantity cannot be greater than Total Quantity.");
-//		}
+	private static final Set<String> ALLOWED_DIMENSION_UNITS = Set.of("CM", "M");
+	private static final Set<String> ALLOWED_WEIGHT_UNITS = Set.of("G", "KG");
+
+	private void validatePackageDetails(InventoryDTO dto) {
+		if (dto == null) {
+			throw new IllegalArgumentException("Inventory data is required");
+		}
+
+		if (dto.getPackageLength() == null || dto.getPackageLength() <= 0) {
+			throw new IllegalArgumentException("Package length is required and must be greater than 0");
+		}
+		if (dto.getPackageWidth() == null || dto.getPackageWidth() <= 0) {
+			throw new IllegalArgumentException("Package width is required and must be greater than 0");
+		}
+		if (dto.getPackageHeight() == null || dto.getPackageHeight() <= 0) {
+			throw new IllegalArgumentException("Package height is required and must be greater than 0");
+		}
+		if (dto.getPackageWeight() == null || dto.getPackageWeight() <= 0) {
+			throw new IllegalArgumentException("Package weight is required and must be greater than 0");
+		}
+
+		String dimensionUnit = dto.getDimensionUnit() == null
+				? null
+				: dto.getDimensionUnit().trim().toUpperCase();
+		if (dimensionUnit == null || !ALLOWED_DIMENSION_UNITS.contains(dimensionUnit)) {
+			throw new IllegalArgumentException("Dimension unit must be CM or M");
+		}
+
+		String weightUnit = dto.getWeightUnit() == null
+				? null
+				: dto.getWeightUnit().trim().toUpperCase();
+		if (weightUnit == null || !ALLOWED_WEIGHT_UNITS.contains(weightUnit)) {
+			throw new IllegalArgumentException("Weight unit must be G or KG");
+		}
+
+		dto.setDimensionUnit(dimensionUnit);
+		dto.setWeightUnit(weightUnit);
 	}
 
 	@Override
@@ -195,6 +202,7 @@ public class InventoryServiceImpl implements InventoryService {
 		Inventory e = dto.getId() != null ? inventoryRepository.findById(dto.getId()).orElse(null) : null;
 		if (e == null) {
 			e = new Inventory();
+			validatePackageDetails(dto);
 		}
 
 		Double prev = e.getQuantityTotal() == null ? 0d : e.getQuantityTotal();
@@ -234,6 +242,25 @@ public class InventoryServiceImpl implements InventoryService {
 		e.setImageUrl3(dto.getImageUrl3());
 		e.setImageUrl4(dto.getImageUrl4());
 		e.setImageUrl5(dto.getImageUrl5());
+
+		if (dto.getPackageLength() != null) {
+			e.setPackageLength(dto.getPackageLength());
+		}
+		if (dto.getPackageWidth() != null) {
+			e.setPackageWidth(dto.getPackageWidth());
+		}
+		if (dto.getPackageHeight() != null) {
+			e.setPackageHeight(dto.getPackageHeight());
+		}
+		if (dto.getPackageWeight() != null) {
+			e.setPackageWeight(dto.getPackageWeight());
+		}
+		if (dto.getDimensionUnit() != null) {
+			e.setDimensionUnit(dto.getDimensionUnit().trim().toUpperCase());
+		}
+		if (dto.getWeightUnit() != null) {
+			e.setWeightUnit(dto.getWeightUnit().trim().toUpperCase());
+		}
 
 		Date now = new Date();
 		if (e.getId() == null) {
@@ -1111,6 +1138,14 @@ public class InventoryServiceImpl implements InventoryService {
 		inventory.setGstSgstAmount(dto.getGstSgstAmount() != null ? dto.getGstSgstAmount() : 0d);
 		inventory.setGstIgstAmount(dto.getGstIgstAmount() != null ? dto.getGstIgstAmount() : 0d);
 		inventory.setGstTotalAmount(dto.getGstTotalAmount() != null ? dto.getGstTotalAmount() : 0d);
+
+		validatePackageDetails(dto);
+		inventory.setPackageLength(dto.getPackageLength());
+		inventory.setPackageWidth(dto.getPackageWidth());
+		inventory.setPackageHeight(dto.getPackageHeight());
+		inventory.setPackageWeight(dto.getPackageWeight());
+		inventory.setDimensionUnit(dto.getDimensionUnit());
+		inventory.setWeightUnit(dto.getWeightUnit());
 
 		MultipartFile[] images = { dto.getImage1(), dto.getImage2(), dto.getImage3(), dto.getImage4(),
 				dto.getImage5() };

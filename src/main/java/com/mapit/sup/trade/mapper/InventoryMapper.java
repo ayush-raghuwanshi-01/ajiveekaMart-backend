@@ -58,6 +58,13 @@ public class InventoryMapper {
 		d.imageUrl3 = e.getImageUrl3();
 		d.imageUrl4 = e.getImageUrl4();
 		d.imageUrl5 = e.getImageUrl5();
+
+		d.packageLength = e.getPackageLength();
+		d.packageWidth = e.getPackageWidth();
+		d.packageHeight = e.getPackageHeight();
+		d.packageWeight = e.getPackageWeight();
+		d.dimensionUnit = e.getDimensionUnit();
+		d.weightUnit = e.getWeightUnit();
 		
 		logger.info("Financial year: {}", e.getFinancialYear());
 		d.financialYearId = e.getFinancialYear().getId();
@@ -113,6 +120,13 @@ public class InventoryMapper {
 		d.imageUrl3 = e.getImageUrl3();
 		d.imageUrl4 = e.getImageUrl4();
 		d.imageUrl5 = e.getImageUrl5();
+
+		d.packageLength = e.getPackageLength();
+		d.packageWidth = e.getPackageWidth();
+		d.packageHeight = e.getPackageHeight();
+		d.packageWeight = e.getPackageWeight();
+		d.dimensionUnit = e.getDimensionUnit();
+		d.weightUnit = e.getWeightUnit();
 		
 		logger.info("Financial year: {}", e.getFinancialYear());
 		d.financialYearId = e.getFinancialYear().getId();

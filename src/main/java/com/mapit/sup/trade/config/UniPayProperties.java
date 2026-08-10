@@ -14,6 +14,7 @@ public class UniPayProperties {
     private String societyCode;
     private String actionUrl;
     private String returnUrl;
+    private String wheelsReturnUrl;
 
     private String country;
     private String defaultState;
@@ -88,6 +89,17 @@ public class UniPayProperties {
 
     public void setReturnUrl(String returnUrl) {
         this.returnUrl = returnUrl;
+    }
+
+    public String getWheelsReturnUrl() {
+        if (wheelsReturnUrl != null && !wheelsReturnUrl.trim().isEmpty()) {
+            return wheelsReturnUrl;
+        }
+        return returnUrl;
+    }
+
+    public void setWheelsReturnUrl(String wheelsReturnUrl) {
+        this.wheelsReturnUrl = wheelsReturnUrl;
     }
 
     public String getCountry() {
