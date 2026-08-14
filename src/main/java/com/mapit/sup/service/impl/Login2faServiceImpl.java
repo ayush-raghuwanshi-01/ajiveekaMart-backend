@@ -1,0 +1,170 @@
+package com.mapit.sup.service.impl;
+
+import java.util.Calendar;
+import java.util.Date;
+
+import org.apache.commons.lang3.RandomStringUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.mapit.sup.constants.Constants;
+import com.mapit.sup.entity.Login2faOtp;
+import com.mapit.sup.entity.Users;
+import com.mapit.sup.repository.Login2faOtpRepository;
+import com.mapit.sup.service.Login2faService;
+import com.mapit.sup.service.NotificationService;
+import com.mapit.sup.service.UserService;
+
+@Service
+public class Login2faServiceImpl implements Login2faService {
+
+	private static final Logger logger = LoggerFactory.getLogger(Login2faServiceImpl.class);
+
+	private static final int OTP_EXPIRY_MINUTES = 5;
+	private static final int MAX_ATTEMPTS = 5;
+	private static final int RESEND_COOLDOWN_SECONDS = 30;
+
+	@Value("${sms.staging.flag:false}")
+	private String smsStagingFlag;
+
+	@Autowired
+	private Login2faOtpRepository login2faOtpRepository;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private UserService userService;
+
+	@Override
+	@Transactional
+	public String createAndSendOtp(Users user) throws Exception {
+		if (user == null || StringUtils.isBlank(user.getUsername())) {
+			throw new IllegalArgumentException("User is required");
+		}
+		if (StringUtils.isBlank(user.getMobileNo())) {
+			throw new IllegalStateException("Mobile number not registered for this user");
+		}
+
+		String username = user.getUsername().trim();
+		String otp = generateOtp();
+
+		Date now = new Date();
+		Calendar cal = Calendar.getInstance();
+		cal.setTime(now);
+		cal.add(Calendar.MINUTE, OTP_EXPIRY_MINUTES);
+
+		// Invalidate older unused OTPs, then always insert a NEW row
+		login2faOtpRepository.invalidateUnusedByUsername(username);
+
+		Login2faOtp row = new Login2faOtp();
+		row.setUsername(username);
+		row.setOtp(otp);
+		row.setCreatedDate(now);
+		row.setExpiryTime(cal.getTime());
+		row.setUsed(false);
+		row.setAttemptCount(0);
+		login2faOtpRepository.saveAndFlush(row);
+
+		sendSmsAsync(user.getMobileNo().trim(), otp);
+		logger.info("[2FA] New OTP row created for username='{}' id={}", username, row.getId());
+		return username;
+	}
+
+	@Override
+	@Transactional(noRollbackFor = { IllegalArgumentException.class, IllegalStateException.class })
+	public String verifyOtp(String username, String otp) {
+		if (StringUtils.isBlank(username) || StringUtils.isBlank(otp)) {
+			throw new IllegalArgumentException("Username and OTP are required");
+		}
+
+		Login2faOtp row = login2faOtpRepository
+				.findTopByUsernameAndUsedFalseOrderByCreatedDateDescIdDesc(username.trim())
+				.orElseThrow(() -> new IllegalArgumentException("INVALID_USERNAME"));
+
+		if (row.getExpiryTime() != null && row.getExpiryTime().before(new Date())) {
+			throw new IllegalStateException("OTP_EXPIRED");
+		}
+		if (row.getAttemptCount() >= MAX_ATTEMPTS) {
+			throw new IllegalStateException("TOO_MANY_ATTEMPTS");
+		}
+
+		if (!otp.trim().equals(row.getOtp())) {
+			row.setAttemptCount(row.getAttemptCount() + 1);
+			login2faOtpRepository.saveAndFlush(row);
+			if (row.getAttemptCount() >= MAX_ATTEMPTS) {
+				throw new IllegalStateException("TOO_MANY_ATTEMPTS");
+			}
+			throw new IllegalArgumentException("INVALID_OTP");
+		}
+		
+		row.setUsed(true);
+		login2faOtpRepository.saveAndFlush(row);
+		logger.info("[2FA] OTP verified for username='{}' id={}", row.getUsername(), row.getId());
+		return row.getUsername();
+	}
+
+	@Override
+	@Transactional
+	public String resendOtp(String username) throws Exception {
+		if (StringUtils.isBlank(username)) {
+			throw new IllegalArgumentException("Username is required");
+		}
+
+		String userKey = username.trim();
+		Login2faOtp latest = login2faOtpRepository
+				.findTopByUsernameAndUsedFalseOrderByCreatedDateDescIdDesc(userKey)// Latest unused OTP  match 
+				.orElseThrow(() -> new IllegalArgumentException("INVALID_USERNAME"));
+
+		Date now = new Date();
+		if (latest.getCreatedDate() != null) {
+			long elapsedMs = now.getTime() - latest.getCreatedDate().getTime();
+			if (elapsedMs < RESEND_COOLDOWN_SECONDS * 1000L) {
+				throw new IllegalStateException("RESEND_COOLDOWN");
+			}
+		}
+
+		Users user = userService.findByUserName(userKey);
+		if (user == null || StringUtils.isBlank(user.getMobileNo())) {
+			throw new IllegalStateException("Mobile number not registered for this user");
+		}
+
+		// New row each resend (same as create)
+		return createAndSendOtp(user);
+	}
+
+	@Override
+	public Login2faOtp findByUsername(String username) {
+		if (StringUtils.isBlank(username)) {
+			return null;
+		}
+		return login2faOtpRepository
+				.findTopByUsernameAndUsedFalseOrderByCreatedDateDescIdDesc(username.trim())
+				.orElse(null);
+	}
+
+	private String generateOtp() {
+		if (StringUtils.isNotBlank(smsStagingFlag)
+				&& StringUtils.equals(smsStagingFlag, Constants.TRUE.toString())) {
+			return "111";
+		}
+		char[] ch = { '1', '2', '3', '4', '5', '6', '7', '8', '9' };
+		return RandomStringUtils.random(6, 0, ch.length, false, false, ch);
+	}
+
+	private void sendSmsAsync(String mobileNo, String otp) {
+		new Thread(() -> {
+			try {
+				notificationService.sendOtpNotificationMobileNo(mobileNo, otp);
+			} catch (Exception e) {
+				logger.error("[2FA] Failed to send OTP SMS to mobile ending ...{}",
+						mobileNo.length() > 4 ? mobileNo.substring(mobileNo.length() - 4) : "****", e);
+			}
+		}).start();
+	}
+}
