@@ -20,6 +20,13 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 public class JsonUsernamePasswordAuthenticationFilter extends UsernamePasswordAuthenticationFilter {
 
+   
+    /**
+     * Request attribute — set to true when body contains forgotPassword = "true".
+     * Success handler reads this to skip 2FA on Forgot Password flow.
+     */
+    public static final String ATTR_FORGOT_PASSWORD = "forgotPasswordFlow";
+
     private static final Logger logger = LoggerFactory.getLogger(JsonUsernamePasswordAuthenticationFilter.class);
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -40,6 +47,7 @@ public class JsonUsernamePasswordAuthenticationFilter extends UsernamePasswordAu
 
         String username;
         String password;
+        boolean isForgotPasswordFlow = false;
 
         if (isJson(request)) {
             try {
@@ -50,9 +58,9 @@ public class JsonUsernamePasswordAuthenticationFilter extends UsernamePasswordAu
 
                 username = body.get(getUsernameParameter()) == null ? "" : String.valueOf(body.get(getUsernameParameter()));
                 password = body.get(getPasswordParameter()) == null ? "" : String.valueOf(body.get(getPasswordParameter()));
+                isForgotPasswordFlow = isTrue(body.get("forgotPasswordFlow"));
 
             } catch (IOException e) {
-                // IMPORTANT: Do NOT throw RuntimeException -> avoids 500 + HTML error page
                 logger.warn("[AUTH] Invalid JSON payload for login");
                 throw new AuthenticationServiceException("INVALID_LOGIN_PAYLOAD", e);
             }
@@ -61,21 +69,40 @@ public class JsonUsernamePasswordAuthenticationFilter extends UsernamePasswordAu
             password = obtainPassword(request);
             if (username == null) username = "";
             if (password == null) password = "";
+            //isForgotPasswordLogin = isTrue(request.getParameter());
         }
 
         username = username.trim();
 
         if (username.isEmpty() || password.isEmpty()) {
-            // Keep message generic (no echo of user input)
             throw new BadCredentialsException("Invalid username or password");
         }
+
+        // Pass flag to success handler (Forgot Password flow skips 2FA)
+        if (isForgotPasswordFlow) {
+            request.setAttribute(ATTR_FORGOT_PASSWORD, Boolean.TRUE);
+        }
+			else{
+ 			request.setAttribute(ATTR_FORGOT_PASSWORD, Boolean.FALSE);
+			}
 
         UsernamePasswordAuthenticationToken authRequest =
                 new UsernamePasswordAuthenticationToken(username, password);
 
         setDetails(request, authRequest);
-        logger.info("[AUTH] Authenticating user");
+        logger.info("[AUTH] Authenticating user forgotPassword={}", isForgotPasswordFlow);
         return this.getAuthenticationManager().authenticate(authRequest);
+    }
+
+    /** Returns true when value is boolean true or string "true" (case-insensitive). */
+    private boolean isTrue(Object value) {
+        if (value == null) {
+            return false;
+        }
+        if (value instanceof Boolean) {
+            return (Boolean) value;
+        }
+        return "true".equalsIgnoreCase(String.valueOf(value).trim());
     }
 
     private boolean isJson(HttpServletRequest request) {

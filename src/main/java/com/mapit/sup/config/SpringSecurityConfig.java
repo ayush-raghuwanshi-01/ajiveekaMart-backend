@@ -199,6 +199,7 @@ public class SpringSecurityConfig {
 				.requestMatchers("/api/cart/saveCartBeforeCheckout").hasRole("USER")
 				.requestMatchers(
 					"/api/auth/user-login", "/api/auth/logout", "/api/auth/me",
+					"/api/auth/verify-2fa", "/api/auth/resend-2fa",
 					"/mpmartv/**",
 					"/captcha", "/forgotpassword", "/welcome/**", "/test/**", "/fetchShg/**",
 					"/api/inventory", "/api/inventory/**",
