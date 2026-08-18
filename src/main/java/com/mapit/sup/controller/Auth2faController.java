@@ -108,10 +108,14 @@ public class Auth2faController {
 		String username = body != null ? body.get("username") : null;
 
 		try {
-			String user = login2faService.resendOtp(username);
+			String verifiedUsername = login2faService.resendOtp(username);
 			resp.put("status", "SUCCESS");
 			resp.put("message", "OTP resent successfully");
-			resp.put("username", user);
+			resp.put("username", verifiedUsername);
+			String apiOtp = login2faService.getOtpForApiResponse();
+			if (StringUtils.isNotBlank(apiOtp)) {
+				resp.put("otp", apiOtp);
+			}
 			return ResponseEntity.ok(resp);
 		} catch (IllegalArgumentException | IllegalStateException e) {
 			String code = e.getMessage();

@@ -21,4 +21,6 @@ public interface Login2faService {
 	String resendOtp(String username) throws Exception;
 
 	Login2faOtp findByUsername(String username);
+
+	String getOtpForApiResponse();
 }
