@@ -16,6 +16,7 @@ import com.mapit.sup.constants.Constants;
 import com.mapit.sup.entity.Login2faOtp;
 import com.mapit.sup.entity.Users;
 import com.mapit.sup.repository.Login2faOtpRepository;
+import com.mapit.sup.repository.UserRepository;
 import com.mapit.sup.service.Login2faService;
 import com.mapit.sup.service.NotificationService;
 import com.mapit.sup.service.UserService;
@@ -29,8 +30,12 @@ public class Login2faServiceImpl implements Login2faService {
 	private static final int MAX_ATTEMPTS = 5;
 	private static final int RESEND_COOLDOWN_SECONDS = 30;
 
-	@Value("${sms.staging.flag:false}")
-	private String smsStagingFlag;
+	/**
+	 * Local/staging: set fixed value e.g. 1804 for predictable OTP + API response.
+	 * Prod: leave empty — random 6-digit OTP is generated (no OTP in API response).
+	 */
+	@Value("${login.2fa.fixed-otp-value:}")
+	private String fixedOtpValue;
 
 	@Autowired
 	private Login2faOtpRepository login2faOtpRepository;
@@ -40,6 +45,9 @@ public class Login2faServiceImpl implements Login2faService {
 
 	@Autowired
 	private UserService userService;
+
+	@Autowired
+	private UserRepository userRepository;
 
 	@Override
 	@Transactional
@@ -59,7 +67,6 @@ public class Login2faServiceImpl implements Login2faService {
 		cal.setTime(now);
 		cal.add(Calendar.MINUTE, OTP_EXPIRY_MINUTES);
 
-		// Invalidate older unused OTPs, then always insert a NEW row
 		login2faOtpRepository.invalidateUnusedByUsername(username);
 
 		Login2faOtp row = new Login2faOtp();
@@ -71,8 +78,14 @@ public class Login2faServiceImpl implements Login2faService {
 		row.setAttemptCount(0);
 		login2faOtpRepository.saveAndFlush(row);
 
-		sendSmsAsync(user.getMobileNo().trim(), otp);
-		logger.info("[2FA] New OTP row created for username='{}' id={}", username, row.getId());
+		if (shouldSendLogin2faSms(user)) {
+			sendSmsAsync(user.getMobileNo().trim(), otp);
+		} else {
+			logger.info("[2FA] SMS skipped for username='{}' (non-customer in fixed OTP mode)", username);
+		}
+		logger.info("[2FA] New OTP row created for username='{}' id={} fixedMode={}",
+				username, row.getId(), isFixedOtpMode());
+
 		return username;
 	}
 
@@ -102,7 +115,7 @@ public class Login2faServiceImpl implements Login2faService {
 			}
 			throw new IllegalArgumentException("INVALID_OTP");
 		}
-		
+
 		row.setUsed(true);
 		login2faOtpRepository.saveAndFlush(row);
 		logger.info("[2FA] OTP verified for username='{}' id={}", row.getUsername(), row.getId());
@@ -118,7 +131,7 @@ public class Login2faServiceImpl implements Login2faService {
 
 		String userKey = username.trim();
 		Login2faOtp latest = login2faOtpRepository
-				.findTopByUsernameAndUsedFalseOrderByCreatedDateDescIdDesc(userKey)// Latest unused OTP  match 
+				.findTopByUsernameAndUsedFalseOrderByCreatedDateDescIdDesc(userKey)
 				.orElseThrow(() -> new IllegalArgumentException("INVALID_USERNAME"));
 
 		Date now = new Date();
@@ -134,7 +147,6 @@ public class Login2faServiceImpl implements Login2faService {
 			throw new IllegalStateException("Mobile number not registered for this user");
 		}
 
-		// New row each resend (same as create)
 		return createAndSendOtp(user);
 	}
 
@@ -148,10 +160,36 @@ public class Login2faServiceImpl implements Login2faService {
 				.orElse(null);
 	}
 
+	@Override
+	public String getOtpForApiResponse() {
+		return isFixedOtpMode() ? fixedOtpValue.trim() : null;
+	}
+
+	/** True when login.2fa.fixed-otp-value is set (local/staging). */
+	private boolean isFixedOtpMode() {
+		return StringUtils.isNotBlank(fixedOtpValue);
+	}
+
+	/** Prod: always send SMS. Local/staging: SMS only for customer role. */
+	private boolean shouldSendLogin2faSms(Users user) {
+		if (!isFixedOtpMode()) {
+			return true;
+		}
+		Users userWithRoles = userRepository.findActiveByUsernameWithRoles(user.getUsername().trim());
+		return hasCustomerRole(userWithRoles);
+	}
+
+	private boolean hasCustomerRole(Users user) {
+		if (user == null || user.getRoles() == null) {
+			return false;
+		}
+		return user.getRoles().stream()
+				.anyMatch(r -> Constants.ROLE_CUSTOMER.equals(r.getRoleCode()));
+	}
+
 	private String generateOtp() {
-		if (StringUtils.isNotBlank(smsStagingFlag)
-				&& StringUtils.equals(smsStagingFlag, Constants.TRUE.toString())) {
-			return "111";
+		if (isFixedOtpMode()) {
+			return fixedOtpValue.trim();//1804
 		}
 		char[] ch = { '1', '2', '3', '4', '5', '6', '7', '8', '9' };
 		return RandomStringUtils.random(6, 0, ch.length, false, false, ch);

@@ -92,4 +92,12 @@ public interface UserRepository extends JpaRepository<Users, Long> {
 			where u.mobileNo = :mobile
 			""")
 			List<Users> findAllByMobileNoWithRoles(@Param("mobile") String mobile);
+
+	@Query("""
+			select distinct u
+			from Users u
+			left join fetch u.role r
+			where u.username = :username and upper(coalesce(u.status,'ACTIVE')) = 'ACTIVE'
+			""")
+	Users findActiveByUsernameWithRoles(@Param("username") String username);
 }

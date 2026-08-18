@@ -12,6 +12,8 @@ public class LoginResponse {
 	private String message;
 	private String token;
 	private Long expiresIn;
+	/** Populated only in local/staging when login.2fa.fixed-otp-value is set. */
+	private String otp;
 
 	public String getToken() {
 		return token;
@@ -83,5 +85,13 @@ public class LoginResponse {
 
 	public void setDemography(String demography) {
 		this.demography = demography;
+	}
+
+	public String getOtp() {
+		return otp;
+	}
+
+	public void setOtp(String otp) {
+		this.otp = otp;
 	}
 }

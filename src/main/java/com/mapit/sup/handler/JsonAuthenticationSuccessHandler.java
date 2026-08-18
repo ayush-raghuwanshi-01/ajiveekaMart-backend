@@ -115,6 +115,10 @@ public class JsonAuthenticationSuccessHandler implements AuthenticationSuccessHa
                 pending.setDemography(demography);
                 pending.setStatus("PENDING_2FA");
                 pending.setMessage("OTP sent to registered mobile number. Please verify to complete login.");
+                String apiOtp = login2faService.getOtpForApiResponse();
+                if (StringUtils.isNotBlank(apiOtp)) {
+                    pending.setOtp(apiOtp);
+                }
                 mapper.writeValue(res.getWriter(), pending);
 
                 logger.info("[AUTH] LOGIN PENDING_2FA username='{}' roles='{}'", auth.getName(), roles);
