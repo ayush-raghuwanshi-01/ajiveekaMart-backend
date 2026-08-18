@@ -39,42 +39,38 @@ public class SanctionOrderController {
     @GetMapping("/getSanctionOrderMemberDetailBySONumber")
     public ResponseEntity<List<SanctionOrderMemberDetail>> getSanctionOrderMemberDetailBySONumber(
             @RequestParam(required = false, name = "sanctionOrderNumber") Long soNo) {
-
         if (soNo == null) {
             return ResponseEntity.badRequest().build();
         }
-        return ResponseEntity.ok(sanctionOrderSerivce.getSanctionOrderMemberDetailBySONumber(soNo));
+        return ResponseEntity.ok(
+                sanctionOrderSerivce.getSanctionOrderMemberDetailBySONumber(soNo));
     }
 
     @PostMapping("/pushToUnipay")
     public ResponseEntity<PushSanctionOrderResponse> pushToUnipay(
-            @RequestParam("sanctionOrderNumber") Long sanctionOrderNumber,
-            @RequestParam(value = "pushedBy", required = false) String pushedBy) {
-
-        return ResponseEntity.ok(unipayDisbursementService.pushSanctionOrderToUnipay(sanctionOrderNumber, pushedBy));
+            @RequestParam("sanctionOrderNumber") Long sanctionOrderNumber) {
+        return ResponseEntity.ok(
+                unipayDisbursementService.pushSanctionOrderToUnipay(sanctionOrderNumber, null));
     }
 
     @GetMapping("/buildSsoRedirectUrl")
     public ResponseEntity<UnipaySsoRedirectResponse> buildSsoRedirectUrl(
-            @RequestParam("sanctionOrderNumber") Long sanctionOrderNumber,
-            @RequestParam(value = "requestedBy", required = false) String requestedBy) {
-
-        return ResponseEntity.ok(unipayDisbursementService.buildUnipaySsoRedirectUrl(sanctionOrderNumber, requestedBy));
+            @RequestParam("sanctionOrderNumber") Long sanctionOrderNumber) {
+        return ResponseEntity.ok(
+                unipayDisbursementService.buildUnipaySsoRedirectUrl(sanctionOrderNumber, null));
     }
 
     @PostMapping("/syncStatusFromUnipay")
     public ResponseEntity<UnipaySyncStatusResponse> syncStatusFromUnipay(
-            @RequestParam("sanctionOrderNumber") Long sanctionOrderNumber,
-            @RequestParam(value = "syncedBy", required = false) String syncedBy) {
-
-        return ResponseEntity.ok(unipayDisbursementService.syncSanctionOrderStatusFromUnipay(sanctionOrderNumber, syncedBy));
+            @RequestParam("sanctionOrderNumber") Long sanctionOrderNumber) {
+        return ResponseEntity.ok(
+                unipayDisbursementService.syncSanctionOrderStatusFromUnipay(sanctionOrderNumber, null));
     }
 
     @GetMapping("/getUnipayBeneficiaryResponse")
     public ResponseEntity<List<UnipayBeneficiaryResponseDto>> getUnipayBeneficiaryResponse(
-            @RequestParam("sanctionOrderNumber") Long sanctionOrderNumber,
-            @RequestParam(value = "requestedBy", required = false) String requestedBy) {
-
-        return ResponseEntity.ok(unipayDisbursementService.getUnipayBeneficiaryResponse(sanctionOrderNumber, requestedBy));
+            @RequestParam("sanctionOrderNumber") Long sanctionOrderNumber) {
+        return ResponseEntity.ok(
+                unipayDisbursementService.getUnipayBeneficiaryResponse(sanctionOrderNumber, null));
     }
 }

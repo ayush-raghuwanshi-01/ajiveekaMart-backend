@@ -36,14 +36,24 @@ public class UniPayProperties {
 
     private String portalKey;
     private String secretKey;
-
+    private String userKey;
     private String portalId;
     private String schemeId;
 
     private Integer connectTimeoutMs = 15000;
     private Integer readTimeoutMs = 30000;
 
-    public String getServiceKey() {
+    
+    
+    public String getUserKey() {
+		return userKey;
+	}
+
+	public void setUserKey(String userKey) {
+		this.userKey = userKey;
+	}
+
+	public String getServiceKey() {
         return serviceKey;
     }
 

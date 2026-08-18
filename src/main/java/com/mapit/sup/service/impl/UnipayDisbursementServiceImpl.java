@@ -1,7 +1,7 @@
 package com.mapit.sup.service.impl;
 
-import java.lang.reflect.Method;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -21,9 +21,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mapit.sup.service.UnipayDisbursementService;
@@ -48,324 +50,189 @@ import com.mapit.sup.trade.service.UnipayUserKeyResolverService;
 @Service
 public class UnipayDisbursementServiceImpl implements UnipayDisbursementService {
 
-	private static final Logger log = LoggerFactory.getLogger(UnipayDisbursementServiceImpl.class);
-	private static final DateTimeFormatter UNIPAY_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-	private static final Integer DEFAULT_PAYMENT_MODE = 1;
-	private static final Integer DEFAULT_SO_TYPE = 1;
-	private static final Integer DEFAULT_FREQUENCY_VALUE = 1;
-	private static final String DEFAULT_CATEGORY_ID = "1";
-	private static final String DEFAULT_SUB_CATEGORY_ID = "1";
-	private static final Long DEFAULT_DEMOGRAPHY_ID = 20L;
-	private static final String DEFAULT_DESCRIPTION = "Aajiveekamart Payment Disbursment";
+    private static final Logger log = LoggerFactory.getLogger(UnipayDisbursementServiceImpl.class);
+    private static final DateTimeFormatter UNIPAY_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final Integer DEFAULT_PAYMENT_MODE = 1;
+    private static final Integer DEFAULT_SO_TYPE = 1;
+    private static final Integer DEFAULT_FREQUENCY_VALUE = 1;
+    private static final String DEFAULT_CATEGORY_ID = "1";
+    private static final String DEFAULT_SUB_CATEGORY_ID = "1";
+    private static final Long DEFAULT_DEMOGRAPHY_ID = 20L;
+    private static final String DEFAULT_DESCRIPTION = "Aajeevikamart Payment Disbursement";
 
-    private final RestTemplate unipayRestTemplate; 
-    private final UniPayProperties uniPayProperties;
-    private final UnipayAuthService unipayAuthService;
-    private final UnipayUserKeyResolverService unipayUserKeyResolverService;
-    private final SanctionOrderMasterRepository sanctionOrderMasterRepository;
-    private final SanctionOrderMemberDetailRepository sanctionOrderMemberDetailRepository;
-    private final UnipayApiLogRepository unipayApiLogRepository;
+    private final RestTemplate unipayRestTemplate;
+    private final UniPayProperties properties;
+    private final UnipayAuthService authService;
+    private final UnipayUserKeyResolverService keyResolver;
+    private final SanctionOrderMasterRepository masterRepository;
+    private final SanctionOrderMemberDetailRepository detailRepository;
+    private final UnipayApiLogRepository apiLogRepository;
     private final ObjectMapper objectMapper;
 
     public UnipayDisbursementServiceImpl(
             @Qualifier("unipayRestTemplate") RestTemplate unipayRestTemplate,
-            UniPayProperties uniPayProperties,
-            UnipayAuthService unipayAuthService,
-            UnipayUserKeyResolverService unipayUserKeyResolverService,
-            SanctionOrderMasterRepository sanctionOrderMasterRepository,
-            SanctionOrderMemberDetailRepository sanctionOrderMemberDetailRepository,
-            UnipayApiLogRepository unipayApiLogRepository,
+            UniPayProperties properties,
+            UnipayAuthService authService,
+            UnipayUserKeyResolverService keyResolver,
+            SanctionOrderMasterRepository masterRepository,
+            SanctionOrderMemberDetailRepository detailRepository,
+            UnipayApiLogRepository apiLogRepository,
             ObjectMapper objectMapper) {
         this.unipayRestTemplate = unipayRestTemplate;
-        this.uniPayProperties = uniPayProperties;
-        this.unipayAuthService = unipayAuthService;
-        this.unipayUserKeyResolverService = unipayUserKeyResolverService;
-        this.sanctionOrderMasterRepository = sanctionOrderMasterRepository;
-        this.sanctionOrderMemberDetailRepository = sanctionOrderMemberDetailRepository;
-        this.unipayApiLogRepository = unipayApiLogRepository;
+        this.properties = properties;
+        this.authService = authService;
+        this.keyResolver = keyResolver;
+        this.masterRepository = masterRepository;
+        this.detailRepository = detailRepository;
+        this.apiLogRepository = apiLogRepository;
         this.objectMapper = objectMapper;
     }
-    
-    
+
     @Override
     @Transactional
-    public PushSanctionOrderResponse pushSanctionOrderToUnipay(Long sanctionOrderNumber, String pushedBy) {
-        PushSanctionOrderResponse response = new PushSanctionOrderResponse();
-        response.setSanctionOrderNumber(sanctionOrderNumber);
+    public PushSanctionOrderResponse pushSanctionOrderToUnipay(
+            Long sanctionOrderNumber, String pushedBy) {
 
         validatePushConfig();
+        validateSanctionOrderNumber(sanctionOrderNumber);
 
-        String actor = unipayUserKeyResolverService.resolveAuditUsername(pushedBy);
-        String userKey = unipayUserKeyResolverService.resolvePushUserKey(actor);
+        PushSanctionOrderResponse result = new PushSanctionOrderResponse();
+        result.setSanctionOrderNumber(sanctionOrderNumber);
 
-        SanctionOrderMaster master = sanctionOrderMasterRepository.findBySanctionOrderNumber(sanctionOrderNumber)
-                .orElseThrow(() -> new UnipayIntegrationException("Sanction order not found: " + sanctionOrderNumber));
+        String actor = keyResolver.resolveAuditUsername(pushedBy);
+        String pushUserKey = keyResolver.resolvePushUserKey(actor);
+        Long officeId = keyResolver.resolveOfficeId(actor);
+
+        SanctionOrderMaster master = masterRepository
+                .findBySanctionOrderNumberForUpdate(sanctionOrderNumber)
+                .orElseThrow(() -> new UnipayIntegrationException(
+                        "Sanction order not found: " + sanctionOrderNumber));
 
         List<SanctionOrderMemberDetail> details =
-                sanctionOrderMemberDetailRepository.findBySanctionOrderNumber(sanctionOrderNumber);
-
+                detailRepository.findBySanctionOrderNumber(sanctionOrderNumber);
         if (details == null || details.isEmpty()) {
-            throw new UnipayIntegrationException("No beneficiary rows found for sanction order: " + sanctionOrderNumber);
+            throw new UnipayIntegrationException(
+                    "No beneficiary rows found for sanction order: " + sanctionOrderNumber);
         }
 
-        String existingPushStatus = safe(master.getPushStatus());
-        if ("SUCCESS".equalsIgnoreCase(existingPushStatus) || "PUSHED".equalsIgnoreCase(existingPushStatus)) {
-            response.setSuccess(true);
-            response.setPushStatus(existingPushStatus);
-            response.setMessage("Sanction order is already pushed to UniPay");
-            return response;
+        String existingStatus = safe(master.getPushStatus());
+        if ("SUCCESS".equalsIgnoreCase(existingStatus)
+                || "PUSHED".equalsIgnoreCase(existingStatus)) {
+            result.setSuccess(true);
+            result.setPushStatus(existingStatus);
+            result.setMessage("Sanction order is already pushed to UniPay");
+            return result;
         }
+
         normalizeUnipayFields(master, details);
-        sanctionOrderMasterRepository.save(master);
-        sanctionOrderMemberDetailRepository.saveAll(details);
+        masterRepository.save(master);
+        detailRepository.saveAll(details);
 
-        String xmlPayload = buildSaveSanctionOrderXml(master, details);
-        String token = unipayAuthService.getValidToken(userKey);
-        String url = normalizeBaseUrl(uniPayProperties.getBaseUrl()) + "/api/Payments/Save_Sanction_Orders";
+        String xmlPayload = buildSaveSanctionOrderXml(master, details, officeId);
+        String accessToken = authService.getValidToken(pushUserKey);
+        String url = normalizeBaseUrl(properties.getBaseUrl())
+                + "/api/Payments/Save_Sanction_Orders";
 
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
+        headers.setBearerAuth(accessToken);
         headers.setContentType(MediaType.APPLICATION_XML);
         headers.setAccept(List.of(MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.ALL));
 
-        HttpEntity<String> requestEntity = new HttpEntity<>(xmlPayload, headers);
-
-        log.info("UniPay Push Request Start | SO={} | Actor={} | URL={}", sanctionOrderNumber, actor, url);
-        log.info("UniPay Push Request Payload | SO={} | XML={}", sanctionOrderNumber, xmlPayload);
+        log.info("UniPay push started | SO={} | actor={} | officeId={} | beneficiaries={} | url={}",
+                sanctionOrderNumber, actor, officeId, details.size(), url);
 
         try {
             ResponseEntity<String> apiResponse = unipayRestTemplate.exchange(
-                    url,
-                    HttpMethod.POST,
-                    requestEntity,
-                    String.class
-            );
-
+                    url, HttpMethod.POST, new HttpEntity<>(xmlPayload, headers), String.class);
             String rawResponse = apiResponse.getBody();
-            log.info("UniPay Push Raw Response | SO={} | Status={} | Body={}",
-                    sanctionOrderNumber,
-                    apiResponse.getStatusCode().value(),
-                    rawResponse);
 
             if (isBlank(rawResponse)) {
-                markPushFailed(master, xmlPayload, "Empty response received from UniPay", actor);
-                saveApiLog(master.getSanctionOrderNumber(), null, "SAVE_SANCTION_ORDER", "POST", url,
-                        xmlPayload, null, null, String.valueOf(apiResponse.getStatusCode().value()), "FAILED", false,
-                        "Empty response received from UniPay", actor);
-                throw new UnipayIntegrationException("Empty response received from UniPay");
+                return buildPushFailure(result, master, xmlPayload,
+                        "Empty response received from UniPay", null,
+                        String.valueOf(apiResponse.getStatusCode().value()), url, actor);
             }
 
             UnipayBaseResponse body = objectMapper.readValue(rawResponse, UnipayBaseResponse.class);
-
             if (Boolean.TRUE.equals(body.getIsSuccess())) {
+                LocalDateTime now = LocalDateTime.now();
                 master.setRequestXml(xmlPayload);
                 master.setPlainRequestXml(xmlPayload);
                 master.setPushStatus("SUCCESS");
                 master.setUnipayMessage(body.getMessage());
                 master.setResponseJson(rawResponse);
-                master.setPushedAt(LocalDateTime.now());
-                master.setModifiedAt(LocalDateTime.now());
-                master.setModifiedBy(defaultString(actor, "SYSTEM"));
-                sanctionOrderMasterRepository.save(master);
+                master.setUnipayAckJson(rawResponse);
+                master.setPushedAt(now);
+                master.setModifiedAt(now);
+                master.setModifiedBy(actor);
+                masterRepository.save(master);
 
-                saveApiLog(master.getSanctionOrderNumber(), null, "SAVE_SANCTION_ORDER", "POST", url,
-                        xmlPayload, null, rawResponse, String.valueOf(apiResponse.getStatusCode().value()), "SUCCESS", true,
-                        body.getMessage(), actor);
+                saveApiLog(sanctionOrderNumber, null, "SAVE_SANCTION_ORDER", "POST", url,
+                        null, null, rawResponse,
+                        String.valueOf(apiResponse.getStatusCode().value()),
+                        "SUCCESS", true, body.getMessage(), actor);
 
-                response.setSuccess(true);
-                response.setPushStatus("SUCCESS");
-                response.setMessage(body.getMessage());
-                response.setUnipayResponse(rawResponse);
-                return response;
+                result.setSuccess(true);
+                result.setPushStatus("SUCCESS");
+                result.setMessage(body.getMessage());
+                result.setUnipayResponse(rawResponse);
+                return result;
             }
 
-            markPushFailed(master, xmlPayload, safe(body.getMessage()), actor);
+            return buildPushFailure(result, master, xmlPayload,
+                    defaultString(body.getMessage(), "UniPay rejected the sanction order"),
+                    rawResponse, String.valueOf(apiResponse.getStatusCode().value()), url, actor);
 
-            saveApiLog(master.getSanctionOrderNumber(), null, "SAVE_SANCTION_ORDER", "POST", url,
-                    xmlPayload, null, rawResponse, String.valueOf(apiResponse.getStatusCode().value()), "FAILED", false,
-                    body.getMessage(), actor);
-
-            response.setSuccess(false);
-            response.setPushStatus("FAILED");
-            response.setMessage(body.getMessage());
-            response.setUnipayResponse(rawResponse);
-            return response;
-
-        } catch (org.springframework.web.client.HttpStatusCodeException e) {
-            String rawErrorBody = e.getResponseBodyAsString();
-
-            log.error("UniPay Push HTTP Error | SO={} | Status={} | Body={}",
-                    sanctionOrderNumber,
-                    e.getStatusCode().value(),
-                    rawErrorBody);
-
-            String errorMessage = e.getMessage();
-
-            try {
-                if (!isBlank(rawErrorBody)) {
-                    UnipayBaseResponse errorResponse = objectMapper.readValue(rawErrorBody, UnipayBaseResponse.class);
-                    if (!isBlank(errorResponse.getMessage())) {
-                        errorMessage = errorResponse.getMessage();
-                    }
-                }
-            } catch (Exception parseEx) {
-                log.warn("Unable to parse UniPay error response JSON | SO={} | Error={}",
-                        sanctionOrderNumber, parseEx.getMessage());
-            }
-
-            markPushFailed(master, xmlPayload, errorMessage, actor);
-
-            saveApiLog(master.getSanctionOrderNumber(), null, "SAVE_SANCTION_ORDER", "POST", url,
-                    xmlPayload, null, rawErrorBody, String.valueOf(e.getStatusCode().value()), "FAILED", false,
-                    errorMessage, actor);
-
-            response.setSuccess(false);
-            response.setPushStatus("FAILED");
-            response.setMessage(errorMessage);
-            response.setUnipayResponse(rawErrorBody);
-            return response;
+        } catch (HttpStatusCodeException e) {
+            String responseBody = e.getResponseBodyAsString();
+            String message = extractUnipayErrorMessage(responseBody, e.getMessage());
+            log.error("UniPay push HTTP error | SO={} | status={} | message={}",
+                    sanctionOrderNumber, e.getStatusCode().value(), message);
+            return buildPushFailure(result, master, xmlPayload, message, responseBody,
+                    String.valueOf(e.getStatusCode().value()), url, actor);
 
         } catch (Exception e) {
-            log.error("UniPay Push Unexpected Error | SO={} | Error={}", sanctionOrderNumber, e.getMessage(), e);
-
-            markPushFailed(master, xmlPayload, e.getMessage(), actor);
-
-            saveApiLog(master.getSanctionOrderNumber(), null, "SAVE_SANCTION_ORDER", "POST", url,
-                    xmlPayload, null, null, "500", "FAILED", false,
-                    e.getMessage(), actor);
-
-            throw new UnipayIntegrationException("Failed to push sanction order to UniPay", e);
+            String message = defaultString(e.getMessage(),
+                    "Unexpected error while pushing sanction order to UniPay");
+            log.error("UniPay push error | SO={} | message={}", sanctionOrderNumber, message, e);
+            return buildPushFailure(result, master, xmlPayload, message, null,
+                    "500", url, actor);
         }
     }
 
-	/*
-	 * @Override
-	 * 
-	 * @Transactional public PushSanctionOrderResponse
-	 * pushSanctionOrderToUnipay(Long sanctionOrderNumber, String pushedBy) {
-	 * PushSanctionOrderResponse response = new PushSanctionOrderResponse();
-	 * response.setSanctionOrderNumber(sanctionOrderNumber);
-	 * 
-	 * validatePushConfig();
-	 * 
-	 * String actor = unipayUserKeyResolverService.resolveAuditUsername(pushedBy);
-	 * String userKey = unipayUserKeyResolverService.resolvePushUserKey(actor);
-	 * 
-	 * SanctionOrderMaster master =
-	 * sanctionOrderMasterRepository.findBySanctionOrderNumber(sanctionOrderNumber)
-	 * .orElseThrow(() -> new
-	 * UnipayIntegrationException("Sanction order not found: " +
-	 * sanctionOrderNumber));
-	 * 
-	 * List<SanctionOrderMemberDetail> details =
-	 * sanctionOrderMemberDetailRepository.findBySanctionOrderNumber(
-	 * sanctionOrderNumber);
-	 * 
-	 * if (details == null || details.isEmpty()) { throw new
-	 * UnipayIntegrationException("No beneficiary rows found for sanction order: " +
-	 * sanctionOrderNumber); }
-	 * 
-	 * String existingPushStatus = safe(master.getPushStatus()); if
-	 * ("SUCCESS".equalsIgnoreCase(existingPushStatus) ||
-	 * "PUSHED".equalsIgnoreCase(existingPushStatus)) { response.setSuccess(true);
-	 * response.setPushStatus(existingPushStatus);
-	 * response.setMessage("Sanction order is already pushed to UniPay"); return
-	 * response; }
-	 * 
-	 * String xmlPayload = buildSaveSanctionOrderXml(master, details); String token
-	 * = unipayAuthService.getValidToken(userKey); String url =
-	 * normalizeBaseUrl(uniPayProperties.getBaseUrl()) +
-	 * "/api/Payments/Save_Sanction_Orders";
-	 * 
-	 * HttpHeaders headers = new HttpHeaders(); headers.setBearerAuth(token);
-	 * headers.setContentType(MediaType.APPLICATION_XML);
-	 * headers.setAccept(List.of(MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN,
-	 * MediaType.ALL));
-	 * 
-	 * HttpEntity<String> requestEntity = new HttpEntity<>(xmlPayload, headers);
-	 * 
-	 * try { ResponseEntity<UnipayBaseResponse> apiResponse =
-	 * unipayRestTemplate.exchange( url, HttpMethod.POST, requestEntity,
-	 * UnipayBaseResponse.class );
-	 * 
-	 * UnipayBaseResponse body = apiResponse.getBody(); String responseJson = body
-	 * != null ? objectMapper.writeValueAsString(body) : null;
-	 * 
-	 * if (body == null) { markPushFailed(master, xmlPayload,
-	 * "Empty response received from UniPay", actor);
-	 * saveApiLog(master.getSanctionOrderNumber(), null, "SAVE_SANCTION_ORDER",
-	 * "POST", url, xmlPayload, null, null, "500", "FAILED", false,
-	 * "Empty response received from UniPay", actor); throw new
-	 * UnipayIntegrationException("Empty response received from UniPay"); }
-	 * 
-	 * if (Boolean.TRUE.equals(body.getIsSuccess())) {
-	 * master.setRequestXml(xmlPayload); master.setPushStatus("SUCCESS");
-	 * master.setUnipayMessage(body.getMessage());
-	 * master.setResponseJson(responseJson);
-	 * master.setPushedAt(LocalDateTime.now());
-	 * master.setModifiedAt(LocalDateTime.now());
-	 * master.setModifiedBy(defaultString(actor, "SYSTEM"));
-	 * sanctionOrderMasterRepository.save(master);
-	 * 
-	 * saveApiLog(master.getSanctionOrderNumber(), null, "SAVE_SANCTION_ORDER",
-	 * "POST", url, xmlPayload, null, responseJson, "200", "SUCCESS", true,
-	 * body.getMessage(), actor);
-	 * 
-	 * response.setSuccess(true); response.setPushStatus("SUCCESS");
-	 * response.setMessage(body.getMessage());
-	 * response.setUnipayResponse(responseJson); return response; }
-	 * 
-	 * markPushFailed(master, xmlPayload, safe(body.getMessage()), actor);
-	 * 
-	 * saveApiLog(master.getSanctionOrderNumber(), null, "SAVE_SANCTION_ORDER",
-	 * "POST", url, xmlPayload, null, responseJson, "400", "FAILED", false,
-	 * body.getMessage(), actor);
-	 * 
-	 * response.setSuccess(false); response.setPushStatus("FAILED");
-	 * response.setMessage(body.getMessage());
-	 * response.setUnipayResponse(responseJson); return response;
-	 * 
-	 * } catch (UnipayIntegrationException e) { throw e; } catch (Exception e) {
-	 * markPushFailed(master, xmlPayload, e.getMessage(), actor);
-	 * 
-	 * saveApiLog(master.getSanctionOrderNumber(), null, "SAVE_SANCTION_ORDER",
-	 * "POST", url, xmlPayload, null, null, "500", "FAILED", false, e.getMessage(),
-	 * actor);
-	 * 
-	 * throw new
-	 * UnipayIntegrationException("Failed to push sanction order to UniPay", e); } }
-	 */
     @Override
-    public UnipaySsoRedirectResponse buildUnipaySsoRedirectUrl(Long sanctionOrderNumber, String requestedBy) {
-        String actor = unipayUserKeyResolverService.resolveAuditUsername(requestedBy);
-        String signatoryUserKey = unipayUserKeyResolverService.resolveSignatoryUserKey(actor);
+    public UnipaySsoRedirectResponse buildUnipaySsoRedirectUrl(
+            Long sanctionOrderNumber, String requestedBy) {
 
-        UnipayTokenResult tokenResult = unipayAuthService.getTokenDetails(signatoryUserKey);
-        String token = tokenResult.getToken();
+        validateSsoConfig();
+        validateSanctionOrderNumber(sanctionOrderNumber);
+        String actor = keyResolver.resolveAuditUsername(requestedBy);
 
-        if (isBlank(token)) {
+        SanctionOrderMaster master = masterRepository.findBySanctionOrderNumber(sanctionOrderNumber)
+                .orElseThrow(() -> new UnipayIntegrationException(
+                        "Sanction order not found: " + sanctionOrderNumber));
+
+        String pushStatus = safe(master.getPushStatus());
+        if (!"SUCCESS".equalsIgnoreCase(pushStatus)
+                && !"PUSHED".equalsIgnoreCase(pushStatus)) {
+            throw new UnipayIntegrationException(
+                    "Sanction order must be pushed successfully before redirecting to UniPay");
+        }
+
+        /* No DSC key resolution or validation is performed anywhere in the SO flow. */
+        String signatoryUserKey = keyResolver.resolveSignatoryUserKey(actor);
+        UnipayTokenResult tokenResult = authService.getTokenDetails(signatoryUserKey);
+        if (tokenResult == null || isBlank(tokenResult.getToken())) {
             throw new UnipayIntegrationException("Unable to generate UniPay SSO token");
         }
 
-        String redirectUrl = normalizeSsoBaseUrl(uniPayProperties.getSsoBaseUrl())
-                + "/SSOLogin.aspx?token="
-                + URLEncoder.encode(token, StandardCharsets.UTF_8);
+        String ssoEndpoint = normalizeBaseUrl(properties.getSsoBaseUrl()) + "/SSOLogin.aspx";
+        String redirectUrl = ssoEndpoint + "?token="
+                + URLEncoder.encode(tokenResult.getToken(), StandardCharsets.UTF_8);
 
-        saveApiLog(
-                sanctionOrderNumber,
-                null,
-                "UNIPAY_SSO_REDIRECT",
-                "GET",
-                redirectUrl,
-                null,
-                null,
-                "SSO URL generated successfully",
-                "200",
-                "SUCCESS",
-                true,
-                "SSO redirect URL generated",
-                actor
-        );
+        /* Do not log redirectUrl because it contains the live bearer token. */
+        saveApiLog(sanctionOrderNumber, null, "UNIPAY_SSO_REDIRECT", "GET", ssoEndpoint,
+                null, null, null, "200", "SUCCESS", true,
+                "SSO redirect URL generated", actor);
 
         UnipaySsoRedirectResponse response = new UnipaySsoRedirectResponse();
         response.setSuccess(true);
@@ -378,401 +245,308 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
 
     @Override
     @Transactional
-    public UnipaySyncStatusResponse syncSanctionOrderStatusFromUnipay(Long sanctionOrderNumber, String syncedBy) {
+    public UnipaySyncStatusResponse syncSanctionOrderStatusFromUnipay(
+            Long sanctionOrderNumber, String syncedBy) {
+
         validateStatusConfig();
+        validateSanctionOrderNumber(sanctionOrderNumber);
 
-        String actor = unipayUserKeyResolverService.resolveAuditUsername(syncedBy);
-        String userKey = unipayUserKeyResolverService.resolvePushUserKey(actor);
+        String actor = keyResolver.resolveAuditUsername(syncedBy);
+        String syncUserKey = keyResolver.resolveSyncUserKey(actor);
 
-        SanctionOrderMaster master = sanctionOrderMasterRepository.findBySanctionOrderNumber(sanctionOrderNumber)
-                .orElseThrow(() -> new UnipayIntegrationException("Sanction order not found: " + sanctionOrderNumber));
-
-        List<SanctionOrderMemberDetail> detailRows =
-                sanctionOrderMemberDetailRepository.findBySanctionOrderNumber(sanctionOrderNumber);
-
-        if (detailRows == null || detailRows.isEmpty()) {
-            throw new UnipayIntegrationException("No sanction order beneficiary rows found for: " + sanctionOrderNumber);
+        SanctionOrderMaster master = masterRepository.findBySanctionOrderNumber(sanctionOrderNumber)
+                .orElseThrow(() -> new UnipayIntegrationException(
+                        "Sanction order not found: " + sanctionOrderNumber));
+        List<SanctionOrderMemberDetail> localDetails =
+                detailRepository.findBySanctionOrderNumber(sanctionOrderNumber);
+        if (localDetails == null || localDetails.isEmpty()) {
+            throw new UnipayIntegrationException(
+                    "No sanction order beneficiary rows found for: " + sanctionOrderNumber);
         }
 
-        String token = unipayAuthService.getValidToken(userKey);
-
-        List<UnipaySanctionStatusDto> statusList = fetchSanctionStatusInternal(sanctionOrderNumber, token, actor);
-        List<UnipayBeneficiaryResponseDto> beneficiaryResponseList =
+        String token = authService.getValidToken(syncUserKey);
+        List<UnipaySanctionStatusDto> statusList =
+                fetchSanctionStatusInternal(sanctionOrderNumber, token, actor);
+        List<UnipayBeneficiaryResponseDto> beneficiaryList =
                 fetchBeneficiaryResponseInternal(sanctionOrderNumber, token, actor);
 
-        String sanctionStatus = statusList.isEmpty() ? "UNKNOWN" : safe(statusList.get(0).getStatus());
+        String sanctionStatus = statusList.stream()
+                .map(UnipaySanctionStatusDto::getStatus)
+                .filter(value -> !isBlank(value))
+                .findFirst()
+                .orElse("UNKNOWN");
+
         int successCount = 0;
         int failedCount = 0;
+        LocalDateTime now = LocalDateTime.now();
 
-        for (UnipayBeneficiaryResponseDto dto : beneficiaryResponseList) {
-            SanctionOrderMemberDetail detail = sanctionOrderMemberDetailRepository
-                    .findBySanctionOrderNumberAndPortalReferenceNo(sanctionOrderNumber, dto.getPortalReferenceNo())
-                    .orElse(null);
-
-            if (detail == null) {
-                saveApiLog(
-                        sanctionOrderNumber,
-                        dto.getPortalReferenceNo(),
-                        "SANCTION_ORDER_RESPONSE_SYNC",
-                        "POST",
-                        normalizeBaseUrl(uniPayProperties.getBaseUrl()) + "/api/Payments/Sanction_Order_Response",
-                        null,
-                        null,
-                        null,
-                        "404",
-                        "FAILED",
-                        false,
-                        "Portal reference not found in local DB during sync",
-                        actor
-                );
+        for (UnipayBeneficiaryResponseDto dto : beneficiaryList) {
+            if (isBlank(dto.getPortalReferenceNo())) {
+                log.warn("UniPay response row skipped: Portal_ReferenceNo is blank | SO={}", sanctionOrderNumber);
                 continue;
             }
 
-            applyBeneficiarySync(detail, dto, actor);
-            sanctionOrderMemberDetailRepository.save(detail);
+            SanctionOrderMemberDetail detail = detailRepository
+                    .findBySanctionOrderNumberAndPortalReferenceNo(
+                            sanctionOrderNumber, dto.getPortalReferenceNo())
+                    .orElse(null);
 
-            if (dto.getPaymentStatusId() != null && dto.getPaymentStatusId() == 120) {
-                successCount++;
-            } else if (dto.getPaymentStatusId() != null && dto.getPaymentStatusId() == 110) {
-                failedCount++;
+            if (detail == null) {
+                saveApiLog(sanctionOrderNumber, dto.getPortalReferenceNo(),
+                        "SANCTION_ORDER_RESPONSE_SYNC", "POST",
+                        normalizeBaseUrl(properties.getBaseUrl()) + "/api/Payments/Sanction_Order_Response",
+                        null, null, null, "404", "FAILED", false,
+                        "Portal reference not found in local DB during sync", actor);
+                continue;
             }
+
+            applyBeneficiarySync(detail, dto, actor, now);
+            detailRepository.save(detail);
+
+            if (Integer.valueOf(120).equals(dto.getPaymentStatusId())) successCount++;
+            else if (Integer.valueOf(110).equals(dto.getPaymentStatusId())) failedCount++;
         }
 
+        String combinedJson = buildCombinedSyncResponseJson(statusList, beneficiaryList);
         master.setUnipayMessage(sanctionStatus);
-        master.setResponseJson(buildCombinedSyncResponseJson(statusList, beneficiaryResponseList));
-        master.setModifiedAt(LocalDateTime.now());
-        master.setModifiedBy(defaultString(actor, "SYSTEM"));
-        tryInvoke(master, "setLastStatusSyncAt", LocalDateTime.class, LocalDateTime.now());
-        tryInvoke(master, "setPaymentStatus", String.class, sanctionStatus);
-
-        sanctionOrderMasterRepository.save(master);
+        master.setUnipayStatus(sanctionStatus);
+        master.setPaymentStatus(sanctionStatus);
+        master.setResponseJson(combinedJson);
+        master.setUnipayStatusJson(objectToJson(statusList));
+        master.setUnipayResponseJson(objectToJson(beneficiaryList));
+        master.setLastStatusSyncAt(now);
+        master.setLastResponseSyncAt(now);
+        master.setModifiedAt(now);
+        master.setModifiedBy(actor);
+        masterRepository.save(master);
 
         UnipaySyncStatusResponse result = new UnipaySyncStatusResponse();
         result.setSuccess(true);
         result.setSanctionOrderNumber(sanctionOrderNumber);
         result.setSanctionStatus(sanctionStatus);
-        result.setTotalBeneficiaries(beneficiaryResponseList.size());
+        result.setTotalBeneficiaries(beneficiaryList.size());
         result.setSuccessCount(successCount);
         result.setFailedCount(failedCount);
         result.setRawStatusResponse(objectToJson(statusList));
-        result.setRawBeneficiaryResponse(objectToJson(beneficiaryResponseList));
+        result.setRawBeneficiaryResponse(objectToJson(beneficiaryList));
         result.setMessage("UniPay status synced successfully");
         return result;
     }
 
     @Override
-    public List<UnipayBeneficiaryResponseDto> getUnipayBeneficiaryResponse(Long sanctionOrderNumber, String requestedBy) {
+    public List<UnipayBeneficiaryResponseDto> getUnipayBeneficiaryResponse(
+            Long sanctionOrderNumber, String requestedBy) {
         validateStatusConfig();
-        String actor = unipayUserKeyResolverService.resolveAuditUsername(requestedBy);
-        String userKey = unipayUserKeyResolverService.resolvePushUserKey(actor);
-        String token = unipayAuthService.getValidToken(userKey);
-        return fetchBeneficiaryResponseInternal(sanctionOrderNumber, token, actor);
+        validateSanctionOrderNumber(sanctionOrderNumber);
+        String actor = keyResolver.resolveAuditUsername(requestedBy);
+        String syncUserKey = keyResolver.resolveSyncUserKey(actor);
+        return fetchBeneficiaryResponseInternal(
+                sanctionOrderNumber, authService.getValidToken(syncUserKey), actor);
     }
 
-    private List<UnipaySanctionStatusDto> fetchSanctionStatusInternal(Long sanctionOrderNumber, String token, String requestedBy) {
-        String url = normalizeBaseUrl(uniPayProperties.getBaseUrl()) + "/api/Payments/Sanction_Order_Status";
-
-        Map<String, String> requestBody = Map.of(
-                "PortalID", defaultString(uniPayProperties.getPortalId(), ""),
-                "SanctionOrderID", String.valueOf(sanctionOrderNumber)
-        );
-
-        String requestJson = objectToJson(requestBody);
+    private List<UnipaySanctionStatusDto> fetchSanctionStatusInternal(
+            Long sanctionOrderNumber, String token, String requestedBy) {
+        String url = normalizeBaseUrl(properties.getBaseUrl())
+                + "/api/Payments/Sanction_Order_Status";
+        Map<String, String> request = Map.of(
+                "PortalID", defaultString(properties.getPortalId(), ""),
+                "SanctionOrderID", String.valueOf(sanctionOrderNumber));
+        String requestJson = objectToJson(request);
 
         try {
-            HttpHeaders headers = buildJsonBearerHeaders(token);
-            HttpEntity<Map<String, String>> entity = new HttpEntity<>(requestBody, headers);
-
             ResponseEntity<UnipayBaseResponse> response = unipayRestTemplate.exchange(
-                    url,
-                    HttpMethod.POST,
-                    entity,
-                    UnipayBaseResponse.class
-            );
-
+                    url, HttpMethod.POST,
+                    new HttpEntity<>(request, buildJsonBearerHeaders(token)),
+                    UnipayBaseResponse.class);
             UnipayBaseResponse body = response.getBody();
-            if (body == null) {
-                throw new UnipayIntegrationException("Empty response from Sanction_Order_Status");
-            }
+            if (body == null) throw new UnipayIntegrationException(
+                    "Empty response from Sanction_Order_Status");
 
             String responseJson = objectToJson(body);
-            saveApiLog(
-                    sanctionOrderNumber,
-                    null,
-                    "SANCTION_ORDER_STATUS",
-                    "POST",
-                    url,
-                    requestJson,
-                    null,
-                    responseJson,
+            saveApiLog(sanctionOrderNumber, null, "SANCTION_ORDER_STATUS", "POST", url,
+                    requestJson, null, responseJson,
                     String.valueOf(response.getStatusCode().value()),
                     Boolean.TRUE.equals(body.getIsSuccess()) ? "SUCCESS" : "FAILED",
-                    Boolean.TRUE.equals(body.getIsSuccess()),
-                    body.getMessage(),
-                    requestedBy
-            );
+                    Boolean.TRUE.equals(body.getIsSuccess()), body.getMessage(), requestedBy);
 
             if (!Boolean.TRUE.equals(body.getIsSuccess())) {
-                throw new UnipayIntegrationException("Failed to fetch sanction status: " + safe(body.getMessage()));
+                throw new UnipayIntegrationException(
+                        "Failed to fetch sanction status: " + safe(body.getMessage()));
             }
-
             return parseEmbeddedResponseValueList(body.getResponseValue(),
-                    new TypeReference<List<UnipaySanctionStatusDto>>() {},
+                    new TypeReference<List<UnipaySanctionStatusDto>>() { },
                     UnipaySanctionStatusDto.class);
-
         } catch (UnipayIntegrationException e) {
             throw e;
         } catch (Exception e) {
-            saveApiLog(
-                    sanctionOrderNumber,
-                    null,
-                    "SANCTION_ORDER_STATUS",
-                    "POST",
-                    url,
-                    requestJson,
-                    null,
-                    null,
-                    "500",
-                    "FAILED",
-                    false,
-                    e.getMessage(),
-                    requestedBy
-            );
-            throw new UnipayIntegrationException("Failed to fetch sanction order status from UniPay", e);
+            saveApiLog(sanctionOrderNumber, null, "SANCTION_ORDER_STATUS", "POST", url,
+                    requestJson, null, null, "500", "FAILED", false, e.getMessage(), requestedBy);
+            throw new UnipayIntegrationException(
+                    "Failed to fetch sanction order status from UniPay", e);
         }
     }
 
-    private List<UnipayBeneficiaryResponseDto> fetchBeneficiaryResponseInternal(Long sanctionOrderNumber, String token, String requestedBy) {
-        String url = normalizeBaseUrl(uniPayProperties.getBaseUrl()) + "/api/Payments/Sanction_Order_Response";
-
-        Map<String, String> requestBody = Map.of(
-                "PortalID", defaultString(uniPayProperties.getPortalId(), ""),
-                "SanctionOrderID", String.valueOf(sanctionOrderNumber)
-        );
-
-        String requestJson = objectToJson(requestBody);
+    private List<UnipayBeneficiaryResponseDto> fetchBeneficiaryResponseInternal(
+            Long sanctionOrderNumber, String token, String requestedBy) {
+        String url = normalizeBaseUrl(properties.getBaseUrl())
+                + "/api/Payments/Sanction_Order_Response";
+        Map<String, String> request = Map.of(
+                "PortalID", defaultString(properties.getPortalId(), ""),
+                "SanctionOrderID", String.valueOf(sanctionOrderNumber));
+        String requestJson = objectToJson(request);
 
         try {
-            HttpHeaders headers = buildJsonBearerHeaders(token);
-            HttpEntity<Map<String, String>> entity = new HttpEntity<>(requestBody, headers);
-
             ResponseEntity<UnipayBaseResponse> response = unipayRestTemplate.exchange(
-                    url,
-                    HttpMethod.POST,
-                    entity,
-                    UnipayBaseResponse.class
-            );
-
+                    url, HttpMethod.POST,
+                    new HttpEntity<>(request, buildJsonBearerHeaders(token)),
+                    UnipayBaseResponse.class);
             UnipayBaseResponse body = response.getBody();
-            if (body == null) {
-                throw new UnipayIntegrationException("Empty response from Sanction_Order_Response");
-            }
+            if (body == null) throw new UnipayIntegrationException(
+                    "Empty response from Sanction_Order_Response");
 
             String responseJson = objectToJson(body);
-
-            saveApiLog(
-                    sanctionOrderNumber,
-                    null,
-                    "SANCTION_ORDER_RESPONSE",
-                    "POST",
-                    url,
-                    requestJson,
-                    null,
-                    responseJson,
+            saveApiLog(sanctionOrderNumber, null, "SANCTION_ORDER_RESPONSE", "POST", url,
+                    requestJson, null, responseJson,
                     String.valueOf(response.getStatusCode().value()),
                     Boolean.TRUE.equals(body.getIsSuccess()) ? "SUCCESS" : "FAILED",
-                    Boolean.TRUE.equals(body.getIsSuccess()),
-                    body.getMessage(),
-                    requestedBy
-            );
+                    Boolean.TRUE.equals(body.getIsSuccess()), body.getMessage(), requestedBy);
 
             if (!Boolean.TRUE.equals(body.getIsSuccess())) {
-                throw new UnipayIntegrationException("Failed to fetch beneficiary response: " + safe(body.getMessage()));
+                throw new UnipayIntegrationException(
+                        "Failed to fetch beneficiary response: " + safe(body.getMessage()));
             }
-
-            return parseEmbeddedResponseValueList(
-                    body.getResponseValue(),
-                    new TypeReference<List<UnipayBeneficiaryResponseDto>>() {},
-                    UnipayBeneficiaryResponseDto.class
-            );
-
+            return parseEmbeddedResponseValueList(body.getResponseValue(),
+                    new TypeReference<List<UnipayBeneficiaryResponseDto>>() { },
+                    UnipayBeneficiaryResponseDto.class);
         } catch (UnipayIntegrationException e) {
             throw e;
         } catch (Exception e) {
-            saveApiLog(
-                    sanctionOrderNumber,
-                    null,
-                    "SANCTION_ORDER_RESPONSE",
-                    "POST",
-                    url,
-                    requestJson,
-                    null,
-                    null,
-                    "500",
-                    "FAILED",
-                    false,
-                    e.getMessage(),
-                    requestedBy
-            );
-            throw new UnipayIntegrationException("Failed to fetch sanction order beneficiary response from UniPay", e);
+            saveApiLog(sanctionOrderNumber, null, "SANCTION_ORDER_RESPONSE", "POST", url,
+                    requestJson, null, null, "500", "FAILED", false, e.getMessage(), requestedBy);
+            throw new UnipayIntegrationException(
+                    "Failed to fetch sanction order beneficiary response from UniPay", e);
         }
     }
 
     private void applyBeneficiarySync(SanctionOrderMemberDetail detail,
                                       UnipayBeneficiaryResponseDto dto,
-                                      String syncedBy) {
-
-        tryInvoke(detail, "setUnipayReferenceNo", String.class, dto.getUniPayReferenceNo());
-        tryInvoke(detail, "setBankTransactionNo", String.class, dto.getBankTransactionNo());
-        tryInvoke(detail, "setPaymentStatusId", Integer.class, dto.getPaymentStatusId());
-        tryInvoke(detail, "setIsPaymentFailed", Boolean.class, dto.getIsPaymentFailed() != null && dto.getIsPaymentFailed() == 1);
-        tryInvoke(detail, "setFailureReason", String.class, dto.getFailureReason());
-        tryInvoke(detail, "setResponseDate", String.class, dto.getResponseDate());
-        tryInvoke(detail, "setLastSyncAt", LocalDateTime.class, LocalDateTime.now());
-        tryInvoke(detail, "setModifiedBy", String.class, defaultString(syncedBy, "SYSTEM"));
-        tryInvoke(detail, "setModifiedAt", LocalDateTime.class, LocalDateTime.now());
+                                      String syncedBy,
+                                      LocalDateTime now) {
+        detail.setUnipayReferenceNo(dto.getUniPayReferenceNo());
+        detail.setBankTransactionNo(dto.getBankTransactionNo());
+        detail.setPaymentStatusId(dto.getPaymentStatusId());
+        detail.setIsPaymentFailed(Integer.valueOf(1).equals(dto.getIsPaymentFailed()));
+        detail.setFailureReason(dto.getFailureReason());
+        detail.setResponseDate(dto.getResponseDate());
+        detail.setLastSyncAt(now);
+        detail.setModifiedBy(defaultString(syncedBy, "SYSTEM"));
+        detail.setModifiedAt(now);
     }
 
-    private HttpHeaders buildJsonBearerHeaders(String token) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.ALL));
-        return headers;
+    private PushSanctionOrderResponse buildPushFailure(
+            PushSanctionOrderResponse result,
+            SanctionOrderMaster master,
+            String xmlPayload,
+            String message,
+            String rawResponse,
+            String responseCode,
+            String url,
+            String actor) {
+        markPushFailed(master, xmlPayload, message, actor);
+        saveApiLog(master.getSanctionOrderNumber(), null, "SAVE_SANCTION_ORDER", "POST", url,
+                null, null, rawResponse, responseCode, "FAILED", false, message, actor);
+        result.setSuccess(false);
+        result.setPushStatus("FAILED");
+        result.setMessage(message);
+        result.setUnipayResponse(rawResponse);
+        return result;
     }
 
-    private void validateStatusConfig() {
-        if (isBlank(uniPayProperties.getBaseUrl())) {
-            throw new UnipayIntegrationException("unipay.baseUrl is missing");
+    private String extractUnipayErrorMessage(String rawBody, String fallback) {
+        if (!isBlank(rawBody)) {
+            try {
+                UnipayBaseResponse body = objectMapper.readValue(rawBody, UnipayBaseResponse.class);
+                if (!isBlank(body.getMessage())) return body.getMessage().trim();
+            } catch (Exception ignored) {
+                // Use fallback below.
+            }
         }
-        if (isBlank(uniPayProperties.getSsoBaseUrl())) {
-            throw new UnipayIntegrationException("unipay.ssoBaseUrl is missing");
-        }
-        if (isBlank(uniPayProperties.getPortalId())) {
-            throw new UnipayIntegrationException("unipay.portalId is missing");
-        }
+        return defaultString(fallback, "UniPay request failed");
     }
 
-    private void validatePushConfig() {
-        if (isBlank(uniPayProperties.getBaseUrl())) {
-            throw new UnipayIntegrationException("unipay.baseUrl is missing");
+    private String buildSaveSanctionOrderXml(
+            SanctionOrderMaster master,
+            List<SanctionOrderMemberDetail> details,
+            Long officeId) {
+        if (officeId == null || officeId <= 0) {
+            throw new UnipayIntegrationException(
+                    "Valid UniPay Office ID is required to build sanction order XML");
         }
-        if (isBlank(uniPayProperties.getPortalId())) {
-            throw new UnipayIntegrationException("unipay.portalId is missing");
+        if (details == null || details.isEmpty()) {
+            throw new UnipayIntegrationException("Sanction order member details are not available");
         }
-        if (isBlank(uniPayProperties.getSchemeId())) {
-            throw new UnipayIntegrationException("unipay.schemeId is missing");
-        }
-        resolveConfiguredSchemeId();
-    }
 
-    private void markPushFailed(SanctionOrderMaster master, String xmlPayload, String message, String pushedBy) {
-        master.setRequestXml(xmlPayload);
-        master.setPlainRequestXml(xmlPayload);
-        master.setPushStatus("FAILED");
-        master.setUnipayMessage(message);
-        master.setModifiedAt(LocalDateTime.now());
-        master.setModifiedBy(defaultString(pushedBy, "SYSTEM"));
-        sanctionOrderMasterRepository.save(master);
-    }
-
-    private String buildSaveSanctionOrderXml(SanctionOrderMaster master, List<SanctionOrderMemberDetail> details) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("<ROOT Descriptions=\"Aajiveekamart Disbursement\">");
-
+        StringBuilder xml = new StringBuilder();
+        xml.append("<ROOT Descriptions=\"Aajeevikamart Disbursement\">");
         String sanctionDate = LocalDate.now().format(UNIPAY_DATE_FORMAT);
         Long schemeId = resolveConfiguredSchemeId();
         String categoryId = defaultString(master.getCategoryId(), DEFAULT_CATEGORY_ID);
         String subCategoryId = defaultString(master.getSubCategoryId(), DEFAULT_SUB_CATEGORY_ID);
         Integer year = LocalDate.now().getYear();
 
-        for (SanctionOrderMemberDetail d : details) {
-            validateDetailBeforePush(master, d);
+        for (SanctionOrderMemberDetail detail : details) {
+            validateDetailBeforePush(detail);
+            Integer paymentMode = resolvePaymentMode(master, detail);
+            Long demographyId = resolveDemographyId(detail.getPsmId());
 
-            Integer paymentMode = resolvePaymentMode(master, d);
-            Long demographyId = resolveDemographyId(d.getPsmId());
+            xml.append("<ROWS ")
+                    .append("Portal_ID=\"").append(xml(properties.getPortalId())).append("\" ")
+                    .append("Office_ID=\"").append(officeId).append("\" ")
+                    .append("Sanction_Order_ID=\"").append(master.getSanctionOrderNumber()).append("\" ")
+                    .append("Portal_ReferenceNo=\"").append(xml(detail.getPortalReferenceNo())).append("\" ")
+                    .append("Status_ID=\"20\" ")
+                    .append("Scheme_ID=\"").append(schemeId).append("\" ")
+                    .append("Category_ID=\"").append(xml(categoryId)).append("\" ")
+                    .append("Sub_Category_ID=\"").append(xml(subCategoryId)).append("\" ")
+                    .append("Sanction_Date=\"").append(sanctionDate).append("\" ")
+                    .append("Payment_Receiver_Name_En=\"").append(xml(detail.getShgMemberName())).append("\" ")
+                    .append("Credit_Account_No=\"").append(xml(detail.getAccountNumber())).append("\" ")
+                    .append("Credit_IFSC=\"").append(xml(detail.getIfscCode())).append("\" ")
+                    .append("Amount=\"").append(formatAmount(detail.getIndividualAmount())).append("\" ")
+                    .append("Address=\"").append(xml(defaultString(detail.getAddress(), ""))).append("\" ")
+                    .append("EmailID=\"").append(xml(defaultString(detail.getEmailId(), ""))).append("\" ")
+                    .append("MobileNo=\"").append(xml(defaultString(detail.getMobileNo(), ""))).append("\" ")
+                    .append("PaymentMode=\"").append(paymentMode).append("\" ")
+                    .append("Descriptions=\"")
+                    .append(xml(defaultString(master.getRemarks(), DEFAULT_DESCRIPTION))).append("\" ");
 
-            sb.append("<ROWS ")
-              .append("Portal_ID=\"").append(xml(uniPayProperties.getPortalId())).append("\" ")
-              .append("Sanction_Order_ID=\"").append(master.getSanctionOrderNumber()).append("\" ")
-              .append("Portal_ReferenceNo=\"").append(xml(defaultString(d.getPortalReferenceNo(), ""))).append("\" ")
-              .append("Status_ID=\"20\" ")
-              .append("Scheme_ID=\"").append(schemeId).append("\" ")
-              .append("Category_ID=\"").append(xml(categoryId)).append("\" ")
-              .append("Sub_Category_ID=\"").append(xml(subCategoryId)).append("\" ")
-              .append("Sanction_Date=\"").append(sanctionDate).append("\" ")
-              .append("Payment_Receiver_Name_En=\"").append(xml(defaultString(d.getShgMemberName(), ""))).append("\" ")
-              .append("Credit_Account_No=\"").append(xml(defaultString(d.getAccountNumber(), ""))).append("\" ")
-              .append("Credit_IFSC=\"").append(xml(defaultString(d.getIfscCode(), ""))).append("\" ")
-              .append("Amount=\"").append(formatAmount(d.getIndividualAmount())).append("\" ")
-              .append("Address=\"").append(xml(defaultString(d.getAddress(), ""))).append("\" ")
-              .append("EmailID=\"").append(xml(defaultString(d.getEmailId(), ""))).append("\" ")
-              .append("MobileNo=\"").append(xml(defaultString(d.getMobileNo(), ""))).append("\" ")
-              .append("PaymentMode=\"").append(paymentMode).append("\" ")
-              .append("Descriptions=\"").append(xml(defaultString(master.getRemarks(), DEFAULT_DESCRIPTION))).append("\" ");
-
-            if (d.getDistrictId() != null && d.getDistrictId() > 0) {
-                sb.append("District_ID=\"").append(d.getDistrictId()).append("\" ");
+            if (detail.getDistrictId() != null && detail.getDistrictId() > 0) {
+                xml.append("District_ID=\"").append(detail.getDistrictId()).append("\" ");
             }
 
-            sb.append("Demography_ID=\"").append(demographyId).append("\" ")
-              .append("SOType=\"").append(DEFAULT_SO_TYPE).append("\" ")
-              .append("FrequencyValue=\"").append(DEFAULT_FREQUENCY_VALUE).append("\" ")
-              .append("Year=\"").append(year).append("\" ");
+            xml.append("Demography_ID=\"").append(demographyId).append("\" ")
+                    .append("SOType=\"").append(DEFAULT_SO_TYPE).append("\" ")
+                    .append("FrequencyValue=\"").append(DEFAULT_FREQUENCY_VALUE).append("\" ")
+                    .append("Year=\"").append(year).append("\" ");
 
-            if (d.getBeneficiaryId() != null && !d.getBeneficiaryId().trim().isEmpty()) {
-                sb.append("Beneficiary_ID=\"").append(xml(d.getBeneficiaryId())).append("\" ");
+            if (!isBlank(detail.getBeneficiaryId())) {
+                xml.append("Beneficiary_ID=\"").append(xml(detail.getBeneficiaryId())).append("\" ");
             }
+            xml.append("/>");
 
-            sb.append("/>");
-
-            log.info(
-                "UniPay XML Row | SO={} | PortalRef={} | SchemeId={} | PaymentMode={} | CategoryId={} | SubCategoryId={} | DemographyId={} | SOType={} | FrequencyValue={} | Year={} | Amount={} | IFSC={} | Account={}",
-                master.getSanctionOrderNumber(),
-                d.getPortalReferenceNo(),
-                schemeId,
-                paymentMode,
-                categoryId,
-                subCategoryId,
-                demographyId,
-                DEFAULT_SO_TYPE,
-                DEFAULT_FREQUENCY_VALUE,
-                year,
-                d.getIndividualAmount(),
-                d.getIfscCode(),
-                d.getAccountNumber()
-            );
+            log.info("UniPay XML row prepared | SO={} | portalRef={} | officeId={} | amount={} | IFSC={} | account={}",
+                    master.getSanctionOrderNumber(), detail.getPortalReferenceNo(), officeId,
+                    detail.getIndividualAmount(), detail.getIfscCode(),
+                    maskAccountNumber(detail.getAccountNumber()));
         }
-
-        sb.append("</ROOT>");
-        return sb.toString();
-    }
-    private Integer resolvePaymentMode(SanctionOrderMaster master, SanctionOrderMemberDetail detail) {
-        return DEFAULT_PAYMENT_MODE;
+        xml.append("</ROOT>");
+        return xml.toString();
     }
 
-    private void validateDetailBeforePush(SanctionOrderMaster master, SanctionOrderMemberDetail d) {
-        if (isBlank(d.getPortalReferenceNo())) {
-            throw new UnipayIntegrationException("Portal reference number missing for one or more beneficiaries");
-        }
-        if (isBlank(d.getShgMemberName())) {
-            throw new UnipayIntegrationException("Beneficiary name missing for portal reference: " + d.getPortalReferenceNo());
-        }
-        if (isBlank(d.getAccountNumber())) {
-            throw new UnipayIntegrationException("Account number missing for portal reference: " + d.getPortalReferenceNo());
-        }
-        if (isBlank(d.getIfscCode())) {
-            throw new UnipayIntegrationException("IFSC missing for portal reference: " + d.getPortalReferenceNo());
-        }
-        if (d.getIndividualAmount() == null || d.getIndividualAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new UnipayIntegrationException("Invalid amount for portal reference: " + d.getPortalReferenceNo());
-        }
-    }
-    
-    private void normalizeUnipayFields(SanctionOrderMaster master, List<SanctionOrderMemberDetail> details) {
+    private void normalizeUnipayFields(
+            SanctionOrderMaster master, List<SanctionOrderMemberDetail> details) {
         Long schemeId = resolveConfiguredSchemeId();
         Integer year = LocalDate.now().getYear();
-
         master.setSchemeId(schemeId);
         master.setPaymentMode(DEFAULT_PAYMENT_MODE);
         master.setSoType(DEFAULT_SO_TYPE);
@@ -792,118 +566,155 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
         }
     }
 
+    private void validateDetailBeforePush(SanctionOrderMemberDetail detail) {
+        if (isBlank(detail.getPortalReferenceNo()))
+            throw new UnipayIntegrationException("Portal reference number missing for a beneficiary");
+        if (isBlank(detail.getShgMemberName()))
+            throw new UnipayIntegrationException("Beneficiary name missing for: " + detail.getPortalReferenceNo());
+        if (isBlank(detail.getAccountNumber()))
+            throw new UnipayIntegrationException("Account number missing for: " + detail.getPortalReferenceNo());
+        if (isBlank(detail.getIfscCode()))
+            throw new UnipayIntegrationException("IFSC missing for: " + detail.getPortalReferenceNo());
+        if (detail.getIndividualAmount() == null
+                || detail.getIndividualAmount().compareTo(BigDecimal.ZERO) <= 0)
+            throw new UnipayIntegrationException("Invalid amount for: " + detail.getPortalReferenceNo());
+    }
+
+    private HttpHeaders buildJsonBearerHeaders(String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setAccept(List.of(MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.ALL));
+        return headers;
+    }
+
+    private void validatePushConfig() {
+        if (Boolean.FALSE.equals(properties.getEnabled()))
+            throw new UnipayIntegrationException("UniPay integration is disabled");
+        validateStatusConfig();
+        if (isBlank(properties.getSchemeId()))
+            throw new UnipayIntegrationException("unipay.schemeId is missing");
+        resolveConfiguredSchemeId();
+    }
+
+    private void validateStatusConfig() {
+        if (isBlank(properties.getBaseUrl()))
+            throw new UnipayIntegrationException("unipay.baseUrl is missing");
+        if (isBlank(properties.getPortalId()))
+            throw new UnipayIntegrationException("unipay.portalId is missing");
+    }
+
+    private void validateSsoConfig() {
+        if (isBlank(properties.getSsoBaseUrl()))
+            throw new UnipayIntegrationException("unipay.ssoBaseUrl is missing");
+    }
+
+    private void validateSanctionOrderNumber(Long value) {
+        if (value == null || value <= 0)
+            throw new UnipayIntegrationException("Valid sanction order number is required");
+    }
+
+    private void markPushFailed(
+            SanctionOrderMaster master, String xmlPayload, String message, String actor) {
+        master.setRequestXml(xmlPayload);
+        master.setPlainRequestXml(xmlPayload);
+        master.setPushStatus("FAILED");
+        master.setUnipayMessage(message);
+        master.setModifiedAt(LocalDateTime.now());
+        master.setModifiedBy(defaultString(actor, "SYSTEM"));
+        masterRepository.save(master);
+    }
+
     private Long resolveConfiguredSchemeId() {
         try {
-            Long schemeId = Long.valueOf(uniPayProperties.getSchemeId());
-            if (schemeId <= 0) {
-                throw new IllegalArgumentException("unipay.schemeId must be greater than 0");
-            }
+            Long schemeId = Long.valueOf(properties.getSchemeId());
+            if (schemeId <= 0) throw new IllegalArgumentException("schemeId must be greater than zero");
             return schemeId;
         } catch (Exception e) {
-            throw new UnipayIntegrationException("Invalid unipay.schemeId configured: " + uniPayProperties.getSchemeId(), e);
+            throw new UnipayIntegrationException(
+                    "Invalid unipay.schemeId configured: " + properties.getSchemeId(), e);
         }
     }
 
-    private Long resolveDemographyId(Long psmId) {
-        return (psmId != null && psmId > 0) ? psmId : DEFAULT_DEMOGRAPHY_ID;
+    private Integer resolvePaymentMode(
+            SanctionOrderMaster master, SanctionOrderMemberDetail detail) {
+        return DEFAULT_PAYMENT_MODE;
     }
-    
+
+    private Long resolveDemographyId(Long psmId) {
+        return psmId != null && psmId > 0 ? psmId : DEFAULT_DEMOGRAPHY_ID;
+    }
+
     private String formatAmount(BigDecimal amount) {
-        return amount.setScale(2, BigDecimal.ROUND_HALF_UP).toPlainString();
+        return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private String buildCombinedSyncResponseJson(
+            List<UnipaySanctionStatusDto> status,
+            List<UnipayBeneficiaryResponseDto> beneficiaries) {
+        return objectToJson(Map.of(
+                "status", status == null ? Collections.emptyList() : status,
+                "beneficiaries", beneficiaries == null ? Collections.emptyList() : beneficiaries));
+    }
+
+    private <T> List<T> parseEmbeddedResponseValueList(
+            String responseValue,
+            TypeReference<List<T>> listType,
+            Class<T> singleType) {
+        if (isBlank(responseValue)) return Collections.emptyList();
+        try {
+            String cleaned = unwrapEmbeddedJson(responseValue);
+            if (isBlank(cleaned) || "null".equalsIgnoreCase(cleaned) || "[]".equals(cleaned.trim()))
+                return Collections.emptyList();
+
+            JsonNode node = objectMapper.readTree(cleaned);
+            if (node == null || node.isNull() || node.isMissingNode())
+                return Collections.emptyList();
+
+            ObjectMapper responseMapper = objectMapper.copy()
+                    .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+            if (node.isArray()) {
+                if (node.isEmpty()) return Collections.emptyList();
+                return responseMapper.convertValue(node, listType);
+            }
+            if (node.isObject()) {
+                T value = responseMapper.treeToValue(node, singleType);
+                return value == null ? Collections.emptyList() : List.of(value);
+            }
+            throw new UnipayIntegrationException(
+                    "Unexpected UniPay responseValue type: " + node.getNodeType());
+        } catch (UnipayIntegrationException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new UnipayIntegrationException(
+                    "Unable to parse UniPay responseValue. Cause: "
+                            + defaultString(e.getMessage(), e.getClass().getSimpleName()), e);
+        }
+    }
+
+    private String unwrapEmbeddedJson(String value) {
+        if (value == null) return null;
+        String result = value.trim();
+        if (result.startsWith("\"") && result.endsWith("\"") && result.length() >= 2) {
+            try { result = objectMapper.readValue(result, String.class); }
+            catch (Exception ignored) { result = result.substring(1, result.length() - 1); }
+        }
+        return result.replace("\\\"", "\"").trim();
+    }
+
+    private String maskAccountNumber(String accountNumber) {
+        if (isBlank(accountNumber)) return "";
+        String value = accountNumber.trim();
+        return value.length() <= 4 ? "****" : "****" + value.substring(value.length() - 4);
     }
 
     private String normalizeBaseUrl(String value) {
         return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 
-    private String normalizeSsoBaseUrl(String value) {
-        return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
-    }
-
     private String objectToJson(Object value) {
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private String buildCombinedSyncResponseJson(List<UnipaySanctionStatusDto> statusList,
-                                                 List<UnipayBeneficiaryResponseDto> beneficiaryList) {
-        try {
-            return objectMapper.writeValueAsString(
-                    Map.of(
-                            "status", statusList == null ? Collections.emptyList() : statusList,
-                            "beneficiaries", beneficiaryList == null ? Collections.emptyList() : beneficiaryList
-                    )
-            );
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private <T> List<T> parseEmbeddedResponseValueList(String responseValue,
-                                                       TypeReference<List<T>> listType,
-                                                       Class<T> singleType) {
-        try {
-            String cleaned = unwrapEmbeddedJson(responseValue);
-            if (isBlank(cleaned) || "null".equalsIgnoreCase(cleaned)) {
-                return Collections.emptyList();
-            }
-
-            JsonNode node = objectMapper.readTree(cleaned);
-
-            if (node.isArray()) {
-                return objectMapper.convertValue(node, listType);
-            }
-            if (node.isObject()) {
-                return List.of(objectMapper.treeToValue(node, singleType));
-            }
-            return Collections.emptyList();
-        } catch (Exception e) {
-            throw new UnipayIntegrationException("Unable to parse UniPay responseValue", e);
-        }
-    }
-
-    private String unwrapEmbeddedJson(String value) {
-        if (value == null) {
-            return null;
-        }
-
-        String result = value.trim();
-
-        if (result.startsWith("\"") && result.endsWith("\"") && result.length() >= 2) {
-            try {
-                result = objectMapper.readValue(result, String.class);
-            } catch (Exception ignored) {
-                result = result.substring(1, result.length() - 1);
-            }
-        }
-
-        result = result.replace("\\\"", "\"");
-        return result.trim();
-    }
-
-    private void tryInvoke(Object target, String methodName, Class<?> paramType, Object value) {
-        try {
-            Method method = target.getClass().getMethod(methodName, paramType);
-            method.invoke(target, value);
-            return;
-        } catch (Exception ignored) {
-        }
-
-        try {
-            if (paramType == Boolean.class) {
-                Method method = target.getClass().getMethod(methodName, boolean.class);
-                method.invoke(target, value != null && (Boolean) value);
-                return;
-            }
-            if (paramType == Integer.class) {
-                Method method = target.getClass().getMethod(methodName, int.class);
-                method.invoke(target, value == null ? 0 : (Integer) value);
-            }
-        } catch (Exception ignored) {
-        }
+        try { return objectMapper.writeValueAsString(value); }
+        catch (Exception ignored) { return null; }
     }
 
     private String defaultString(String value, String defaultValue) {
@@ -914,14 +725,10 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
         return value == null || value.trim().isEmpty();
     }
 
-    private String safe(String value) {
-        return value == null ? "" : value;
-    }
+    private String safe(String value) { return value == null ? "" : value; }
 
     private String xml(String value) {
-        if (value == null) {
-            return "";
-        }
+        if (value == null) return "";
         return value.replace("&", "&amp;")
                 .replace("\"", "&quot;")
                 .replace("<", "&lt;")
@@ -929,36 +736,37 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
                 .replace("'", "&apos;");
     }
 
-    private void saveApiLog(Long sanctionOrderNumber,
-                            String portalReferenceNo,
-                            String apiName,
-                            String httpMethod,
-                            String endpoint,
-                            String requestPayload,
-                            String encryptedRequestPayload,
-                            String responsePayload,
-                            String responseCode,
-                            String apiStatus,
-                            Boolean isSuccess,
-                            String remarks,
-                            String createdBy) {
+    private void saveApiLog(
+            Long sanctionOrderNumber,
+            String portalReferenceNo,
+            String apiName,
+            String httpMethod,
+            String endpoint,
+            String requestPayload,
+            String encryptedRequestPayload,
+            String responsePayload,
+            String responseCode,
+            String apiStatus,
+            Boolean isSuccess,
+            String remarks,
+            String createdBy) {
         try {
-            UnipayApiLog logEntity = new UnipayApiLog();
-            logEntity.setSanctionOrderNumber(sanctionOrderNumber);
-            logEntity.setPortalReferenceNo(portalReferenceNo);
-            logEntity.setApiName(apiName);
-            logEntity.setHttpMethod(httpMethod);
-            logEntity.setEndpoint(endpoint);
-            logEntity.setApiUrl(endpoint);
-            logEntity.setRequestPayload(requestPayload);
-            logEntity.setEncryptedRequestPayload(encryptedRequestPayload);
-            logEntity.setResponsePayload(responsePayload);
-            logEntity.setResponseCode(responseCode);
-            logEntity.setApiStatus(apiStatus);
-            logEntity.setIsSuccess(isSuccess);
-            logEntity.setRemarks(remarks);
-            logEntity.setCreatedBy(defaultString(createdBy, "SYSTEM"));
-            unipayApiLogRepository.save(logEntity);
+            UnipayApiLog entity = new UnipayApiLog();
+            entity.setSanctionOrderNumber(sanctionOrderNumber);
+            entity.setPortalReferenceNo(portalReferenceNo);
+            entity.setApiName(apiName);
+            entity.setHttpMethod(httpMethod);
+            entity.setEndpoint(endpoint);
+            entity.setApiUrl(endpoint);
+            entity.setRequestPayload(requestPayload);
+            entity.setEncryptedRequestPayload(encryptedRequestPayload);
+            entity.setResponsePayload(responsePayload);
+            entity.setResponseCode(responseCode);
+            entity.setApiStatus(apiStatus);
+            entity.setIsSuccess(isSuccess);
+            entity.setRemarks(remarks);
+            entity.setCreatedBy(defaultString(createdBy, "SYSTEM"));
+            apiLogRepository.save(entity);
         } catch (Exception ex) {
             log.warn("Unable to save UniPay API log: {}", ex.getMessage());
         }

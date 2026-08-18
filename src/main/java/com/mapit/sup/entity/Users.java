@@ -6,6 +6,8 @@ import java.util.Set;
 
 import org.springframework.data.annotation.LastModifiedDate;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -21,191 +23,108 @@ import jakarta.persistence.Table;
 @Table(name = "USERS")
 public class Users extends Auditable implements Serializable {
 
-	private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-	private String username;
+    private String username;
 
-	private String password;
+    @JsonIgnore
+    private String password;
 
-	private String name;
+    private String name;
 
-	@Column(name = "EMAIL_ID")
-	private String emailId;
+    @Column(name = "EMAIL_ID")
+    private String emailId;
 
-	@Column(name = "MOBILE_NO")
-	private String mobileNo;
+    @Column(name = "MOBILE_NO")
+    private String mobileNo;
 
-	@Column(name = "DISTRICT")
-	private String district;
-	
-	@Column(name = "unipay_user_key")
-	private String unipayUserKey;
+    @Column(name = "DISTRICT")
+    private String district;
 
-	@Column(name = "unipay_signatory_user_key")
-	private String unipaySignatoryUserKey;
+    @JsonIgnore
+    @Column(name = "unipay_user_key", length = 255)
+    private String unipayUserKey;
 
-	@Column(name = "token_id")
-	private String tokenId;
+    @JsonIgnore
+    @Column(name = "unipay_signatory_user_key", length = 255)
+    private String unipaySignatoryUserKey;
 
-	@Column(name = "token_generated_on")
-	@LastModifiedDate
-	private Date tokenGeneratedOn;
+    @JsonIgnore
+    @Column(name = "unipay_sync_user_key", length = 255)
+    private String unipaySyncUserKey;
 
-	@ManyToMany(cascade = CascadeType.ALL)
-	@JoinTable(name = "USER_ROLE", joinColumns = @JoinColumn(name = "ID"), inverseJoinColumns = @JoinColumn(name = "ROLE_CODE"))
-	private Set<Role> role;
+    @Column(name = "unipay_office_id")
+    private Long unipayOfficeId;
 
-	private String status;
+    @JsonIgnore
+    @Column(name = "unipay_dsc_reference_key", length = 255)
+    private String unipayDscReferenceKey;
 
-	@Column(name = "EMAIL_VERIFICATION_RANDOM_STR")
-	private String verificationRandomString;
+    @JsonIgnore
+    @Column(name = "token_id")
+    private String tokenId;
 
-	/*
-	 * @JoinColumn(name = "DISTRICT_ID", referencedColumnName = "ID")
-	 * 
-	 * @OneToOne private District district;
-	 */
+    @Column(name = "token_generated_on")
+    @LastModifiedDate
+    private Date tokenGeneratedOn;
 
-	@Column(name = "password_last_changed")
-	private Date passwordLastChanged;
+    @ManyToMany(cascade = CascadeType.ALL)
+    @JoinTable(name = "USER_ROLE",
+            joinColumns = @JoinColumn(name = "ID"),
+            inverseJoinColumns = @JoinColumn(name = "ROLE_CODE"))
+    private Set<Role> role;
 
-	@Column(name = "force_password_change")
-	private String forcePasswordChange;
+    private String status;
 
-	public Users() {
-		super();
-	}
+    @Column(name = "EMAIL_VERIFICATION_RANDOM_STR")
+    private String verificationRandomString;
 
-	public Long getId() {
-		return id;
-	}
+    @Column(name = "password_last_changed")
+    private Date passwordLastChanged;
 
-	public void setId(Long id) {
-		this.id = id;
-	}
+    @Column(name = "force_password_change")
+    private String forcePasswordChange;
 
-	public String getUsername() {
-		return username;
-	}
-
-	public void setUsername(String username) {
-		this.username = username;
-	}
-
-	public String getPassword() {
-		return password;
-	}
-
-	public void setPassword(String password) {
-		this.password = password;
-	}
-
-	public Set<Role> getRoles() {
-		return role;
-	}
-
-	public void setRoles(Set<Role> role) {
-		this.role = role;
-	}
-
-	public String getEmailId() {
-		return emailId;
-	}
-
-	public void setEmailId(String emailId) {
-		this.emailId = emailId;
-	}
-
-	public String getMobileNo() {
-		return mobileNo;
-	}
-
-	public void setMobileNo(String mobileNo) {
-		this.mobileNo = mobileNo;
-	}
-
-	public String getStatus() {
-		return status;
-	}
-
-	public void setStatus(String statusPendingVerification) {
-		this.status = statusPendingVerification;
-	}
-
-	public String getName() {
-		return name;
-	}
-
-	public void setName(String name) {
-		this.name = name;
-	}
-
-	public String getVerificationRandomString() {
-		return verificationRandomString;
-	}
-
-	public void setVerificationRandomString(String verificationRandomString) {
-		this.verificationRandomString = verificationRandomString;
-	}
-
-	public String getDistrict() {
-		return district;
-	}
-
-	public void setDistrict(String district) {
-		this.district = district;
-	}
-
-	public String getTokenId() {
-		return tokenId;
-	}
-
-	public void setTokenId(String tokenId) {
-		this.tokenId = tokenId;
-	}
-
-	public Date getTokenGeneratedOn() {
-		return tokenGeneratedOn;
-	}
-
-	public void setTokenGeneratedOn(Date tokenGeneratedOn) {
-		this.tokenGeneratedOn = tokenGeneratedOn;
-	}
-
-	public Date getPasswordLastChanged() {
-		return passwordLastChanged;
-	}
-
-	public void setPasswordLastChanged(Date passwordLastChanged) {
-		this.passwordLastChanged = passwordLastChanged;
-	}
-
-	public String getForcePasswordChange() {
-		return forcePasswordChange;
-	}
-
-	public void setForcePasswordChange(String forcePasswordChange) {
-		this.forcePasswordChange = forcePasswordChange;
-	}
-
-	public String getUnipayUserKey() {
-		return unipayUserKey;
-	}
-
-	public void setUnipayUserKey(String unipayUserKey) {
-		this.unipayUserKey = unipayUserKey;
-	}
-
-	public String getUnipaySignatoryUserKey() {
-		return unipaySignatoryUserKey;
-	}
-
-	public void setUnipaySignatoryUserKey(String unipaySignatoryUserKey) {
-		this.unipaySignatoryUserKey = unipaySignatoryUserKey;
-	}
-	
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public String getEmailId() { return emailId; }
+    public void setEmailId(String emailId) { this.emailId = emailId; }
+    public String getMobileNo() { return mobileNo; }
+    public void setMobileNo(String mobileNo) { this.mobileNo = mobileNo; }
+    public String getDistrict() { return district; }
+    public void setDistrict(String district) { this.district = district; }
+    public String getUnipayUserKey() { return unipayUserKey; }
+    public void setUnipayUserKey(String unipayUserKey) { this.unipayUserKey = unipayUserKey; }
+    public String getUnipaySignatoryUserKey() { return unipaySignatoryUserKey; }
+    public void setUnipaySignatoryUserKey(String unipaySignatoryUserKey) { this.unipaySignatoryUserKey = unipaySignatoryUserKey; }
+    public String getUnipaySyncUserKey() { return unipaySyncUserKey; }
+    public void setUnipaySyncUserKey(String unipaySyncUserKey) { this.unipaySyncUserKey = unipaySyncUserKey; }
+    public Long getUnipayOfficeId() { return unipayOfficeId; }
+    public void setUnipayOfficeId(Long unipayOfficeId) { this.unipayOfficeId = unipayOfficeId; }
+    public String getUnipayDscReferenceKey() { return unipayDscReferenceKey; }
+    public void setUnipayDscReferenceKey(String unipayDscReferenceKey) { this.unipayDscReferenceKey = unipayDscReferenceKey; }
+    public String getTokenId() { return tokenId; }
+    public void setTokenId(String tokenId) { this.tokenId = tokenId; }
+    public Date getTokenGeneratedOn() { return tokenGeneratedOn; }
+    public void setTokenGeneratedOn(Date tokenGeneratedOn) { this.tokenGeneratedOn = tokenGeneratedOn; }
+    public Set<Role> getRoles() { return role; }
+    public void setRoles(Set<Role> role) { this.role = role; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public String getVerificationRandomString() { return verificationRandomString; }
+    public void setVerificationRandomString(String verificationRandomString) { this.verificationRandomString = verificationRandomString; }
+    public Date getPasswordLastChanged() { return passwordLastChanged; }
+    public void setPasswordLastChanged(Date passwordLastChanged) { this.passwordLastChanged = passwordLastChanged; }
+    public String getForcePasswordChange() { return forcePasswordChange; }
+    public void setForcePasswordChange(String forcePasswordChange) { this.forcePasswordChange = forcePasswordChange; }
 }

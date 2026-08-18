@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -34,243 +35,197 @@ import com.mapit.sup.trade.service.UnipayAuthService;
 @Service
 public class UnipayAuthServiceImpl implements UnipayAuthService {
 
-	private static final Logger log = LoggerFactory.getLogger(UnipayAuthServiceImpl.class);
+    private static final Logger log = LoggerFactory.getLogger(UnipayAuthServiceImpl.class);
 
-	private final RestTemplate unipayRestTemplate;
-	private final UniPayProperties uniPayProperties;
-	private final ObjectMapper objectMapper;
-	private final UnipayApiLogRepository unipayApiLogRepository;
+    private final RestTemplate unipayRestTemplate;
+    private final UniPayProperties properties;
+    private final ObjectMapper objectMapper;
+    private final UnipayApiLogRepository apiLogRepository;
+    private final Map<String, TokenCacheEntry> tokenCache = new ConcurrentHashMap<>();
+    private final Map<String, Object> tokenLocks = new ConcurrentHashMap<>();
 
-	private final Map<String, TokenCacheEntry> tokenCache = new ConcurrentHashMap<>();
+    public UnipayAuthServiceImpl(
+            @Qualifier("unipayRestTemplate") RestTemplate unipayRestTemplate,
+            UniPayProperties properties,
+            ObjectMapper objectMapper,
+            UnipayApiLogRepository apiLogRepository) {
+        this.unipayRestTemplate = unipayRestTemplate;
+        this.properties = properties;
+        this.objectMapper = objectMapper;
+        this.apiLogRepository = apiLogRepository;
+    }
 
-	public UnipayAuthServiceImpl(@Qualifier("unipayRestTemplate") RestTemplate unipayRestTemplate,
-			UniPayProperties uniPayProperties, ObjectMapper objectMapper,
-			UnipayApiLogRepository unipayApiLogRepository) {
-		this.unipayRestTemplate = unipayRestTemplate;
-		this.uniPayProperties = uniPayProperties;
-		this.objectMapper = objectMapper;
-		this.unipayApiLogRepository = unipayApiLogRepository;
-	}
+    @Override
+    public String getValidToken(String userKey) {
+        validateRequiredConfig(userKey);
+        TokenCacheEntry cached = tokenCache.get(userKey);
+        if (isTokenUsable(cached)) return cached.token;
 
-	@Override
-	public String getValidToken(String userKey) {
-		validateRequiredConfig(userKey);
+        Object lock = tokenLocks.computeIfAbsent(userKey, ignored -> new Object());
+        synchronized (lock) {
+            cached = tokenCache.get(userKey);
+            if (isTokenUsable(cached)) return cached.token;
+            return refreshToken(userKey);
+        }
+    }
 
-		TokenCacheEntry cached = tokenCache.get(userKey);
-		if (isTokenUsable(cached)) {
-			return cached.token;
-		}
+    @Override
+    public String refreshToken(String userKey) {
+        if (Boolean.FALSE.equals(properties.getEnabled())) {
+            throw new UnipayIntegrationException("UniPay disbursement integration is disabled");
+        }
+        validateRequiredConfig(userKey);
 
-		synchronized (getLockKey(userKey).intern()) {
-			cached = tokenCache.get(userKey);
-			if (isTokenUsable(cached)) {
-				return cached.token;
-			}
-			return refreshToken(userKey);
-		}
-	}
+        String url = normalizeUrl(properties.getBaseUrl()) + "/api/auth";
+        UnipayAuthRequest request = new UnipayAuthRequest(
+                properties.getPortalKey(), properties.getSecretKey(), userKey);
 
-	@Override
-	public String refreshToken(String userKey) {
-		if (Boolean.FALSE.equals(uniPayProperties.getEnabled())) {
-			throw new UnipayIntegrationException("Unipay disbursement integration is disabled");
-		}
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
 
-		validateRequiredConfig(userKey);
+        String safeRequest = buildSafeAuthRequestJson(userKey);
+        try {
+            ResponseEntity<UnipayBaseResponse> response = unipayRestTemplate.exchange(
+                    url, HttpMethod.POST, new HttpEntity<>(request, headers), UnipayBaseResponse.class);
 
-		String url = normalizeUrl(uniPayProperties.getBaseUrl()) + "/api/auth";
+            UnipayBaseResponse body = response.getBody();
+            if (body == null) {
+                saveApiLog(url, safeRequest, null, "FAILED", "Empty response from UniPay auth");
+                throw new UnipayIntegrationException("Empty response received from UniPay auth");
+            }
 
-		UnipayAuthRequest requestBody = new UnipayAuthRequest(
-				uniPayProperties.getPortalKey(),
-				uniPayProperties.getSecretKey(),
-				userKey
-		);
+            String safeResponse = buildSafeAuthResponseJson(body);
+            if (!Boolean.TRUE.equals(body.getIsSuccess())) {
+                saveApiLog(url, safeRequest, safeResponse, "FAILED", body.getMessage());
+                throw new UnipayIntegrationException("UniPay auth failed: " + nullSafe(body.getMessage()));
+            }
 
-		HttpHeaders headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+            String token = sanitizeToken(body.getResponseValue());
+            if (isBlank(token)) {
+                saveApiLog(url, safeRequest, safeResponse, "FAILED", "Token missing in auth response");
+                throw new UnipayIntegrationException("Token missing in UniPay auth response");
+            }
 
-		HttpEntity<UnipayAuthRequest> requestEntity = new HttpEntity<>(requestBody, headers);
-		String safeRequestJson = buildSafeAuthRequestJson(userKey);
+            LocalDateTime expiry = extractExpiryFromJwt(token);
+            if (expiry == null) expiry = LocalDateTime.now().plusMinutes(4);
+            tokenCache.put(userKey, new TokenCacheEntry(token, expiry));
 
-		try {
-			ResponseEntity<UnipayBaseResponse> response = unipayRestTemplate.exchange(
-					url,
-					HttpMethod.POST,
-					requestEntity,
-					UnipayBaseResponse.class
-			);
+            saveApiLog(url, safeRequest, safeResponse, "SUCCESS", body.getMessage());
+            log.info("UniPay auth token generated | userKey={} | expiresAt={}", mask(userKey), expiry);
+            return token;
+        } catch (UnipayIntegrationException e) {
+            throw e;
+        } catch (Exception e) {
+            saveApiLog(url, safeRequest, null, "FAILED", e.getMessage());
+            throw new UnipayIntegrationException("Failed to authenticate with UniPay", e);
+        }
+    }
 
-			UnipayBaseResponse body = response.getBody();
+    @Override
+    public UnipayTokenResult getTokenDetails(String userKey) {
+        String token = getValidToken(userKey);
+        TokenCacheEntry entry = tokenCache.get(userKey);
+        return new UnipayTokenResult(token, entry == null ? null : entry.expiresAt,
+                "UniPay token fetched successfully");
+    }
 
-			if (body == null) {
-				saveApiLog("AUTH", url, safeRequestJson, null, "FAILED", "Empty response from UniPay auth");
-				throw new UnipayIntegrationException("Empty response received from UniPay auth");
-			}
+    private boolean isTokenUsable(TokenCacheEntry entry) {
+        return entry != null && !isBlank(entry.token) && entry.expiresAt != null
+                && LocalDateTime.now().isBefore(entry.expiresAt.minusSeconds(30));
+    }
 
-			String responseJson = objectMapper.writeValueAsString(body);
+    private void validateRequiredConfig(String userKey) {
+        if (isBlank(properties.getBaseUrl())) throw new UnipayIntegrationException("unipay.baseUrl is missing");
+        if (isBlank(properties.getPortalKey())) throw new UnipayIntegrationException("unipay.portalKey is missing");
+        if (isBlank(properties.getSecretKey())) throw new UnipayIntegrationException("unipay.secretKey is missing");
+        if (isBlank(userKey)) throw new UnipayIntegrationException("UniPay user key is missing");
+    }
 
-			if (!Boolean.TRUE.equals(body.getIsSuccess())) {
-				saveApiLog("AUTH", url, safeRequestJson, responseJson, "FAILED", body.getMessage());
-				throw new UnipayIntegrationException("UniPay auth failed: " + nullSafe(body.getMessage()));
-			}
+    private String sanitizeToken(String value) {
+        if (value == null) return null;
+        String token = value.trim();
+        if (token.startsWith("\"") && token.endsWith("\"") && token.length() >= 2) {
+            token = token.substring(1, token.length() - 1);
+        }
+        return token.replace("\\\"", "\"").trim();
+    }
 
-			String token = sanitizeToken(body.getResponseValue());
+    private LocalDateTime extractExpiryFromJwt(String jwt) {
+        try {
+            String[] parts = jwt.split("\\.");
+            if (parts.length < 2) return null;
+            byte[] bytes = Base64.getUrlDecoder().decode(parts[1]);
+            JsonNode payload = objectMapper.readTree(new String(bytes, StandardCharsets.UTF_8));
+            if (!payload.has("exp")) return null;
+            return LocalDateTime.ofInstant(
+                    Instant.ofEpochSecond(payload.get("exp").asLong()), ZoneId.systemDefault());
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
 
-			if (token == null || token.isBlank()) {
-				saveApiLog("AUTH", url, safeRequestJson, responseJson, "FAILED", "Token missing in auth response");
-				throw new UnipayIntegrationException("Token missing in UniPay auth response");
-			}
+    private String buildSafeAuthRequestJson(String userKey) {
+        Map<String, String> safe = new LinkedHashMap<>();
+        safe.put("PortalKey", mask(properties.getPortalKey()));
+        safe.put("SecurityKey", mask(properties.getSecretKey()));
+        safe.put("UserKey", mask(userKey));
+        return toJson(safe);
+    }
 
-			LocalDateTime expiry = extractExpiryFromJwt(token);
-			if (expiry == null) {
-				expiry = LocalDateTime.now().plusMinutes(4);
-			}
+    private String buildSafeAuthResponseJson(UnipayBaseResponse body) {
+        Map<String, Object> safe = new LinkedHashMap<>();
+        safe.put("isSuccess", body.getIsSuccess());
+        safe.put("message", body.getMessage());
+        safe.put("responseValue", isBlank(body.getResponseValue()) ? null : "***TOKEN_REDACTED***");
+        return toJson(safe);
+    }
 
-			tokenCache.put(userKey, new TokenCacheEntry(token, expiry));
+    private String toJson(Object value) {
+        try { return objectMapper.writeValueAsString(value); }
+        catch (Exception ignored) { return "{}"; }
+    }
 
-			saveApiLog("AUTH", url, safeRequestJson, responseJson, "SUCCESS", body.getMessage());
-			log.info("UniPay auth token generated successfully for userKey={} expiresAt={}", mask(userKey), expiry);
+    private String normalizeUrl(String url) {
+        if (isBlank(url)) throw new UnipayIntegrationException("UniPay base URL is not configured");
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
 
-			return token;
+    private String mask(String value) {
+        if (value == null || value.length() < 8) return "****";
+        return value.substring(0, 4) + "****" + value.substring(value.length() - 4);
+    }
 
-		} catch (UnipayIntegrationException e) {
-			throw e;
-		} catch (Exception e) {
-			saveApiLog("AUTH", url, safeRequestJson, null, "FAILED", e.getMessage());
-			throw new UnipayIntegrationException("Failed to authenticate with UniPay", e);
-		}
-	}
+    private String nullSafe(String value) { return value == null ? "" : value; }
+    private boolean isBlank(String value) { return value == null || value.trim().isEmpty(); }
 
-	@Override
-	public UnipayTokenResult getTokenDetails(String userKey) {
-		String token = getValidToken(userKey);
-		TokenCacheEntry cacheEntry = tokenCache.get(userKey);
-		return new UnipayTokenResult(token, cacheEntry != null ? cacheEntry.expiresAt : null,
-				"UniPay token fetched successfully");
-	}
+    private void saveApiLog(String url, String requestPayload, String responsePayload,
+                            String status, String message) {
+        try {
+            UnipayApiLog entity = new UnipayApiLog();
+            entity.setApiName("AUTH");
+            entity.setHttpMethod("POST");
+            entity.setEndpoint(url);
+            entity.setApiUrl(url);
+            entity.setRequestPayload(requestPayload);
+            entity.setResponsePayload(responsePayload);
+            entity.setApiStatus(status);
+            entity.setIsSuccess("SUCCESS".equalsIgnoreCase(status));
+            entity.setResponseCode("SUCCESS".equalsIgnoreCase(status) ? "200" : "500");
+            entity.setRemarks(message);
+            entity.setCreatedBy("SYSTEM");
+            apiLogRepository.save(entity);
+        } catch (Exception ex) {
+            log.warn("Unable to save UniPay auth log: {}", ex.getMessage());
+        }
+    }
 
-	private boolean isTokenUsable(TokenCacheEntry entry) {
-		if (entry == null || isBlank(entry.token) || entry.expiresAt == null) {
-			return false;
-		}
-		return LocalDateTime.now().isBefore(entry.expiresAt.minusSeconds(30));
-	}
-
-	private void validateRequiredConfig(String userKey) {
-		if (isBlank(uniPayProperties.getBaseUrl())) {
-			throw new UnipayIntegrationException("unipay.baseUrl is missing");
-		}
-		if (isBlank(uniPayProperties.getPortalKey())) {
-			throw new UnipayIntegrationException("unipay.portalKey is missing");
-		}
-		if (isBlank(uniPayProperties.getSecretKey())) {
-			throw new UnipayIntegrationException("unipay.secretKey is missing");
-		}
-		if (isBlank(userKey)) {
-			throw new UnipayIntegrationException("UniPay user key is missing");
-		}
-	}
-
-	private boolean isBlank(String value) {
-		return value == null || value.trim().isEmpty();
-	}
-
-	private String sanitizeToken(String tokenValue) {
-		if (tokenValue == null) {
-			return null;
-		}
-
-		String token = tokenValue.trim();
-
-		if (token.startsWith("\"") && token.endsWith("\"") && token.length() >= 2) {
-			token = token.substring(1, token.length() - 1);
-		}
-
-		token = token.replace("\\\"", "\"").trim();
-		return token;
-	}
-
-	private LocalDateTime extractExpiryFromJwt(String jwt) {
-		try {
-			String[] parts = jwt.split("\\.");
-			if (parts.length < 2) {
-				return null;
-			}
-
-			byte[] payloadBytes = Base64.getUrlDecoder().decode(parts[1]);
-			String payloadJson = new String(payloadBytes, StandardCharsets.UTF_8);
-			JsonNode payload = objectMapper.readTree(payloadJson);
-
-			if (!payload.has("exp")) {
-				return null;
-			}
-
-			long exp = payload.get("exp").asLong();
-			return LocalDateTime.ofInstant(Instant.ofEpochSecond(exp), ZoneId.systemDefault());
-		} catch (Exception e) {
-			return null;
-		}
-	}
-
-	private String normalizeUrl(String url) {
-		if (url == null || url.isBlank()) {
-			throw new UnipayIntegrationException("UniPay base URL is not configured");
-		}
-		return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
-	}
-
-	private String buildSafeAuthRequestJson(String userKey) {
-		return "{"
-				+ "\"PortalKey\":\"" + mask(uniPayProperties.getPortalKey()) + "\","
-				+ "\"SecurityKey\":\"" + mask(uniPayProperties.getSecretKey()) + "\","
-				+ "\"UserKey\":\"" + mask(userKey) + "\""
-				+ "}";
-	}
-
-	private String mask(String value) {
-		if (value == null || value.length() < 8) {
-			return "****";
-		}
-		return value.substring(0, 4) + "****" + value.substring(value.length() - 4);
-	}
-
-	private String nullSafe(String value) {
-		return value == null ? "" : value;
-	}
-
-	private String getLockKey(String userKey) {
-		return "UNIPAY_AUTH_" + userKey;
-	}
-
-	private void saveApiLog(String apiName, String url, String requestPayload, String responsePayload, String status,
-			String message) {
-		try {
-			UnipayApiLog logEntity = new UnipayApiLog();
-			logEntity.setApiName(apiName);
-			logEntity.setHttpMethod("POST");
-			logEntity.setEndpoint(url);
-			logEntity.setApiUrl(url);
-			logEntity.setRequestPayload(requestPayload);
-			logEntity.setResponsePayload(responsePayload);
-			logEntity.setApiStatus(status);
-			logEntity.setIsSuccess("SUCCESS".equalsIgnoreCase(status));
-			logEntity.setResponseCode("SUCCESS".equalsIgnoreCase(status) ? "200" : "500");
-			logEntity.setRemarks(message);
-			logEntity.setCreatedBy("SYSTEM");
-			unipayApiLogRepository.save(logEntity);
-		} catch (Exception ex) {
-			log.warn("Unable to save UniPay API log: {}", ex.getMessage());
-		}
-	}
-
-	private static class TokenCacheEntry {
-		private final String token;
-		private final LocalDateTime expiresAt;
-
-		private TokenCacheEntry(String token, LocalDateTime expiresAt) {
-			this.token = token;
-			this.expiresAt = expiresAt;
-		}
-	}
+    private static final class TokenCacheEntry {
+        private final String token;
+        private final LocalDateTime expiresAt;
+        private TokenCacheEntry(String token, LocalDateTime expiresAt) {
+            this.token = token;
+            this.expiresAt = expiresAt;
+        }
+    }
 }
