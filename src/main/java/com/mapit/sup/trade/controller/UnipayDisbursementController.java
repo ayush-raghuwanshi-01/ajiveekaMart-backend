@@ -14,36 +14,34 @@ import com.mapit.sup.trade.service.UnipayUserKeyResolverService;
 @RequestMapping("/api/unipay/disbursement")
 public class UnipayDisbursementController {
 
-    private final UnipayAuthService unipayAuthService;
-    private final UnipayUserKeyResolverService unipayUserKeyResolverService;
+    private final UnipayAuthService authService;
+    private final UnipayUserKeyResolverService keyResolver;
 
-    public UnipayDisbursementController(
-            UnipayAuthService unipayAuthService,
-            UnipayUserKeyResolverService unipayUserKeyResolverService) {
-        this.unipayAuthService = unipayAuthService;
-        this.unipayUserKeyResolverService = unipayUserKeyResolverService;
+    public UnipayDisbursementController(UnipayAuthService authService,
+                                        UnipayUserKeyResolverService keyResolver) {
+        this.authService = authService;
+        this.keyResolver = keyResolver;
     }
 
     @GetMapping("/auth-token")
     public ResponseEntity<UnipayTokenResult> getAuthToken(
-            @RequestParam(value = "type", required = false, defaultValue = "push") String type) {
-
-        String userKey = resolveUserKeyByType(type);
-        return ResponseEntity.ok(unipayAuthService.getTokenDetails(userKey));
+            @RequestParam(value = "type", defaultValue = "push") String type) {
+        return ResponseEntity.ok(authService.getTokenDetails(resolveUserKeyByType(type)));
     }
 
     @GetMapping("/refresh-auth-token")
     public ResponseEntity<String> refreshAuthToken(
-            @RequestParam(value = "type", required = false, defaultValue = "push") String type) {
-
-        String userKey = resolveUserKeyByType(type);
-        return ResponseEntity.ok(unipayAuthService.refreshToken(userKey));
+            @RequestParam(value = "type", defaultValue = "push") String type) {
+        return ResponseEntity.ok(authService.refreshToken(resolveUserKeyByType(type)));
     }
 
     private String resolveUserKeyByType(String type) {
         if ("signatory".equalsIgnoreCase(type)) {
-            return unipayUserKeyResolverService.resolveSignatoryUserKey(null);
+            return keyResolver.resolveSignatoryUserKey(null);
         }
-        return unipayUserKeyResolverService.resolvePushUserKey(null);
+        if ("sync".equalsIgnoreCase(type)) {
+            return keyResolver.resolveSyncUserKey(null);
+        }
+        return keyResolver.resolvePushUserKey(null);
     }
 }
