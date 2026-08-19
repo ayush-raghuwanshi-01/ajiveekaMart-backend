@@ -33,7 +33,7 @@ public class UniPayProperties {
     private Boolean enabled = true;
     private String baseUrl;
     private String ssoBaseUrl;
-
+    private String ssoAllowedUsername;
     private String portalKey;
     private String secretKey;
     private String userKey;
@@ -45,7 +45,15 @@ public class UniPayProperties {
 
     
     
-    public String getUserKey() {
+    public String getSsoAllowedUsername() {
+		return ssoAllowedUsername;
+	}
+
+	public void setSsoAllowedUsername(String ssoAllowedUsername) {
+		this.ssoAllowedUsername = ssoAllowedUsername;
+	}
+
+	public String getUserKey() {
 		return userKey;
 	}
 

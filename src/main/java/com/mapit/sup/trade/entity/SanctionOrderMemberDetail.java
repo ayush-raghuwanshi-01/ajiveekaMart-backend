@@ -1,9 +1,11 @@
 package com.mapit.sup.trade.entity;
 
-import jakarta.persistence.*;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import jakarta.persistence.*;
 
 @Entity
 @Table(name = "sanction_order_member_detail")
@@ -12,7 +14,8 @@ public class SanctionOrderMemberDetail {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
+ 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sanction_order_master_id")
     private SanctionOrderMaster sanctionOrderMaster;

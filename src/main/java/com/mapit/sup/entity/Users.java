@@ -20,7 +20,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "USERS")
+@Table(name = "users")
 public class Users extends Auditable implements Serializable {
 
     private static final long serialVersionUID = 1L;

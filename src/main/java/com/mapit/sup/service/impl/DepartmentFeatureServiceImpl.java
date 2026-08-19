@@ -29,6 +29,7 @@ import com.mapit.sup.repository.UserRepository;
 import com.mapit.sup.service.CommonService;
 import com.mapit.sup.service.ConvertService;
 import com.mapit.sup.service.DepartmentFeatureService;
+import com.mapit.sup.trade.config.UniPayProperties;
 
 @Service
 public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
@@ -58,6 +59,9 @@ public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
 	
 	@Autowired
 	private CommonService commonService;
+
+	@Autowired
+	private UniPayProperties uniPayProperties;
 
 	@Override
 	public List<DepartmentFeature> findAllByDepartmentId(ProfileBean userProfileBean, Users userEntity) {
@@ -91,7 +95,6 @@ public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
 			for (DepartmentSubroleFeatureMapping asfm : asfmList) {
 				// DepartmentFeature DepartmentFeature=
 				// DepartmentFeatureRepository.findByIdAndType(asfm.getDeptFeature(),"MENU");
-				System.out.println("FaetureCode " + asfm.getDeptFeature() + " Type" + type);
 				DepartmentFeature DepartmentFeature = DepartmentFeatureRepository
 						.findByIdAndTypeIn(asfm.getDeptFeature(), type);
 				DemographyBean parentDemography = CommonData.getInstance().demography
@@ -287,6 +290,22 @@ public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
 					    }
 					}
 					
+					else if (DepartmentFeature.getActionUrl().equals("#goToUnipayPortal")) {
+						
+						if (userProfileBean != null
+								&& isAllowedUnipaySsoUser(userEntity)
+								&& userProfileBean.getOffice() != null
+								&& userProfileBean.getOffice().getSubDepartment()
+								.getSubDepartmentCode()
+								.equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)
+								&& parentDemography.getDemographyTypeBean()
+								.getDemograpgyTypeId()
+								== Constants.DEMOGRAPHY_TYPEID_STATE) {
+							
+							DepartmentFeatureList.add(DepartmentFeature);
+						}
+					}
+					
 					
 					else if (DepartmentFeature.getActionUrl().equals("#serviceRequestList")) {
 
@@ -449,9 +468,8 @@ public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
 			
 
 		} catch (Exception e) {
-			e.printStackTrace();
-			String errorMsg = e.getMessage();
-			logger.error("User - {}, Role - {} -  " + errorMsg);
+			logger.error("Unable to build department feature menu for user {}",
+					userEntity == null ? null : userEntity.getUsername(), e);
 		}
 		return sortedList;
 	}
@@ -490,7 +508,7 @@ public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
 			}
 			
 		} catch (Exception e) {
-			e.printStackTrace();
+			logger.error("Unable to build department options for user {}", userName, e);
 		}
 
 		return DepartmentFeatureList;
@@ -551,5 +569,18 @@ public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
 	    return findAllByDepartmentId(profile, user);
 	}
 
+	private boolean isAllowedUnipaySsoUser(Users user) {
+		String allowedUsername = uniPayProperties.getSsoAllowedUsername();
+		return user != null
+				&& user.getUsername() != null
+				&& allowedUsername != null
+				&& !allowedUsername.trim().isEmpty()
+				&& allowedUsername.trim().equalsIgnoreCase(user.getUsername().trim());
+	}
+
 
 }
+
+
+
+
