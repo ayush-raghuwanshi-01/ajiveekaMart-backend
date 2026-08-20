@@ -22,6 +22,10 @@ public class ShgBean {
 	private String mobileNo;
 	private String shgOwnerName;
 	private String shgOwnerDesignation;
+	/** Optional — validated when provided. */
+	private String gstNo;
+	/** Optional — validated when provided. */
+	private String panNo;
 	private Boolean shgMobileValid;
 	private Long sessionId;
 	
@@ -117,6 +121,18 @@ public class ShgBean {
     public void setShgOwnerDesignation(String shgOwnerDesignation) {
         this.shgOwnerDesignation = shgOwnerDesignation;
     }
+	public String getGstNo() {
+		return gstNo;
+	}
+	public void setGstNo(String gstNo) {
+		this.gstNo = gstNo;
+	}
+	public String getPanNo() {
+		return panNo;
+	}
+	public void setPanNo(String panNo) {
+		this.panNo = panNo;
+	}
     public Boolean getShgMobileValid() {
         return shgMobileValid;
     }

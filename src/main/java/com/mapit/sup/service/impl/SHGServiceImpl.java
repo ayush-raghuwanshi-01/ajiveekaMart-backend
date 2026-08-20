@@ -73,6 +73,9 @@ import com.mapit.sup.trade.repository.OrderRepository;
 import com.mapit.sup.trade.repository.projection.NrlmShgMasterProjection;
 import com.mapit.sup.trade.repository.projection.NrlmShgMemberProjection;
 import com.mapit.sup.util.SUPUtil;
+import com.mapit.sup.util.ShgRegistrationStatusUtil;
+import com.mapit.sup.util.ShgRegistrationStatusUtil.Status;
+import com.mapit.sup.util.ShgTaxValidationUtil;
 
 import jakarta.transaction.Transactional;
 
@@ -2300,8 +2303,10 @@ public class SHGServiceImpl implements SHGService {
 			    }
 
 			    SHGRegistrationDetails existing = shgRegistrationDetailsRepository.findByShgGroupCode(shgGroupCode);
-			    if (existing != null) {
-			        shgBean.setErrorMessage("SHG already registered");
+			    String fetchBlockMessage = ShgRegistrationStatusUtil.getFetchBlockMessage(
+			            ShgRegistrationStatusUtil.resolve(existing));
+			    if (fetchBlockMessage != null) {
+			        shgBean.setErrorMessage(fetchBlockMessage);
 			        shgBean.setIsData("NA");
 			        return shgBean;
 			    }
@@ -2504,13 +2509,25 @@ public class SHGServiceImpl implements SHGService {
 		            return "SHG Group Code is required!";
 		        }
 
-		        SHGRegistrationDetails existing = shgRegistrationDetailsRepository.findByShgGroupCode(groupCode);
-		        if (existing != null) {
-		            logger.warn("SHG with group code {} already registered", groupCode);
-		            return "SHG already registered!";
+		        String taxValidationError = ShgTaxValidationUtil.validateGstAndPanOptional(
+		                bean.getGstNo(), bean.getPanNo());
+		        if (taxValidationError != null) {
+		            return taxValidationError;
 		        }
 
-		        if (srlmShgRepository.existsByShgGroupCode(groupCode)) {
+		        String normalizedGst = ShgTaxValidationUtil.normalizeGstin(bean.getGstNo());
+		        String normalizedPan = ShgTaxValidationUtil.normalizePan(bean.getPanNo());
+
+		        SHGRegistrationDetails existingReg = shgRegistrationDetailsRepository.findByShgGroupCode(groupCode);
+		        Status regStatus = ShgRegistrationStatusUtil.resolve(existingReg);
+
+		        if (regStatus == Status.APPROVED) {
+		            logger.warn("SHG with group code {} is already approved", groupCode);
+		            return "SHG is already approved.";
+		        }
+
+		        boolean isUpdate = existingReg != null;
+		        if (!isUpdate && srlmShgRepository.existsByShgGroupCode(groupCode)) {
 		            logger.warn("Legacy master already exists for SHG {}", groupCode);
 		            return "SHG already registered!";
 		        }
@@ -2523,146 +2540,190 @@ public class SHGServiceImpl implements SHGService {
 		        List<NrlmShgMemberProjection> memberRows = nrlmFetchRepository.findMembersByShgCode(groupCode);
 
 		        try {
-		            // UPDATED: insert into srlm_shg_master
-		            SrlmSHG masterEntity = new SrlmSHG();
-		            masterEntity.setShgGroupCode(master.getShgCode());
-		            masterEntity.setEntityCode(master.getGuid());
-		            masterEntity.setGroupName(master.getShgName());
-		            masterEntity.setGroupFormationDate(master.getFormationDate());
-		            masterEntity.setBankCode(master.getBankCode());
-		            masterEntity.setBankBranchCode(master.getBankBranchCode());
-		            masterEntity.setBankAccountNo(master.getBankAccountNo());
-		            masterEntity.setOpDateOfAccount(master.getOpDateOfAccount());
-		            masterEntity.setMeetingFrequency(master.getMeetingFrequency());
-		            masterEntity.setUsualAmountOfSaving(master.getUsualAmountOfSaving());
-		            masterEntity.setCooptionDate(master.getCooptionDate());
-		            masterEntity.setShgActive("Y");
-		            masterEntity.setCompStatus("Y");
-		            masterEntity.setIsInterestedForStiching(
-		                    master.getIsInterestedForStiching() != null ? master.getIsInterestedForStiching().longValue() : 0L
-		            );
-		            masterEntity.setStichingCapacity(
-		                    master.getStichingCapacity() != null ? master.getStichingCapacity().longValue() : null
-		            );
-		            masterEntity.setDemographyid(master.getDemographyid());
-		            masterEntity.setPerMemberCapacity(
-		                    master.getPerMemberCapacity() != null ? master.getPerMemberCapacity().longValue() : null
-		            );
-
-		            // UPDATED
-		            masterEntity.setMobileNo(
-		                    StringUtils.isNotBlank(bean.getMobileNo()) ? bean.getMobileNo() : master.getMobileNo()
-		            );
-		            masterEntity.setNewMobileNo(bean.getNewMobileNumber());
-
-		            masterEntity.setShgNameAcUpdated(master.getShgNameAcUpdated());
-		            masterEntity.setStateDemographyId(master.getStateDemographyId());
-		            masterEntity.setDistrictDemographyId(master.getDistrictDemographyId());
-		            masterEntity.setBlockDemographyId(master.getBlockDemographyId());
-		            masterEntity.setLocalbodyDemographyId(master.getLocalbodyDemographyId());
-		            masterEntity.setIsApproved("y");
-		            masterEntity.setApproveRemark(master.getApproveRemark());
-
-		            // UPDATED
-		            masterEntity.setShgOwnerName(
-		                    StringUtils.isNotBlank(bean.getShgOwnerName()) ? bean.getShgOwnerName() : master.getShgOwnerName()
-		            );
-		            masterEntity.setShgOwnerDesignation(
-		                    StringUtils.isNotBlank(bean.getShgOwnerDesignation()) ? bean.getShgOwnerDesignation() : master.getShgOwnerDesignation()
-		            );
-
-		            masterEntity.setDistrictLgdCode(master.getDistrictLgdCode());
-		            masterEntity.setDistrictName(master.getDistrictName());
-		            masterEntity.setBlockLgdCode(master.getBlockLgdCode());
-		            masterEntity.setBlockName(master.getBlockName());
-		            masterEntity.setRequestDate(new Date());
-		            masterEntity.setFlag(0);
-		            masterEntity.setBankAccountNoNew(master.getBankAccountNoNew());
-		            masterEntity.setPayVendorId(master.getPayVendorId());
-		            
-		            masterEntity.setCreatedBy(StringUtils.isNotBlank(master.getCreatedBy()) ? master.getCreatedBy() : "SYSTEM");
-		            masterEntity.setCreatedDate(new Date());
-
-		            SrlmSHG savedMaster = srlmShgRepository.save(masterEntity);
-
-		            // UPDATED: insert into srlm_shg_member
-		            List<SrlmShgMember> memberEntities = new ArrayList<>();
-
-		            for (NrlmShgMemberProjection row : memberRows) {
-		                SrlmShgMember member = new SrlmShgMember();
-		                member.setShgGroupCode(row.getShgCode());
-		                member.setEntityCode(row.getGuid());
-		                member.setShgMemberCode(row.getMemberCode());
-		                member.setMemberName(row.getMemberName());
-		                member.setBelongingName(row.getFatherHusband());
-		                member.setGender(row.getGender());
-		                member.setSocialCategory(row.getSocialCategory());
-		                member.setReligion(row.getReligion());
-		                member.setLeader(StringUtils.isNotBlank(row.getDesignation()) ? row.getDesignation() : "Member");
-		                member.setDob(row.getDob());
-		                member.setMemBankCode(row.getBankCode());
-		                member.setMemBranchCode(row.getBankBranchCode());
-		                member.setAcNo(row.getAccountNo());
-		                member.setShgJoiningDate(row.getJoiningDate());
-		                member.setEducation(row.getEducation());
-		                member.setShgNameAcUpdated(null);
-		                member.setIsAdhar(row.getIsAdhar());
-		                member.setIsSamagra(null);
-		                member.setDemographyid(0L);
-		                member.setStateDemographyId(0L);
-		                member.setDistrictDemographyId(row.getDistrictId() != null ? row.getDistrictId() : 0L);
-		                member.setBlockDemographyId(row.getBlockId() != null ? row.getBlockId() : 0L);
-		                member.setLocalbodyDemographyId(0L);
-		                member.setIsTrainingCompleted(null);
-		                member.setIsMemberCapableOfStitching(null);
-		                member.setPreviousIncome(null);
-		                member.setMemActivationStatus(1);
-		                member.setFlag(0);
-		                memberEntities.add(member);
+		            SrlmSHG masterEntity = isUpdate
+		                    ? srlmShgRepository.findByShgGroupCode(groupCode)
+		                    : new SrlmSHG();
+		            if (masterEntity == null) {
+		                masterEntity = new SrlmSHG();
 		            }
 
+		            populateSrlmMasterFromNrlm(masterEntity, master, bean, isUpdate);
+		            SrlmSHG savedMaster = srlmShgRepository.save(masterEntity);
+
+		            if (isUpdate) {
+		                List<SrlmShgMember> oldMembers = srlmShgMemberRepository.findByShgGroupCode(groupCode);
+		                if (!oldMembers.isEmpty()) {
+		                    srlmShgMemberRepository.deleteAll(oldMembers);
+		                }
+		            }
+
+		            List<SrlmShgMember> memberEntities = buildSrlmMembersFromNrlm(memberRows);
 		            if (!memberEntities.isEmpty()) {
 		                srlmShgMemberRepository.saveAll(memberEntities);
 		            }
 
-		            // UPDATED: insert into tbl_shg_registration_details
-		            SHGRegistrationDetails shgDetails = new SHGRegistrationDetails();
-		            shgDetails.setShgGroupCode(savedMaster.getShgGroupCode());
-		            shgDetails.setShgGroupName(savedMaster.getGroupName());
-		            shgDetails.setMobileHolderName(savedMaster.getShgOwnerName());
-		            shgDetails.setMobileHolderDesignation(savedMaster.getShgOwnerDesignation());
-		            shgDetails.setAltMobileNo(savedMaster.getNewMobileNo());
-		            shgDetails.setMobileNo(savedMaster.getMobileNo());
-		            shgDetails.setDistrictId(savedMaster.getDistrictDemographyId() != null ? savedMaster.getDistrictDemographyId().intValue() : null);
-		            shgDetails.setBlockId(savedMaster.getBlockDemographyId() != null ? savedMaster.getBlockDemographyId().intValue() : null);
-		            shgDetails.setStateId(savedMaster.getStateDemographyId() != null ? savedMaster.getStateDemographyId().intValue() : 1);
-
-		            if (StringUtils.isNumeric(savedMaster.getBankCode())) {
-		                shgDetails.setBankId(Integer.valueOf(savedMaster.getBankCode()));
-		            }
-
-		            Timestamp now = Timestamp.valueOf(LocalDateTime.now());
-		            shgDetails.setRegistrationDate(now.toString());
-		            shgDetails.setModifiedDate(now);
-		            shgDetails.setCreatedDate(now);
-		            shgDetails.setIsApprovedByBlock(0);
-		            shgDetails.setIsApprovedByDistrict(0);
-		            shgDetails.setIsApprovedByState(0);
-		            shgDetails.setCreatedBy(savedMaster.getCreatedBy());
-
-		            FinancialYear fy = financialYearRepository.findByDate(new Date());
-		            if (fy != null) {
-		                shgDetails.setFyId(fy.getId().intValue());
-		            }
-
+		            SHGRegistrationDetails shgDetails = isUpdate ? existingReg : new SHGRegistrationDetails();
+		            applyRegistrationDetails(shgDetails, savedMaster, normalizedGst, normalizedPan, isUpdate, regStatus);
 		            shgRegistrationDetailsRepository.save(shgDetails);
 
-		            logger.info("SHG registration completed successfully for {}", groupCode);
+		            logger.info("SHG registration {} completed successfully for {}",
+		                    isUpdate ? "update" : "insert", groupCode);
 		            return null;
 
 		        } catch (Exception e) {
 		            logger.error("Error occurred while saving SHG data", e);
 		            return Constants.DEFAULT_ERROR_RESPONSE;
+		        }
+		    }
+
+		    private void populateSrlmMasterFromNrlm(SrlmSHG masterEntity, NrlmShgMasterProjection master,
+		            ShgBean bean, boolean isUpdate) {
+		        masterEntity.setShgGroupCode(master.getShgCode());
+		        masterEntity.setEntityCode(master.getGuid());
+		        masterEntity.setGroupName(master.getShgName());
+		        masterEntity.setGroupFormationDate(master.getFormationDate());
+		        masterEntity.setBankCode(master.getBankCode());
+		        masterEntity.setBankBranchCode(master.getBankBranchCode());
+		        masterEntity.setBankAccountNo(master.getBankAccountNo());
+		        masterEntity.setOpDateOfAccount(master.getOpDateOfAccount());
+		        masterEntity.setMeetingFrequency(master.getMeetingFrequency());
+		        masterEntity.setUsualAmountOfSaving(master.getUsualAmountOfSaving());
+		        masterEntity.setCooptionDate(master.getCooptionDate());
+		        masterEntity.setShgActive("Y");
+		        masterEntity.setCompStatus("Y");
+		        masterEntity.setIsInterestedForStiching(
+		                master.getIsInterestedForStiching() != null ? master.getIsInterestedForStiching().longValue() : 0L
+		        );
+		        masterEntity.setStichingCapacity(
+		                master.getStichingCapacity() != null ? master.getStichingCapacity().longValue() : null
+		        );
+		        masterEntity.setDemographyid(master.getDemographyid());
+		        masterEntity.setPerMemberCapacity(
+		                master.getPerMemberCapacity() != null ? master.getPerMemberCapacity().longValue() : null
+		        );
+		        masterEntity.setMobileNo(
+		                StringUtils.isNotBlank(bean.getMobileNo()) ? bean.getMobileNo() : master.getMobileNo()
+		        );
+		        masterEntity.setNewMobileNo(bean.getNewMobileNumber());
+		        masterEntity.setShgNameAcUpdated(master.getShgNameAcUpdated());
+		        masterEntity.setStateDemographyId(master.getStateDemographyId());
+		        masterEntity.setDistrictDemographyId(master.getDistrictDemographyId());
+		        masterEntity.setBlockDemographyId(master.getBlockDemographyId());
+		        masterEntity.setLocalbodyDemographyId(master.getLocalbodyDemographyId());
+		        masterEntity.setIsApproved("y");
+		        masterEntity.setApproveRemark(master.getApproveRemark());
+		        masterEntity.setShgOwnerName(
+		                StringUtils.isNotBlank(bean.getShgOwnerName()) ? bean.getShgOwnerName() : master.getShgOwnerName()
+		        );
+		        masterEntity.setShgOwnerDesignation(
+		                StringUtils.isNotBlank(bean.getShgOwnerDesignation())
+		                        ? bean.getShgOwnerDesignation()
+		                        : master.getShgOwnerDesignation()
+		        );
+		        masterEntity.setDistrictLgdCode(master.getDistrictLgdCode());
+		        masterEntity.setDistrictName(master.getDistrictName());
+		        masterEntity.setBlockLgdCode(master.getBlockLgdCode());
+		        masterEntity.setBlockName(master.getBlockName());
+		        masterEntity.setRequestDate(new Date());
+		        masterEntity.setFlag(0);
+		        masterEntity.setBankAccountNoNew(master.getBankAccountNoNew());
+		        masterEntity.setPayVendorId(master.getPayVendorId());
+
+		        if (!isUpdate) {
+		            masterEntity.setCreatedBy(StringUtils.isNotBlank(master.getCreatedBy()) ? master.getCreatedBy() : "SYSTEM");
+		            masterEntity.setCreatedDate(new Date());
+		        }
+		    }
+
+		    private List<SrlmShgMember> buildSrlmMembersFromNrlm(List<NrlmShgMemberProjection> memberRows) {
+		        List<SrlmShgMember> memberEntities = new ArrayList<>();
+		        for (NrlmShgMemberProjection row : memberRows) {
+		            SrlmShgMember member = new SrlmShgMember();
+		            member.setShgGroupCode(row.getShgCode());
+		            member.setEntityCode(row.getGuid());
+		            member.setShgMemberCode(row.getMemberCode());
+		            member.setMemberName(row.getMemberName());
+		            member.setBelongingName(row.getFatherHusband());
+		            member.setGender(row.getGender());
+		            member.setSocialCategory(row.getSocialCategory());
+		            member.setReligion(row.getReligion());
+		            member.setLeader(StringUtils.isNotBlank(row.getDesignation()) ? row.getDesignation() : "Member");
+		            member.setDob(row.getDob());
+		            member.setMemBankCode(row.getBankCode());
+		            member.setMemBranchCode(row.getBankBranchCode());
+		            member.setAcNo(row.getAccountNo());
+		            member.setShgJoiningDate(row.getJoiningDate());
+		            member.setEducation(row.getEducation());
+		            member.setShgNameAcUpdated(null);
+		            member.setIsAdhar(row.getIsAdhar());
+		            member.setIsSamagra(null);
+		            member.setDemographyid(0L);
+		            member.setStateDemographyId(0L);
+		            member.setDistrictDemographyId(row.getDistrictId() != null ? row.getDistrictId() : 0L);
+		            member.setBlockDemographyId(row.getBlockId() != null ? row.getBlockId() : 0L);
+		            member.setLocalbodyDemographyId(0L);
+		            member.setIsTrainingCompleted(null);
+		            member.setIsMemberCapableOfStitching(null);
+		            member.setPreviousIncome(null);
+		            member.setMemActivationStatus(1);
+		            member.setFlag(0);
+		            memberEntities.add(member);
+		        }
+		        return memberEntities;
+		    }
+
+		    private void applyRegistrationDetails(SHGRegistrationDetails shgDetails, SrlmSHG savedMaster,
+		            String normalizedGst, String normalizedPan, boolean isUpdate, Status regStatus) {
+		        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+
+		        shgDetails.setShgGroupCode(savedMaster.getShgGroupCode());
+		        shgDetails.setShgGroupName(savedMaster.getGroupName());
+		        shgDetails.setMobileHolderName(savedMaster.getShgOwnerName());
+		        shgDetails.setMobileHolderDesignation(savedMaster.getShgOwnerDesignation());
+		        shgDetails.setAltMobileNo(savedMaster.getNewMobileNo());
+		        shgDetails.setMobileNo(savedMaster.getMobileNo());
+		        shgDetails.setDistrictId(
+		                savedMaster.getDistrictDemographyId() != null ? savedMaster.getDistrictDemographyId().intValue() : null);
+		        shgDetails.setBlockId(
+		                savedMaster.getBlockDemographyId() != null ? savedMaster.getBlockDemographyId().intValue() : null);
+		        shgDetails.setStateId(
+		                savedMaster.getStateDemographyId() != null ? savedMaster.getStateDemographyId().intValue() : 1);
+
+		        if (StringUtils.isNumeric(savedMaster.getBankCode())) {
+		            shgDetails.setBankId(Integer.valueOf(savedMaster.getBankCode()));
+		        }
+
+		        shgDetails.setRegistrationDate(now.toString());
+		        shgDetails.setModifiedDate(now);
+		        shgDetails.setGstNo(normalizedGst);
+		        shgDetails.setPanNo(normalizedPan);
+
+		        if (!isUpdate) {
+		            shgDetails.setCreatedDate(now);
+		            shgDetails.setCreatedBy(savedMaster.getCreatedBy());
+		            shgDetails.setIsApprovedByBlock(0);
+		            shgDetails.setIsApprovedByDistrict(0);
+		            shgDetails.setIsApprovedByState(0);
+		        } else if (regStatus.isRejected()) {
+		            shgDetails.setIsApprovedByBlock(0);
+		            shgDetails.setIsApprovedByDistrict(0);
+		            shgDetails.setIsApprovedByState(0);
+		            shgDetails.setRemarkByBlock(null);
+		            shgDetails.setRemarkByDistrict(null);
+		            shgDetails.setRemarkByState(null);
+		            shgDetails.setApprovedByBlockDate(null);
+		            shgDetails.setApprovedByDistrictDate(null);
+		            shgDetails.setApprovedByStateDate(null);
+		            shgDetails.setApprovedByBlockUserId(null);
+		            shgDetails.setApprovedByDistrictUserId(null);
+		            shgDetails.setApprovedByStateUserId(null);
+		        }
+
+		        if (!isUpdate) {
+		            FinancialYear fy = financialYearRepository.findByDate(new Date());
+		            if (fy != null) {
+		                shgDetails.setFyId(fy.getId().intValue());
+		            }
 		        }
 		    }
 }

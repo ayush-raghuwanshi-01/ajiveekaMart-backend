@@ -65,6 +65,8 @@ import com.mapit.sup.trade.enums.WhatsappEvent;
 import com.mapit.sup.trade.service.CustomerService;
 import com.mapit.sup.trade.service.SendWhatsappMessageNotifications;
 import com.mapit.sup.util.Cypher;
+import com.mapit.sup.util.ShgRegistrationStatusUtil;
+import com.mapit.sup.util.ShgRegistrationStatusUtil.Status;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -615,15 +617,15 @@ public class RegistrationController {
 	    }
 
 	    logger.info("fetch SHG dettails - controller- fetchShg"+ remoteAddr +" SHG Code - " +shgCode + "Mobile No - "+newMobileNumber +" Department id - "+ departmentId +" Session id - "+ sessionId );
-	    //check if SHG already exists in registration details table
 	    SHGRegistrationDetails existing = shgRegistrationDetailsRepository.findByShgGroupCode(shgCode);
-	    if (existing != null) {
-
-	            logger.warn("SHG with group code {} and mobile {} is already registered", shgCode, newMobileNumber);
-	            ShgBean shgBean = new ShgBean();
-	            shgBean.setErrorMessage("SHG already registered");
-	            return shgBean; 
-	        
+	    Status regStatus = ShgRegistrationStatusUtil.resolve(existing);
+	    String fetchBlockMessage = ShgRegistrationStatusUtil.getFetchBlockMessage(regStatus);
+	    if (fetchBlockMessage != null) {
+	        logger.warn("SHG {} fetch blocked: {}", shgCode, fetchBlockMessage);
+	        ShgBean shgBean = new ShgBean();
+	        shgBean.setIsData("NA");
+	        shgBean.setErrorMessage(fetchBlockMessage);
+	        return shgBean;
 	    }
         
 	    ShgBean shgBean = new ShgBean();
@@ -1297,28 +1299,31 @@ public ResponseEntity<Map<String, Object>> generateOtpForLogin(
 	            remoteAddr, shgCode, newMobileNumber, departmentId);
 
 	    SHGRegistrationDetails existing = shgRegistrationDetailsRepository.findByShgGroupCode(shgCode);
-	    if (existing != null) {
-	        logger.warn("SHG with group code {} already registered", shgCode);
+	    Status regStatus = ShgRegistrationStatusUtil.resolve(existing);
+	    String fetchBlockMessage = ShgRegistrationStatusUtil.getFetchBlockMessage(regStatus);
+	  
+	    //return if pending at any lvl or approved already 
+	    if (fetchBlockMessage != null) {
+	        logger.warn("SHG {} fetch blocked: {}", shgCode, fetchBlockMessage);
 	        ShgBean shgBean = new ShgBean();
 	        shgBean.setIsData("NA");
-	        shgBean.setErrorMessage("SHG already registered");
-	        
+	        shgBean.setErrorMessage(fetchBlockMessage);
 	        return shgBean;
 	    }
-	    
-	    // for checking mobile no
+
 	    List<Users> existingMobileUsers = userRepository
 	            .findListByMobileAndRole(newMobileNumber, "ROLE_SHG");
 
 	    if (existingMobileUsers != null && !existingMobileUsers.isEmpty()) {
-
-            logger.warn("Mobile number {} already registered with ROLE_SHG", newMobileNumber);
-            ShgBean shgBean = new ShgBean();
-            shgBean.setIsData("NA");
-            shgBean.setErrorMessage(
-                    "This mobile number is already registered as SHG");
-
-            return shgBean;
+	        boolean sameShgMobile = existingMobileUsers.stream()
+	                .anyMatch(u -> ("SHG" + shgCode).equalsIgnoreCase(u.getUsername()));
+	        if (!sameShgMobile) {
+	            logger.warn("Mobile number {} already registered with ROLE_SHG", newMobileNumber);
+	            ShgBean shgBean = new ShgBean();
+	            shgBean.setIsData("NA");
+	            shgBean.setErrorMessage("This mobile number is already registered as SHG");
+	            return shgBean;
+	        }
         }
 
 	    ShgBean shgBean = new ShgBean();

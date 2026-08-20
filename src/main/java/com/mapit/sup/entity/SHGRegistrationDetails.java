@@ -120,6 +120,12 @@ public class SHGRegistrationDetails implements Serializable {
 	    @Column(name = "remark_by_block", length = 255)
 	    private String remarkByBlock;
 
+	    @Column(name = "gst_no", length = 15)
+	    private String gstNo;
+
+	    @Column(name = "pan_no", length = 10)
+	    private String panNo;
+
 	    
 	    // Getters and Setters
 
@@ -388,5 +394,21 @@ public class SHGRegistrationDetails implements Serializable {
 	    public void setFlag3(String flag3) {
 	        this.flag3 = flag3;
 	    }
+
+	public String getGstNo() {
+		return gstNo;
+	}
+
+	public void setGstNo(String gstNo) {
+		this.gstNo = gstNo;
+	}
+
+	public String getPanNo() {
+		return panNo;
+	}
+
+	public void setPanNo(String panNo) {
+		this.panNo = panNo;
+	}
 	}
 
