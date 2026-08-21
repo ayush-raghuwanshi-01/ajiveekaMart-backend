@@ -49,6 +49,68 @@ stages:
 
           New-Item -ItemType Directory -Path $artifactLogsRoot -Force | Out-Null
 
+          # TEMP DIAGNOSTIC: Find the actual Beej application log locations.
+          # RDP is not required; results are printed in the pipeline log and
+          # also saved inside the generated ZIP under _diagnostics.
+          $diagnosticSearchRoot = "E:\Applications"
+          $diagnosticPatterns = @(
+            "appService*.log",
+            "appGateway*.log",
+            "appSearch*.log"
+          )
+          $diagnosticDirectory = Join-Path $serverLogsRoot "_diagnostics"
+          $diagnosticFile = Join-Path $diagnosticDirectory "beej-log-locations.txt"
+
+          New-Item -ItemType Directory -Path $diagnosticDirectory -Force | Out-Null
+
+          Write-Host "=================================================="
+          Write-Host "BEEJ LOG LOCATION DIAGNOSTIC"
+          Write-Host "Searching under: $diagnosticSearchRoot"
+          Write-Host "Patterns: $($diagnosticPatterns -join ', ')"
+          Write-Host "=================================================="
+
+          $diagnosticLines = New-Object System.Collections.Generic.List[string]
+          $diagnosticLines.Add("BEEJ LOG LOCATION DIAGNOSTIC")
+          $diagnosticLines.Add("Search root: $diagnosticSearchRoot")
+          $diagnosticLines.Add("Search time: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
+          $diagnosticLines.Add("")
+
+          if (Test-Path $diagnosticSearchRoot) {
+            $diagnosticMatches = @(
+              Get-ChildItem -Path $diagnosticSearchRoot -File -Recurse -ErrorAction SilentlyContinue |
+                Where-Object {
+                  $name = $_.Name
+                  ($diagnosticPatterns | Where-Object { $name -like $_ }).Count -gt 0
+                } |
+                Sort-Object FullName -Unique
+            )
+
+            if ($diagnosticMatches.Count -gt 0) {
+              foreach ($match in $diagnosticMatches) {
+                $line = "{0} | LastWriteTime={1} | Size={2} bytes" -f `
+                  $match.FullName, `
+                  $match.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"), `
+                  $match.Length
+
+                Write-Host "FOUND: $line"
+                $diagnosticLines.Add($line)
+              }
+            }
+            else {
+              $message = "No appService/appGateway/appSearch log files found anywhere under $diagnosticSearchRoot"
+              Write-Warning $message
+              $diagnosticLines.Add($message)
+            }
+          }
+          else {
+            $message = "Diagnostic search root not found: $diagnosticSearchRoot"
+            Write-Warning $message
+            $diagnosticLines.Add($message)
+          }
+
+          $diagnosticLines | Set-Content -Path $diagnosticFile -Encoding UTF8
+          Write-Host "Diagnostic result saved to: $diagnosticFile"
+
           $applications = @(
             @{
               Name = "CMTC"
