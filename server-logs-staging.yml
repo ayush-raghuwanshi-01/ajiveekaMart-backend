@@ -54,6 +54,11 @@ stages:
               Name = "CMTC"
               TomcatHome = "E:\Applications\Web\tomcat8087"
               Java = "JDK17"
+              AdditionalLogPatterns = @(
+                "appService*.log",
+                "appGateway*.log",
+                "appSearch*.log"
+              )
             },
             @{
               Name = "AajiveekaMart_ASHA"
@@ -88,16 +93,38 @@ stages:
               continue
             }
 
-            $recentLogs = Get-ChildItem $tomcatLogs -File -Recurse -ErrorAction SilentlyContinue |
-              Where-Object {
-                $_.LastWriteTime -ge $since -and (
-                  $_.Extension -in @(".log", ".out", ".txt") -or
-                  $_.Name -like "catalina*" -or
-                  $_.Name -like "localhost*" -or
-                  $_.Name -like "manager*" -or
-                  $_.Name -like "host-manager*"
-                )
+            $recentLogs = @(
+              Get-ChildItem $tomcatLogs -File -Recurse -ErrorAction SilentlyContinue |
+                Where-Object {
+                  $_.LastWriteTime -ge $since -and (
+                    $_.Extension -in @(".log", ".out", ".txt") -or
+                    $_.Name -like "catalina*" -or
+                    $_.Name -like "localhost*" -or
+                    $_.Name -like "manager*" -or
+                    $_.Name -like "host-manager*"
+                  )
+                }
+            )
+
+            # Some Spring Boot applications use relative Logback paths such as:
+            # ./logs/appService, ./logs/appGateway and ./logs/appSearch.
+            # These folders may be outside Tomcat's standard \logs directory.
+            # Search the complete Tomcat home for these application-specific logs.
+            if ($app.ContainsKey("AdditionalLogPatterns")) {
+              foreach ($logPattern in $app.AdditionalLogPatterns) {
+                Write-Host "Searching additional application logs: $logPattern under $tomcatHome"
+
+                $additionalLogs = Get-ChildItem $tomcatHome -File -Recurse -Filter $logPattern -ErrorAction SilentlyContinue |
+                  Where-Object { $_.LastWriteTime -ge $since }
+
+                if ($additionalLogs) {
+                  $recentLogs += $additionalLogs
+                }
               }
+            }
+
+            # Remove duplicate files in case an application log is already under Tomcat \logs.
+            $recentLogs = @($recentLogs | Sort-Object FullName -Unique)
 
             if (!$recentLogs) {
               Write-Warning "No logs modified in the last 24 hours for $appName"
@@ -107,7 +134,16 @@ stages:
             }
 
             foreach ($logFile in $recentLogs) {
-              $relativePath = $logFile.FullName.Substring($tomcatLogs.Length).TrimStart('\')
+              # Preserve normal Tomcat log paths. Application logs found elsewhere
+              # under TomcatHome are placed below ApplicationLogs in the artifact.
+              if ($logFile.FullName.StartsWith($tomcatLogs, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $relativePath = $logFile.FullName.Substring($tomcatLogs.Length).TrimStart('\')
+              }
+              else {
+                $relativeFromTomcat = $logFile.FullName.Substring($tomcatHome.Length).TrimStart('\')
+                $relativePath = Join-Path "ApplicationLogs" $relativeFromTomcat
+              }
+
               $targetFile = Join-Path $destination $relativePath
               $targetDirectory = Split-Path $targetFile -Parent
 
