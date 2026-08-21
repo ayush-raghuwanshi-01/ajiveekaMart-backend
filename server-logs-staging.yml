@@ -90,10 +90,10 @@ stages:
 
             $recentLogs = Get-ChildItem $tomcatLogs -File -Recurse -ErrorAction SilentlyContinue |
               Where-Object {
-                $_.LastWriteTime -ge $since -and (
+                $_.LastWriteTime -ge $since -and
+                $_.Name -notlike "localhost*" -and (
                   $_.Extension -in @(".log", ".out", ".txt") -or
                   $_.Name -like "catalina*" -or
-                  $_.Name -like "localhost*" -or
                   $_.Name -like "manager*" -or
                   $_.Name -like "host-manager*"
                 )
