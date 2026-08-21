@@ -49,78 +49,11 @@ stages:
 
           New-Item -ItemType Directory -Path $artifactLogsRoot -Force | Out-Null
 
-          # TEMP DIAGNOSTIC: Find the actual Beej application log locations.
-          # RDP is not required; results are printed in the pipeline log and
-          # also saved inside the generated ZIP under _diagnostics.
-          $diagnosticSearchRoot = "E:\Applications"
-          $diagnosticPatterns = @(
-            "appService*.log",
-            "appGateway*.log",
-            "appSearch*.log"
-          )
-          $diagnosticDirectory = Join-Path $serverLogsRoot "_diagnostics"
-          $diagnosticFile = Join-Path $diagnosticDirectory "beej-log-locations.txt"
-
-          New-Item -ItemType Directory -Path $diagnosticDirectory -Force | Out-Null
-
-          Write-Host "=================================================="
-          Write-Host "BEEJ LOG LOCATION DIAGNOSTIC"
-          Write-Host "Searching under: $diagnosticSearchRoot"
-          Write-Host "Patterns: $($diagnosticPatterns -join ', ')"
-          Write-Host "=================================================="
-
-          $diagnosticLines = New-Object System.Collections.Generic.List[string]
-          $diagnosticLines.Add("BEEJ LOG LOCATION DIAGNOSTIC")
-          $diagnosticLines.Add("Search root: $diagnosticSearchRoot")
-          $diagnosticLines.Add("Search time: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
-          $diagnosticLines.Add("")
-
-          if (Test-Path $diagnosticSearchRoot) {
-            $diagnosticMatches = @(
-              Get-ChildItem -Path $diagnosticSearchRoot -File -Recurse -ErrorAction SilentlyContinue |
-                Where-Object {
-                  $name = $_.Name
-                  ($diagnosticPatterns | Where-Object { $name -like $_ }).Count -gt 0
-                } |
-                Sort-Object FullName -Unique
-            )
-
-            if ($diagnosticMatches.Count -gt 0) {
-              foreach ($match in $diagnosticMatches) {
-                $line = "{0} | LastWriteTime={1} | Size={2} bytes" -f `
-                  $match.FullName, `
-                  $match.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"), `
-                  $match.Length
-
-                Write-Host "FOUND: $line"
-                $diagnosticLines.Add($line)
-              }
-            }
-            else {
-              $message = "No appService/appGateway/appSearch log files found anywhere under $diagnosticSearchRoot"
-              Write-Warning $message
-              $diagnosticLines.Add($message)
-            }
-          }
-          else {
-            $message = "Diagnostic search root not found: $diagnosticSearchRoot"
-            Write-Warning $message
-            $diagnosticLines.Add($message)
-          }
-
-          $diagnosticLines | Set-Content -Path $diagnosticFile -Encoding UTF8
-          Write-Host "Diagnostic result saved to: $diagnosticFile"
-
           $applications = @(
             @{
               Name = "CMTC"
               TomcatHome = "E:\Applications\Web\tomcat8087"
               Java = "JDK17"
-              AdditionalLogPatterns = @(
-                "appService*.log",
-                "appGateway*.log",
-                "appSearch*.log"
-              )
             },
             @{
               Name = "AajiveekaMart_ASHA"
@@ -155,38 +88,16 @@ stages:
               continue
             }
 
-            $recentLogs = @(
-              Get-ChildItem $tomcatLogs -File -Recurse -ErrorAction SilentlyContinue |
-                Where-Object {
-                  $_.LastWriteTime -ge $since -and (
-                    $_.Extension -in @(".log", ".out", ".txt") -or
-                    $_.Name -like "catalina*" -or
-                    $_.Name -like "localhost*" -or
-                    $_.Name -like "manager*" -or
-                    $_.Name -like "host-manager*"
-                  )
-                }
-            )
-
-            # Some Spring Boot applications use relative Logback paths such as:
-            # ./logs/appService, ./logs/appGateway and ./logs/appSearch.
-            # These folders may be outside Tomcat's standard \logs directory.
-            # Search the complete Tomcat home for these application-specific logs.
-            if ($app.ContainsKey("AdditionalLogPatterns")) {
-              foreach ($logPattern in $app.AdditionalLogPatterns) {
-                Write-Host "Searching additional application logs: $logPattern under $tomcatHome"
-
-                $additionalLogs = Get-ChildItem $tomcatHome -File -Recurse -Filter $logPattern -ErrorAction SilentlyContinue |
-                  Where-Object { $_.LastWriteTime -ge $since }
-
-                if ($additionalLogs) {
-                  $recentLogs += $additionalLogs
-                }
+            $recentLogs = Get-ChildItem $tomcatLogs -File -Recurse -ErrorAction SilentlyContinue |
+              Where-Object {
+                $_.LastWriteTime -ge $since -and (
+                  $_.Extension -in @(".log", ".out", ".txt") -or
+                  $_.Name -like "catalina*" -or
+                  $_.Name -like "localhost*" -or
+                  $_.Name -like "manager*" -or
+                  $_.Name -like "host-manager*"
+                )
               }
-            }
-
-            # Remove duplicate files in case an application log is already under Tomcat \logs.
-            $recentLogs = @($recentLogs | Sort-Object FullName -Unique)
 
             if (!$recentLogs) {
               Write-Warning "No logs modified in the last 24 hours for $appName"
@@ -196,16 +107,7 @@ stages:
             }
 
             foreach ($logFile in $recentLogs) {
-              # Preserve normal Tomcat log paths. Application logs found elsewhere
-              # under TomcatHome are placed below ApplicationLogs in the artifact.
-              if ($logFile.FullName.StartsWith($tomcatLogs, [System.StringComparison]::OrdinalIgnoreCase)) {
-                $relativePath = $logFile.FullName.Substring($tomcatLogs.Length).TrimStart('\')
-              }
-              else {
-                $relativeFromTomcat = $logFile.FullName.Substring($tomcatHome.Length).TrimStart('\')
-                $relativePath = Join-Path "ApplicationLogs" $relativeFromTomcat
-              }
-
+              $relativePath = $logFile.FullName.Substring($tomcatLogs.Length).TrimStart('\')
               $targetFile = Join-Path $destination $relativePath
               $targetDirectory = Split-Path $targetFile -Parent
 
@@ -277,6 +179,60 @@ stages:
               else {
                 Write-Host "No entries inside requested 24-hour window: $($logFile.FullName)"
               }
+            }
+          }
+
+          # --------------------------------------------------
+          # BEEJ application logs
+          # appGateway / appService / appSearch share tomcat8087.
+          # Copy their application-specific Logback folders separately
+          # so they appear cleanly under BEEJ in the ZIP artifact.
+          # --------------------------------------------------
+          $beejTomcatLogs = "E:\Applications\Web\tomcat8087\logs"
+          $beejDestination = Join-Path $serverLogsRoot "BEEJ"
+
+          $beejApplications = @(
+            "appGateway",
+            "appService",
+            "appSearch"
+          )
+
+          New-Item -ItemType Directory -Path $beejDestination -Force | Out-Null
+
+          foreach ($beejApp in $beejApplications) {
+            $sourceFolder = Join-Path $beejTomcatLogs $beejApp
+            $destinationFolder = Join-Path $beejDestination $beejApp
+
+            Write-Host "--------------------------------------------------"
+            Write-Host "BEEJ application logs: $beejApp"
+            Write-Host "Source: $sourceFolder"
+            Write-Host "Destination: $destinationFolder"
+
+            New-Item -ItemType Directory -Path $destinationFolder -Force | Out-Null
+
+            if (!(Test-Path $sourceFolder)) {
+              Write-Warning "BEEJ log folder not found: $sourceFolder"
+              "BEEJ log folder not found: $sourceFolder" |
+                Out-File (Join-Path $destinationFolder "LOG_PATH_NOT_FOUND.txt")
+              continue
+            }
+
+            # Copy all Logback .log files from the application folder.
+            # This includes active files such as appService.log / appService.json.log
+            # and rolled files such as appService.2026-08-20.log.
+            $beejLogs = Get-ChildItem $sourceFolder -File -Filter "*.log" -ErrorAction SilentlyContinue
+
+            if (!$beejLogs) {
+              Write-Warning "No .log files found for BEEJ application: $beejApp"
+              "No .log files found." |
+                Out-File (Join-Path $destinationFolder "NO_LOG_FILES.txt")
+              continue
+            }
+
+            foreach ($logFile in $beejLogs) {
+              $targetFile = Join-Path $destinationFolder $logFile.Name
+              Copy-Item $logFile.FullName $targetFile -Force
+              Write-Host "Collected BEEJ log: $($logFile.FullName)"
             }
           }
 
