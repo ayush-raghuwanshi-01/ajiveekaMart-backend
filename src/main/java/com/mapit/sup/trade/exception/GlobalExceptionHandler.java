@@ -1,6 +1,5 @@
 package com.mapit.sup.trade.exception;
 
-import com.mapit.sup.exception.DataNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -12,6 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import com.mapit.sup.exception.DataNotFoundException;
 import com.mapit.sup.trade.dto.ApiResponse;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -69,6 +69,13 @@ public class GlobalExceptionHandler {
         logger.warn("Bad request: {}", ex.getMessage());
         // return generic safe message
         return badRequest("Invalid request parameters");
+    }
+
+    // RetryPaymentException messages are application-controlled and safe to show.
+    @ExceptionHandler(RetryPaymentException.class)
+    public ResponseEntity<ApiResponse<Object>> handleRetryPaymentException(RetryPaymentException ex) {
+        logger.warn("Retry payment request rejected: {}", ex.getMessage());
+        return badRequest(ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -138,3 +145,8 @@ public class GlobalExceptionHandler {
         throw ex;
     }
 }
+
+
+
+
+
