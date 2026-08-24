@@ -458,6 +458,11 @@ public class DepartmentFeatureServiceImpl implements DepartmentFeatureService {
 			    if (df8 != null) {
 			    	DepartmentFeatureList.add(df8);
 			    }
+			    DepartmentFeature df9 = DepartmentFeatureRepository
+			    		.findByActionUrl("#retryFailedPayments");
+			    if (df9 != null) {
+			    	DepartmentFeatureList.add(df9);
+			    }
 			}
 			
 			

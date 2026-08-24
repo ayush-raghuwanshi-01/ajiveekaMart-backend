@@ -52,6 +52,20 @@ public class SanctionOrderMemberDetail {
     private Integer paymentMode;
     private Long schemeId;
     private Integer soType;
+    @Column(name = "original_detail_id")
+    private Long originalDetailId;
+
+    @Column(name = "original_portal_reference_no", length = 50)
+    private String originalPortalReferenceNo;
+
+    @Column(name = "retry_count", nullable = false)
+    private Integer retryCount;
+
+    @Column(name = "retry_status", length = 30)
+    private String retryStatus;
+
+    @Column(name = "retried_in_so_number")
+    private Long retriedInSoNumber;
     private Integer frequencyValue;
     private Integer paymentYear;
     private String unipayReferenceNo;
@@ -78,6 +92,9 @@ public class SanctionOrderMemberDetail {
         }
         if (isActive == null) {
             isActive = Boolean.TRUE;
+        }
+        if (retryCount == null) {
+            retryCount = 0;
         }
     }
 
@@ -358,6 +375,46 @@ public class SanctionOrderMemberDetail {
         this.soType = soType;
     }
 
+    public Long getOriginalDetailId() {
+        return originalDetailId;
+    }
+
+    public void setOriginalDetailId(Long originalDetailId) {
+        this.originalDetailId = originalDetailId;
+    }
+
+    public String getOriginalPortalReferenceNo() {
+        return originalPortalReferenceNo;
+    }
+
+    public void setOriginalPortalReferenceNo(String originalPortalReferenceNo) {
+        this.originalPortalReferenceNo = originalPortalReferenceNo;
+    }
+
+    public Integer getRetryCount() {
+        return retryCount;
+    }
+
+    public void setRetryCount(Integer retryCount) {
+        this.retryCount = retryCount;
+    }
+
+    public String getRetryStatus() {
+        return retryStatus;
+    }
+
+    public void setRetryStatus(String retryStatus) {
+        this.retryStatus = retryStatus;
+    }
+
+    public Long getRetriedInSoNumber() {
+        return retriedInSoNumber;
+    }
+
+    public void setRetriedInSoNumber(Long retriedInSoNumber) {
+        this.retriedInSoNumber = retriedInSoNumber;
+    }
+
     public Integer getFrequencyValue() {
         return frequencyValue;
     }
@@ -478,3 +535,6 @@ public class SanctionOrderMemberDetail {
         this.validationMessage = validationMessage;
     }
 }
+
+
+

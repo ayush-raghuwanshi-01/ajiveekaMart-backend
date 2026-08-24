@@ -20,6 +20,11 @@ public class SanctionOrderMaster {
     private Long schemeId;
     private Integer paymentMode;
     private Integer soType;
+    @Column(name = "original_sanction_order_number")
+    private Long originalSanctionOrderNumber;
+
+    @Column(name = "retry_sequence", nullable = false)
+    private Integer retrySequence;
     private Integer frequencyValue;
     private Integer paymentYear;
     private String categoryId;
@@ -79,6 +84,9 @@ public class SanctionOrderMaster {
         if (isActive == null) {
             isActive = Boolean.TRUE;
         }
+        if (retrySequence == null) {
+            retrySequence = 0;
+        }
     }
 
     @PreUpdate
@@ -132,6 +140,22 @@ public class SanctionOrderMaster {
 
     public void setSoType(Integer soType) {
         this.soType = soType;
+    }
+
+    public Long getOriginalSanctionOrderNumber() {
+        return originalSanctionOrderNumber;
+    }
+
+    public void setOriginalSanctionOrderNumber(Long originalSanctionOrderNumber) {
+        this.originalSanctionOrderNumber = originalSanctionOrderNumber;
+    }
+
+    public Integer getRetrySequence() {
+        return retrySequence;
+    }
+
+    public void setRetrySequence(Integer retrySequence) {
+        this.retrySequence = retrySequence;
     }
 
     public Integer getFrequencyValue() {
@@ -399,3 +423,6 @@ public class SanctionOrderMaster {
 	}
     
 }
+
+
+

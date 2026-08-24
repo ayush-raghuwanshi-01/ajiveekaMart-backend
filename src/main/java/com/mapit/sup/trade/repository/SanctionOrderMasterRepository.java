@@ -20,4 +20,11 @@ public interface SanctionOrderMasterRepository
             """, nativeQuery = true)
     Optional<SanctionOrderMaster> findBySanctionOrderNumberForUpdate(
             @Param("sanctionOrderNumber") Long sanctionOrderNumber);
+
+    long countByOriginalSanctionOrderNumber(Long originalSanctionOrderNumber);
 }
+
+
+
+
+

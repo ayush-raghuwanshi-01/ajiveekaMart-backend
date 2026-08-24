@@ -10,13 +10,20 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mapit.sup.service.UnipayDisbursementService;
+import com.mapit.sup.trade.dto.CreateRetrySanctionOrderRequest;
+import com.mapit.sup.trade.dto.CreateRetrySanctionOrderResponse;
+import com.mapit.sup.trade.dto.FailedRetryPaymentDto;
 import com.mapit.sup.trade.dto.PushSanctionOrderResponse;
 import com.mapit.sup.trade.dto.SanctionOrderDetailsDto;
 import com.mapit.sup.trade.dto.UnipayBeneficiaryResponseDto;
 import com.mapit.sup.trade.dto.UnipaySsoRedirectResponse;
 import com.mapit.sup.trade.dto.UnipaySyncStatusResponse;
 import com.mapit.sup.trade.entity.SanctionOrderMemberDetail;
+import com.mapit.sup.trade.service.RetryFailedPaymentService;
 import com.mapit.sup.trade.service.SanctionOrderSerivce;
+
+import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/sanctionOrder")
@@ -24,12 +31,15 @@ public class SanctionOrderController {
 
     private final SanctionOrderSerivce sanctionOrderSerivce;
     private final UnipayDisbursementService unipayDisbursementService;
-
+    private final RetryFailedPaymentService retryFailedPaymentService;
+    
     public SanctionOrderController(SanctionOrderSerivce sanctionOrderSerivce,
-                                   UnipayDisbursementService unipayDisbursementService) {
-        this.sanctionOrderSerivce = sanctionOrderSerivce;
-        this.unipayDisbursementService = unipayDisbursementService;
-    }
+            UnipayDisbursementService unipayDisbursementService,
+            RetryFailedPaymentService retryFailedPaymentService) {
+this.sanctionOrderSerivce = sanctionOrderSerivce;
+this.unipayDisbursementService = unipayDisbursementService;
+this.retryFailedPaymentService = retryFailedPaymentService;
+}
 
     @GetMapping("/getSanctionOrders")
     public ResponseEntity<List<SanctionOrderDetailsDto>> getSanctionOrders() {
@@ -73,4 +83,21 @@ public class SanctionOrderController {
         return ResponseEntity.ok(
                 unipayDisbursementService.getUnipayBeneficiaryResponse(sanctionOrderNumber, null));
     }
+    
+    @GetMapping("/failedPayments/eligible")
+    public ResponseEntity<List<FailedRetryPaymentDto>> getEligibleFailedPayments() {
+        return ResponseEntity.ok(retryFailedPaymentService.getEligibleFailedPayments());
+    }
+
+    @PostMapping("/failedPayments/retry")
+    public ResponseEntity<CreateRetrySanctionOrderResponse>
+            createRetrySanctionOrder(
+                    @Valid
+                    @org.springframework.web.bind.annotation.RequestBody
+                    CreateRetrySanctionOrderRequest request) {
+
+        return ResponseEntity.ok(
+                retryFailedPaymentService.createRetrySanctionOrder(request));
+    }
+
 }
