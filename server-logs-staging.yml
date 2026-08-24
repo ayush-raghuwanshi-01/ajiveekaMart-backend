@@ -90,8 +90,10 @@ stages:
 
             $recentLogs = Get-ChildItem $tomcatLogs -File -Recurse -ErrorAction SilentlyContinue |
               Where-Object {
-                $_.LastWriteTime -ge $since -and
-                $_.Name -notlike "localhost*" -and (
+                $isBeejSubfolder = ($appName -eq "CMTC" -and $_.FullName -match '\\logs\\(appGateway|appService|appSearch)\\')
+                !$isBeejSubfolder -and
+                $_.Name -notlike "localhost*" -and
+                $_.LastWriteTime -ge $since -and (
                   $_.Extension -in @(".log", ".out", ".txt") -or
                   $_.Name -like "catalina*" -or
                   $_.Name -like "manager*" -or
@@ -182,57 +184,60 @@ stages:
             }
           }
 
+
           # --------------------------------------------------
-          # BEEJ application logs
-          # appGateway / appService / appSearch share tomcat8087.
-          # Copy their application-specific Logback folders separately
-          # so they appear cleanly under BEEJ in the ZIP artifact.
+          # BEEJ application logs (Tomcat 8087 nested folders)
+          # Collect active + rolled logs modified in last 24 hours
           # --------------------------------------------------
           $beejTomcatLogs = "E:\Applications\Web\tomcat8087\logs"
           $beejDestination = Join-Path $serverLogsRoot "BEEJ"
-
-          $beejApplications = @(
-            "appGateway",
-            "appService",
-            "appSearch"
-          )
-
           New-Item -ItemType Directory -Path $beejDestination -Force | Out-Null
 
-          foreach ($beejApp in $beejApplications) {
-            $sourceFolder = Join-Path $beejTomcatLogs $beejApp
-            $destinationFolder = Join-Path $beejDestination $beejApp
+          $beejApps = @("appGateway", "appService", "appSearch")
+
+          foreach ($beejApp in $beejApps) {
+            $sourceDir = Join-Path $beejTomcatLogs $beejApp
+            $destDir = Join-Path $beejDestination $beejApp
+            New-Item -ItemType Directory -Path $destDir -Force | Out-Null
 
             Write-Host "--------------------------------------------------"
-            Write-Host "BEEJ application logs: $beejApp"
-            Write-Host "Source: $sourceFolder"
-            Write-Host "Destination: $destinationFolder"
+            Write-Host "BEEJ Application: $beejApp"
+            Write-Host "Logs source: $sourceDir"
 
-            New-Item -ItemType Directory -Path $destinationFolder -Force | Out-Null
-
-            if (!(Test-Path $sourceFolder)) {
-              Write-Warning "BEEJ log folder not found: $sourceFolder"
-              "BEEJ log folder not found: $sourceFolder" |
-                Out-File (Join-Path $destinationFolder "LOG_PATH_NOT_FOUND.txt")
+            if (!(Test-Path $sourceDir)) {
+              Write-Warning "BEEJ log folder not found: $sourceDir"
+              "BEEJ log folder not found: $sourceDir" |
+                Out-File (Join-Path $destDir "LOG_PATH_NOT_FOUND.txt")
               continue
             }
 
-            # Copy all Logback .log files from the application folder.
-            # This includes active files such as appService.log / appService.json.log
-            # and rolled files such as appService.2026-08-20.log.
-            $beejLogs = Get-ChildItem $sourceFolder -File -Filter "*.log" -ErrorAction SilentlyContinue
+            $beejLogs = Get-ChildItem $sourceDir -File -ErrorAction SilentlyContinue |
+              Where-Object {
+                $_.Name -notlike "localhost*" -and
+                $_.LastWriteTime -ge $since -and
+                $_.Extension -eq ".log"
+              } | Sort-Object LastWriteTime
 
             if (!$beejLogs) {
-              Write-Warning "No .log files found for BEEJ application: $beejApp"
-              "No .log files found." |
-                Out-File (Join-Path $destinationFolder "NO_LOG_FILES.txt")
+              Write-Warning "No BEEJ logs modified in last 24 hours for $beejApp"
+              "No logs modified in the last 24 hours. Latest files on server:" |
+                Out-File (Join-Path $destDir "NO_RECENT_LOGS.txt")
+
+              Get-ChildItem $sourceDir -File -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending |
+                Select-Object -First 10 FullName, LastWriteTime, Length |
+                Format-Table -AutoSize | Out-String |
+                Add-Content (Join-Path $destDir "NO_RECENT_LOGS.txt")
               continue
             }
 
             foreach ($logFile in $beejLogs) {
-              $targetFile = Join-Path $destinationFolder $logFile.Name
+              $targetFile = Join-Path $destDir $logFile.Name
+              Write-Host "Collecting BEEJ log: $($logFile.FullName) | LastWriteTime=$($logFile.LastWriteTime)"
+
+              # For BEEJ application logs, copy the complete file.
+              # This avoids dropping JSON logs or startup lines whose timestamp format differs.
               Copy-Item $logFile.FullName $targetFile -Force
-              Write-Host "Collected BEEJ log: $($logFile.FullName)"
             }
           }
 
