@@ -56,6 +56,7 @@ import com.mapit.sup.repository.ShgRegistrationDetailsRepository;
 import com.mapit.sup.repository.UserRepository;
 import com.mapit.sup.service.CommonService;
 import com.mapit.sup.service.DepartmentService;
+import com.mapit.sup.service.MobileSharingValidationService;
 import com.mapit.sup.service.SHGService;
 import com.mapit.sup.service.SubDepartmentService;
 import com.mapit.sup.service.UniformOrderService;
@@ -118,6 +119,9 @@ public class RegistrationController {
 	
 	@Autowired
 	private RoleRepository roleRepository;
+
+	@Autowired
+	private MobileSharingValidationService mobileSharingValidationService;
 	
 	@Value("${applicationDeploymentServerName}")
 	private String applicationDeploymentServerName;
@@ -1311,20 +1315,39 @@ public ResponseEntity<Map<String, Object>> generateOtpForLogin(
 	        return shgBean;
 	    }
 
+	    // Same SHG re-register: skip rule check if mobile already belongs to this SHG user
 	    List<Users> existingMobileUsers = userRepository
-	            .findListByMobileAndRole(newMobileNumber, "ROLE_SHG");
+	            .findListByMobileAndRole(newMobileNumber, Constants.ROLE_SHG);
+	    boolean sameShgMobile = existingMobileUsers != null && !existingMobileUsers.isEmpty()
+	            && existingMobileUsers.stream()
+	                    .anyMatch(u -> ("SHG" + shgCode).equalsIgnoreCase(u.getUsername()));
 
-	    if (existingMobileUsers != null && !existingMobileUsers.isEmpty()) {
-	        boolean sameShgMobile = existingMobileUsers.stream()
-	                .anyMatch(u -> ("SHG" + shgCode).equalsIgnoreCase(u.getUsername()));
-	        if (!sameShgMobile) {
-	            logger.warn("Mobile number {} already registered with ROLE_SHG", newMobileNumber);
+	    if (!sameShgMobile) {
+	        String mobileError = mobileSharingValidationService.validateMobileForRole(
+	                newMobileNumber.trim(), Constants.ROLE_SHG);
+	        if (mobileError != null) {
+	            logger.warn("SHG fetch blocked for mobile {}: {}", newMobileNumber, mobileError);
 	            ShgBean shgBean = new ShgBean();
 	            shgBean.setIsData("NA");
-	            shgBean.setErrorMessage("This mobile number is already registered as SHG");
+	            shgBean.setErrorMessage(mobileError);
 	            return shgBean;
 	        }
-        }
+	    }
+
+	    // Old check — SHG role only in users table (replaced by validateMobileForRole above)
+	    // List<Users> existingMobileUsers = userRepository
+	    //         .findListByMobileAndRole(newMobileNumber, "ROLE_SHG");
+	    // if (existingMobileUsers != null && !existingMobileUsers.isEmpty()) {
+	    //     boolean sameShgMobile = existingMobileUsers.stream()
+	    //             .anyMatch(u -> ("SHG" + shgCode).equalsIgnoreCase(u.getUsername()));
+	    //     if (!sameShgMobile) {
+	    //         logger.warn("Mobile number {} already registered with ROLE_SHG", newMobileNumber);
+	    //         ShgBean shgBean = new ShgBean();
+	    //         shgBean.setIsData("NA");
+	    //         shgBean.setErrorMessage("This mobile number is already registered as SHG");
+	    //         return shgBean;
+	    //     }
+	    // }
 
 	    ShgBean shgBean = new ShgBean();
 	    try {
