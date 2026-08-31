@@ -276,8 +276,6 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
                 .findFirst()
                 .orElse("UNKNOWN");
 
-        int successCount = 0;
-        int failedCount = 0;
         LocalDateTime now = LocalDateTime.now();
 
         for (UnipayBeneficiaryResponseDto dto : beneficiaryList) {
@@ -303,14 +301,21 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
             applyBeneficiarySync(detail, dto, actor, now);
             detailRepository.save(detail);
 
-            if (Integer.valueOf(120).equals(dto.getPaymentStatusId())) successCount++;
-            else if (Integer.valueOf(110).equals(dto.getPaymentStatusId())) failedCount++;
         }
+
+        int successCount = (int) localDetails.stream()
+                .filter(detail -> Integer.valueOf(120).equals(detail.getPaymentStatusId()))
+                .count();
+        int failedCount = (int) localDetails.stream()
+                .filter(detail -> Integer.valueOf(110).equals(detail.getPaymentStatusId()))
+                .count();
+        String aggregatePaymentStatus = resolveAggregatePaymentStatus(
+                localDetails.size(), successCount, failedCount);
 
         String combinedJson = buildCombinedSyncResponseJson(statusList, beneficiaryList);
         master.setUnipayMessage(sanctionStatus);
         master.setUnipayStatus(sanctionStatus);
-        master.setPaymentStatus(sanctionStatus);
+        master.setPaymentStatus(aggregatePaymentStatus);
         master.setResponseJson(combinedJson);
         master.setUnipayStatusJson(objectToJson(statusList));
         master.setUnipayResponseJson(objectToJson(beneficiaryList));
@@ -329,7 +334,7 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
         result.setFailedCount(failedCount);
         result.setRawStatusResponse(objectToJson(statusList));
         result.setRawBeneficiaryResponse(objectToJson(beneficiaryList));
-        result.setMessage("UniPay status synced successfully");
+        result.setMessage("UniPay status synced successfully. Payment status: " + aggregatePaymentStatus);
         return result;
     }
 
@@ -428,19 +433,60 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
         }
     }
 
-    private void applyBeneficiarySync(SanctionOrderMemberDetail detail,
-                                      UnipayBeneficiaryResponseDto dto,
-                                      String syncedBy,
-                                      LocalDateTime now) {
+    private void applyBeneficiarySync(
+            SanctionOrderMemberDetail detail,
+            UnipayBeneficiaryResponseDto dto,
+            String syncedBy,
+            LocalDateTime now) {
+
+        Integer paymentStatusId = dto.getPaymentStatusId();
+
+        /*
+         * 110 = FAILED
+         * 120 = SUCCESS
+         */
+        boolean paymentFailed;
+
+        if (Integer.valueOf(110).equals(paymentStatusId)) {
+            paymentFailed = true;
+        } else if (Integer.valueOf(120).equals(paymentStatusId)) {
+            paymentFailed = false;
+        } else {
+            paymentFailed =
+                    Integer.valueOf(1).equals(dto.getIsPaymentFailed());
+        }
+
+        String failureReason = dto.getFailureReason();
+
+        if (paymentFailed && isBlank(failureReason)) {
+            failureReason = Integer.valueOf(110).equals(paymentStatusId)
+                    ? "Payment failed at UniPay"
+                    : "Payment failed at UniPay";
+        }
+
+        if (!paymentFailed) {
+            failureReason = null;
+        }
+
         detail.setUnipayReferenceNo(dto.getUniPayReferenceNo());
         detail.setBankTransactionNo(dto.getBankTransactionNo());
-        detail.setPaymentStatusId(dto.getPaymentStatusId());
-        detail.setIsPaymentFailed(Integer.valueOf(1).equals(dto.getIsPaymentFailed()));
-        detail.setFailureReason(dto.getFailureReason());
+        detail.setPaymentStatusId(paymentStatusId);
+        detail.setIsPaymentFailed(paymentFailed);
+        detail.setFailureReason(failureReason);
         detail.setResponseDate(dto.getResponseDate());
         detail.setLastSyncAt(now);
         detail.setModifiedBy(defaultString(syncedBy, "SYSTEM"));
         detail.setModifiedAt(now);
+
+        if (detail.getOriginalDetailId() != null) {
+
+            if (Integer.valueOf(120).equals(paymentStatusId)) {
+                detail.setRetryStatus("RETRY_SUCCESS");
+
+            } else if (Integer.valueOf(110).equals(paymentStatusId)) {
+                detail.setRetryStatus("FINAL_FAILED");
+            }
+        }
     }
 
     private PushSanctionOrderResponse buildPushFailure(
@@ -497,6 +543,8 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
         for (SanctionOrderMemberDetail detail : details) {
             validateDetailBeforePush(detail);
             Integer paymentMode = resolvePaymentMode(master, detail);
+            Integer soType = resolveSoType(master, detail);
+            Integer frequencyValue = resolveFrequencyValue(master, detail);
             Long demographyId = resolveDemographyId(detail.getPsmId());
 
             xml.append("<ROWS ")
@@ -525,8 +573,8 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
             }
 
             xml.append("Demography_ID=\"").append(demographyId).append("\" ")
-                    .append("SOType=\"").append(DEFAULT_SO_TYPE).append("\" ")
-                    .append("FrequencyValue=\"").append(DEFAULT_FREQUENCY_VALUE).append("\" ")
+                    .append("SOType=\"").append(soType).append("\" ")
+                    .append("FrequencyValue=\"").append(frequencyValue).append("\" ")
                     .append("Year=\"").append(year).append("\" ");
 
             if (!isBlank(detail.getBeneficiaryId())) {
@@ -547,10 +595,13 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
             SanctionOrderMaster master, List<SanctionOrderMemberDetail> details) {
         Long schemeId = resolveConfiguredSchemeId();
         Integer year = LocalDate.now().getYear();
+        Integer masterSoType = master.getSoType() == null ? DEFAULT_SO_TYPE : master.getSoType();
+        Integer masterFrequency = master.getFrequencyValue() == null
+                ? DEFAULT_FREQUENCY_VALUE : master.getFrequencyValue();
         master.setSchemeId(schemeId);
         master.setPaymentMode(DEFAULT_PAYMENT_MODE);
-        master.setSoType(DEFAULT_SO_TYPE);
-        master.setFrequencyValue(DEFAULT_FREQUENCY_VALUE);
+        master.setSoType(masterSoType);
+        master.setFrequencyValue(masterFrequency);
         master.setPaymentYear(year);
         master.setCategoryId(defaultString(master.getCategoryId(), DEFAULT_CATEGORY_ID));
         master.setSubCategoryId(defaultString(master.getSubCategoryId(), DEFAULT_SUB_CATEGORY_ID));
@@ -559,8 +610,9 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
         for (SanctionOrderMemberDetail detail : details) {
             detail.setSchemeId(schemeId);
             detail.setPaymentMode(DEFAULT_PAYMENT_MODE);
-            detail.setSoType(DEFAULT_SO_TYPE);
-            detail.setFrequencyValue(DEFAULT_FREQUENCY_VALUE);
+            detail.setSoType(detail.getSoType() == null ? masterSoType : detail.getSoType());
+            detail.setFrequencyValue(detail.getFrequencyValue() == null
+                    ? masterFrequency : detail.getFrequencyValue());
             detail.setPaymentYear(year);
             detail.setPsmId(resolveDemographyId(detail.getPsmId()));
         }
@@ -639,6 +691,36 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
     private Integer resolvePaymentMode(
             SanctionOrderMaster master, SanctionOrderMemberDetail detail) {
         return DEFAULT_PAYMENT_MODE;
+    }
+
+    private Integer resolveSoType(
+            SanctionOrderMaster master, SanctionOrderMemberDetail detail) {
+        if (detail.getSoType() != null && detail.getSoType() > 0) {
+            return detail.getSoType();
+        }
+        if (master.getSoType() != null && master.getSoType() > 0) {
+            return master.getSoType();
+        }
+        return DEFAULT_SO_TYPE;
+    }
+
+    private Integer resolveFrequencyValue(
+            SanctionOrderMaster master, SanctionOrderMemberDetail detail) {
+        if (detail.getFrequencyValue() != null && detail.getFrequencyValue() > 0) {
+            return detail.getFrequencyValue();
+        }
+        if (master.getFrequencyValue() != null && master.getFrequencyValue() > 0) {
+            return master.getFrequencyValue();
+        }
+        return DEFAULT_FREQUENCY_VALUE;
+    }
+
+    private String resolveAggregatePaymentStatus(int total, int success, int failed) {
+        if (total > 0 && success == total) return "SUCCESS";
+        if (total > 0 && failed == total) return "FAILED";
+        if (success > 0) return "PARTIAL_SUCCESS";
+        if (failed > 0) return "PARTIAL_FAILED";
+        return "PENDING";
     }
 
     private Long resolveDemographyId(Long psmId) {
@@ -772,3 +854,8 @@ public class UnipayDisbursementServiceImpl implements UnipayDisbursementService 
         }
     }
 }
+
+
+
+
+

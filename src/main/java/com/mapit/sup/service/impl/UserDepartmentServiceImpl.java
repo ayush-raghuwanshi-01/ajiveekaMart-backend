@@ -36,6 +36,7 @@ import com.mapit.sup.repository.UserRepository;
 import com.mapit.sup.service.CommonService;
 import com.mapit.sup.service.ConvertService;
 import com.mapit.sup.service.DemographyService;
+import com.mapit.sup.service.MobileSharingValidationService;
 import com.mapit.sup.service.NotificationService;
 import com.mapit.sup.service.OfficeService;
 import com.mapit.sup.service.UserDepartmentService;
@@ -87,6 +88,10 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 	DemographyService demographyService;
 	@Autowired
 	UserDepartmentRepository UserDepartmentRepository;
+
+	@Autowired
+	private MobileSharingValidationService mobileSharingValidationService;
+
 	private String[] statusActiveVerification = new String[] { Constants.STATUS_ACTIVE };
 
 	@Override
@@ -149,7 +154,7 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 					return "SHG Name is required";
 				}
 
-				// SHG Mobile mandatory (OTP / SMS )
+				// SHG Mobile mandatory (OTP / SMS)
 				if (userDepartmentBean.getUser().getMobileNo() == null
 						|| userDepartmentBean.getUser().getMobileNo().trim().isEmpty()) {
 					return "Mobile No. is required for SHG user";
@@ -180,18 +185,30 @@ public class UserDepartmentServiceImpl implements UserDepartmentService {
 					return "Mobile No. is required";
 				}
 
-				// *********************ruralmart user add******************************
-				userExits = userService.findByUserNameOrMobileNo(toCheckUsername, mobile);
-
-				if (userExits != null) {
-					if ("warehouse".equals(selectedType)) {
-						return "Mobile No. already exists for Warehouse user";
-					} else if ("ruralmart".equals(selectedType)) {
-						return "Mobile No. already exists for RuralMart user";
-					} else {
-						return "Mobile No. already exists";
-					}
+				String targetRole = Constants.ROLE_DEPARTMENT;
+				if ("warehouse".equals(selectedType)) {
+					targetRole = Constants.ROLE_WAREHOUSE;
+				} else if ("ruralmart".equals(selectedType)) {
+					targetRole = Constants.ROLE_RURALMART;
 				}
+
+				String mobileError = mobileSharingValidationService.validateMobileForRole(mobile.trim(), targetRole);
+				if (mobileError != null) {
+					return mobileError;
+				}
+
+				// ********************* old mobile duplicate check (replaced by rule table) ******************************
+				// userExits = userService.findByUserNameOrMobileNo(toCheckUsername, mobile);
+				//
+				// if (userExits != null) {
+				// 	if ("warehouse".equals(selectedType)) {
+				// 		return "Mobile No. already exists for Warehouse user";
+				// 	} else if ("ruralmart".equals(selectedType)) {
+				// 		return "Mobile No. already exists for RuralMart user";
+				// 	} else {
+				// 		return "Mobile No. already exists";
+				// 	}
+				// }
 				// ************************************************************************
 			}
 

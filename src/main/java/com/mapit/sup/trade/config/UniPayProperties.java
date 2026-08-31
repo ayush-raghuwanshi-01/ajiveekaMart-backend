@@ -41,21 +41,24 @@ public class UniPayProperties {
     private String schemeId;
 
     private Integer connectTimeoutMs = 15000;
-    private Integer readTimeoutMs = 30000;   
-    public String getUserKey() {
-		return userKey;
-	}
+    private Integer readTimeoutMs = 30000;
 
-	public void setUserKey(String userKey) {
-		this.userKey = userKey;
-	}
-
+    
+    
     public String getSsoAllowedUsername() {
 		return ssoAllowedUsername;
 	}
 
 	public void setSsoAllowedUsername(String ssoAllowedUsername) {
 		this.ssoAllowedUsername = ssoAllowedUsername;
+	}
+
+	public String getUserKey() {
+		return userKey;
+	}
+
+	public void setUserKey(String userKey) {
+		this.userKey = userKey;
 	}
 
 	public String getServiceKey() {

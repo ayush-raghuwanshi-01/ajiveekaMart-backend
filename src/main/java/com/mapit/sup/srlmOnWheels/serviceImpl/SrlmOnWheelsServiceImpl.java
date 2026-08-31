@@ -43,6 +43,7 @@ import com.mapit.sup.entity.Users;
 import com.mapit.sup.repository.SrlmShgMemberRepository;
 import com.mapit.sup.repository.UserRepository;
 import com.mapit.sup.service.CommonService;
+import com.mapit.sup.service.MobileSharingValidationService;
 import com.mapit.sup.service.UserService;
 import com.mapit.sup.srlmOnWheels.constants.AssignmentStatus;
 import com.mapit.sup.srlmOnWheels.dto.AssignmentActionResponseDTO;
@@ -152,6 +153,9 @@ public class SrlmOnWheelsServiceImpl implements SrlmOnWheelsService {
     @Autowired
     private ServiceRequestStatusRepository statusRepository;
 
+	@Autowired
+	private MobileSharingValidationService mobileSharingValidationService;
+
 	
 	@Transactional(rollbackFor = Exception.class)
 	@Override
@@ -178,15 +182,29 @@ public class SrlmOnWheelsServiceImpl implements SrlmOnWheelsService {
 			ServiceProviderSamagra existingSamagra = samagraRepository.findBySamagraId(samagraId);
 			ServiceProvider existingMobileProvider = serviceProviderRepository.findByMobileNo(bean.getMobileNo());
 
-			// =========================================================
-			// MOBILE VALIDATION
-			// =========================================================
-			if (existingMobileProvider != null) {
-				if (existingSamagra == null
-						|| !existingMobileProvider.getId().equals(existingSamagra.getServiceProvider().getId())) {
-					return fail(responseObject, "Mobile number already registered");
+			boolean isRejectedSameProviderReRegister = existingSamagra != null
+					&& existingSamagra.getServiceProvider() != null
+					&& Integer.valueOf(3).equals(existingSamagra.getServiceProvider().getApprovalStatusId())
+					&& existingMobileProvider != null
+					&& existingMobileProvider.getId().equals(existingSamagra.getServiceProvider().getId());
+
+			if (!isRejectedSameProviderReRegister) {
+				String mobileError = mobileSharingValidationService.validateMobileForRole(
+						bean.getMobileNo().trim(), Constants.ROLE_SERVICE_PROVIDER);
+				if (mobileError != null) {
+					return fail(responseObject, mobileError);
 				}
 			}
+
+			// =========================================================
+			// MOBILE VALIDATION (old - service provider table only)
+			// =========================================================
+			// if (existingMobileProvider != null) {
+			// 	if (existingSamagra == null
+			// 			|| !existingMobileProvider.getId().equals(existingSamagra.getServiceProvider().getId())) {
+			// 		return fail(responseObject, "Mobile number already registered");
+			// 	}
+			// }
 
 			// =========================================================
 			// EXISTING PROVIDER FLOW

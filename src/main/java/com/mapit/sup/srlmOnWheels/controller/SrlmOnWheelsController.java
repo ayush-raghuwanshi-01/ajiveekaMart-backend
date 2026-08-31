@@ -26,6 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mapit.sup.bean.ResponseObject;
 import com.mapit.sup.bean.ServiceProviderRequestBean;
+import com.mapit.sup.constants.Constants;
 import com.mapit.sup.dto.VerifyShgResponseDto;
 import com.mapit.sup.entity.OtpGeneration;
 import com.mapit.sup.entity.Users;
@@ -33,6 +34,7 @@ import com.mapit.sup.exception.SUPBusinessException;
 import com.mapit.sup.repository.OtpGenerationRepository;
 import com.mapit.sup.repository.UserRepository;
 import com.mapit.sup.service.CommonService;
+import com.mapit.sup.service.MobileSharingValidationService;
 import com.mapit.sup.service.UserService;
 import com.mapit.sup.srlmOnWheels.dto.AssignmentActionResponseDTO;
 import com.mapit.sup.srlmOnWheels.dto.CancelServiceRequestDTO;
@@ -72,6 +74,9 @@ public class SrlmOnWheelsController {
 
 	@Autowired
 	private SamagraService samagraService;
+
+	@Autowired
+	private MobileSharingValidationService mobileSharingValidationService;
 
 	@PostMapping(value = "/registerServiceProvider", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseObject registerServiceProvider(@RequestParam("providerData") String providerData,
@@ -125,18 +130,29 @@ public class SrlmOnWheelsController {
 				return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
 			}
 
-			// check if mobile is already registered in service provider tablle.
-
-			Boolean isExist = serviceProviderRepository.existsByMobileNo(mobileNo);
-
-			if (isExist) {
-				response.put("flag", true); // indicates "exists"
-				response.put("errorMessage", "This mobile number is already registered.");
+			// check if mobile is allowed per tbl_mobile_sharing_rule (users table)
+			String mobileError = mobileSharingValidationService.validateMobileForRole(mobileNo.trim(),
+					Constants.ROLE_SERVICE_PROVIDER);
+			if (mobileError != null) {
+				response.put("flag", true);
+				response.put("errorMessage", mobileError);
 				response.put("successMessage", "");
 				response.put("status", false);
-				response.put("message", "This mobile number is already registered.");
+				response.put("message", mobileError);
 				return ResponseEntity.ok(response);
 			}
+
+			// check if mobile is already registered in service provider tablle.
+			// Boolean isExist = serviceProviderRepository.existsByMobileNo(mobileNo);
+			//
+			// if (isExist) {
+			// 	response.put("flag", true); // indicates "exists"
+			// 	response.put("errorMessage", "This mobile number is already registered.");
+			// 	response.put("successMessage", "");
+			// 	response.put("status", false);
+			// 	response.put("message", "This mobile number is already registered.");
+			// 	return ResponseEntity.ok(response);
+			// }
 
 			String otp = commonService.generateAndSendOTPMobileNumber(mobileNo);
 

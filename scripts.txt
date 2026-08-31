@@ -113,3 +113,75 @@ CREATE TABLE `tbl_wheels_unipay_txn` (
     ADD COLUMN package_weight DECIMAL(10, 3) NULL AFTER package_height,
     ADD COLUMN dimension_unit VARCHAR(10) NULL AFTER package_weight,
     ADD COLUMN weight_unit VARCHAR(10) NULL AFTER dimension_unit;
+
+
+
+--------------------------------------------------------------pending for production ------------------------------------------------
+
+CREATE TABLE `login_2fa_otp` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `username` varchar(100) COLLATE utf8mb3_unicode_ci NOT NULL,
+  `otp` varchar(10) COLLATE utf8mb3_unicode_ci NOT NULL,
+  `created_date` datetime NOT NULL,
+  `expiry_time` datetime NOT NULL,
+  `is_used` tinyint(1) NOT NULL DEFAULT '0',
+  `attempt_count` int NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_username` (`username`)
+) ENGINE=InnoDB AUTO_INCREMENT=49 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci
+
+
+
+
+
+ALTER TABLE tbl_shg_registration_details
+  ADD COLUMN gst_no VARCHAR(15) NULL,
+  ADD COLUMN pan_no VARCHAR(10) NULL;
+
+  
+  
+  --------------------------------------
+ 
+CREATE TABLE tbl_mobile_sharing_rule (
+    id                    INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    role_code_a           VARCHAR(50)  NOT NULL,
+    role_code_b           VARCHAR(50)  NOT NULL,
+    same_mobile_allowed   TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1=YES, 0=NO',
+    remarks               VARCHAR(255) NULL,
+    is_active             TINYINT(1)   NOT NULL DEFAULT 1,
+    created_date          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modified_date         DATETIME     NULL ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_role_pair (role_code_a, role_code_b),
+    CONSTRAINT fk_rule_role_a FOREIGN KEY (role_code_a) REFERENCES mst_role(role_code),
+    CONSTRAINT fk_role_role_b FOREIGN KEY (role_code_b) REFERENCES mst_role(role_code),
+    CONSTRAINT chk_role_pair_order CHECK (role_code_a <= role_code_b)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+
+
+
+
+
+
+-- Cross-type rules (alphabetical order on role_code)
+INSERT INTO tbl_mobile_sharing_rule (role_code_a, role_code_b, same_mobile_allowed, remarks) VALUES
+('ROLE_CUSTOMER',          'ROLE_DEPARTMENT',      1, 'Dept and Customer = YES'),
+('ROLE_CUSTOMER',          'ROLE_SHG',             1, 'SHG and Customer = YES'),
+('ROLE_CUSTOMER',          'ROLE_SERVICE_PROVIDER',1, 'Customer and SP = YES'),
+('ROLE_CUSTOMER',          'ROLE_WAREHOUSE',       1, 'Warehouse and Customer = YES'),
+('ROLE_DEPARTMENT',        'ROLE_SERVICE_PROVIDER',0, 'Dept and SP = NO'),
+('ROLE_DEPARTMENT',        'ROLE_SHG',             0, 'Dept and SHG = NO'),
+('ROLE_DEPARTMENT',        'ROLE_WAREHOUSE',       0, 'Dept and Warehouse = NO'),
+('ROLE_SERVICE_PROVIDER',  'ROLE_SHG',             1, 'SHG and SP = YES'),
+('ROLE_SERVICE_PROVIDER',  'ROLE_WAREHOUSE',       0, 'Warehouse and SP = NO'),
+('ROLE_SHG',               'ROLE_WAREHOUSE',       0, 'Warehouse and SHG = NO');
+
+
+
+-- Same-type rules (role_code_a = role_code_b)
+INSERT INTO tbl_mobile_sharing_rule (role_code_a, role_code_b, same_mobile_allowed, remarks) VALUES
+('ROLE_CUSTOMER',         'ROLE_CUSTOMER',         0, 'Same customer = not allowed'),
+('ROLE_DEPARTMENT',     'ROLE_DEPARTMENT',     0, 'Same dept officer = not allowed'),
+('ROLE_SERVICE_PROVIDER','ROLE_SERVICE_PROVIDER',0, 'Same SP = not allowed'),
+('ROLE_SHG',            'ROLE_SHG',            0, 'Same SHG different code = not allowed'),
+('ROLE_WAREHOUSE',      'ROLE_WAREHOUSE',      0, 'Same warehouse user = not allowed');
