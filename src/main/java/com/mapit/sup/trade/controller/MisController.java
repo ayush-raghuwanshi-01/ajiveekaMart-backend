@@ -19,10 +19,14 @@ import com.mapit.sup.custom.CommonData;
 import com.mapit.sup.service.CommonService;
 import com.mapit.sup.trade.dto.InventorySummaryReportDTO;
 import com.mapit.sup.trade.dto.OrderSummaryReportDTO;
+import com.mapit.sup.trade.dto.PaymentCollectionDTO;
+import com.mapit.sup.trade.dto.PaymentDisbursementReportDto;
 import com.mapit.sup.trade.dto.ProductPublishedReportDTO;
 import com.mapit.sup.trade.dto.ShgRegistrationReportDTO;
 import com.mapit.sup.trade.service.InventorySummaryReportService;
 import com.mapit.sup.trade.service.OrderSummaryReportService;
+import com.mapit.sup.trade.service.PaymentCollectionService;
+import com.mapit.sup.trade.service.PaymentDisbursementService;
 import com.mapit.sup.trade.service.ProductPublishedReportService;
 import com.mapit.sup.trade.service.ShgRegistrationReportService;
 import com.mapit.sup.util.SUPUtil;
@@ -47,6 +51,11 @@ public class MisController {
     
     @Autowired
 	private CommonService commonService;
+    @Autowired
+    private PaymentCollectionService paymentCollectionService;
+    
+    @Autowired
+    private PaymentDisbursementService paymentDisbursementService;
     
     public static final Logger logger = LoggerFactory.getLogger(MisController.class);
     
@@ -176,6 +185,56 @@ public class MisController {
     	logger.info("MIS compQuery: {}", compQuery);
         return ResponseEntity.ok(
         		orderSummaryReportService.getOrderSummaryReport(orderStatus, orderId, search,fyId, pageable, compQuery)
+        );
+    }
+    
+    
+    @GetMapping("/paymentCollection")
+    public ResponseEntity<Page<PaymentCollectionDTO>> getPaymentCollectionReport(
+            HttpServletRequest request,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String financialYear,
+            Pageable pageable
+    ) {
+
+        String compQuery = buildCompQuery(request);
+
+        logger.info("Payment Collection compQuery: {}", compQuery);
+
+        return ResponseEntity.ok(
+                paymentCollectionService.getPaymentCollectionReport(
+                		search,
+                        financialYear,
+                        pageable,
+                        compQuery
+                )
+        );
+    }
+    
+    
+    @GetMapping("/paymentDisbursement")
+    public ResponseEntity<Page<PaymentDisbursementReportDto>> getPaymentDisbursementReport(
+            HttpServletRequest request,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Long districtId,
+            @RequestParam(required = false) Long blockId,
+            @RequestParam(required = false) String financialYear,
+            Pageable pageable
+    ) {
+
+        String compQuery = buildCompQuery(request);
+
+        logger.info("Payment Disbursement compQuery: {}", compQuery);
+
+        return ResponseEntity.ok(
+                paymentDisbursementService.getPaymentDisbursementReport(
+                        search,
+                        districtId,
+                        blockId,
+                        financialYear,
+                        pageable,
+                        compQuery
+                )
         );
     }
 }
