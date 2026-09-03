@@ -12,18 +12,29 @@ pool:
   - Agent.Name -equals MPSDCTND004-MWV
 
 variables:
-  reactPath: '$(Build.SourcesDirectory)\aajiveekamart-web'
-  springPath: '$(Build.SourcesDirectory)\aajiveekamart'
+- group: AajiveekaMart-Staging-Secrets
 
-  offlineNodeModules: 'D:\offline-node-modules\aajiveekamart-web\node_modules'
+- name: reactPath
+  value: '$(Build.SourcesDirectory)\aajiveekamart-web'
+- name: springPath
+  value: '$(Build.SourcesDirectory)\aajiveekamart'
 
-  JAVA_HOME: 'C:\Program Files\Java\jdk-17.0.18'
-  M2_HOME: 'C:\apache-maven-3.9.14'
-  NODE_HOME: 'C:\Program Files\nodejs'
-  TOMCAT_HOME: 'E:\Applications\Web\tomcat8085'
+- name: offlineNodeModules
+  value: 'D:\offline-node-modules\aajiveekamart-web\node_modules'
 
-  mavenRepo: 'D:\offline-maven-repo\.m2\aajiveekamart_repository'
-  npmCache: 'D:\offline-node-modules\npm-cache'
+- name: JAVA_HOME
+  value: 'C:\Program Files\Java\jdk-17.0.18'
+- name: M2_HOME
+  value: 'C:\apache-maven-3.9.14'
+- name: NODE_HOME
+  value: 'C:\Program Files\nodejs'
+- name: TOMCAT_HOME
+  value: 'E:\Applications\Web\tomcat8085'
+
+- name: mavenRepo
+  value: 'D:\offline-maven-repo\.m2\aajiveekamart_repository'
+- name: npmCache
+  value: 'D:\offline-node-modules\npm-cache'
 
 stages:
 - stage: Build_And_Deploy_Staging
@@ -110,13 +121,76 @@ stages:
         TargetFolder: '$(springPath)\src\main\resources\static'
         OverWrite: true
 
-    - task: CopyFiles@2
-      displayName: 'Apply Staging Configuration'
+    - task: PowerShell@2
+      displayName: 'Inject Staging Secrets'
       inputs:
-        SourceFolder: '$(springPath)\config_files\staging'
-        Contents: 'application.properties'
-        TargetFolder: '$(springPath)\src\main\resources'
-        OverWrite: true
+        targetType: inline
+        script: |
+          $ErrorActionPreference = "Stop"
+
+          $propertiesFile = "$(springPath)\src\main\resources\application.properties"
+
+          if (!(Test-Path $propertiesFile)) {
+            throw "application.properties not found at $propertiesFile"
+          }
+
+          $secretMap = [ordered]@{
+            "__AAJIVEEKAMART_DB_PWD__"                    = $env:AAJIVEEKAMART_DB_PWD
+            "__AAJIVEEKAMART_SMS_PWD__"                   = $env:AAJIVEEKAMART_SMS_PWD
+            "__AAJIVEEKAMART_SMS_SECURE_KEY__"            = $env:AAJIVEEKAMART_SMS_SECURE_KEY
+            "__AAJIVEEKAMART_RESEND_SMS_PWD__"            = $env:AAJIVEEKAMART_RESEND_SMS_PWD
+            "__AAJIVEEKAMART_RESEND_SMS_SECURE_KEY__"     = $env:AAJIVEEKAMART_RESEND_SMS_SECURE_KEY
+            "__AAJIVEEKAMART_AADHAAR_LICENSE_KEY__"       = $env:AAJIVEEKAMART_AADHAAR_LICENSE_KEY
+            "__AAJIVEEKAMART_UNIPAY_SERVICE_KEY__"        = $env:AAJIVEEKAMART_UNIPAY_SERVICE_KEY
+            "__AAJIVEEKAMART_UNIPAY_ENCRYPTION_KEY__"     = $env:AAJIVEEKAMART_UNIPAY_ENCRYPTION_KEY
+            "__AAJIVEEKAMART_UNIPAY_IV__"                 = $env:AAJIVEEKAMART_UNIPAY_IV
+            "__AAJIVEEKAMART_UNIPAY_PORTAL_KEY__"         = $env:AAJIVEEKAMART_UNIPAY_PORTAL_KEY
+            "__AAJIVEEKAMART_UNIPAY_SECRET_KEY__"         = $env:AAJIVEEKAMART_UNIPAY_SECRET_KEY
+            "__AAJIVEEKAMART_UNIPAY_USER_KEY__"           = $env:AAJIVEEKAMART_UNIPAY_USER_KEY
+            "__AAJIVEEKAMART_GUPSHUP_PWD__"               = $env:AAJIVEEKAMART_GUPSHUP_PWD
+            "__AAJIVEEKAMART_SAMAGRA_TOKEN_KEY__"         = $env:AAJIVEEKAMART_SAMAGRA_TOKEN_KEY
+            "__AAJIVEEKAMART_SAMAGRA_ENCRYPT_KEY__"       = $env:AAJIVEEKAMART_SAMAGRA_ENCRYPT_KEY
+          }
+
+          $content = [System.IO.File]::ReadAllText($propertiesFile)
+
+          foreach ($entry in $secretMap.GetEnumerator()) {
+            if ([string]::IsNullOrEmpty($entry.Value)) {
+              throw "Secret variable for placeholder $($entry.Key) is empty or unavailable"
+            }
+
+            if (!$content.Contains($entry.Key)) {
+              throw "Expected placeholder $($entry.Key) not found in application.properties"
+            }
+
+            $content = $content.Replace($entry.Key, $entry.Value)
+          }
+
+          $remainingPlaceholders = [regex]::Matches($content, "__AAJIVEEKAMART_[A-Z0-9_]+__")
+          if ($remainingPlaceholders.Count -gt 0) {
+            throw "Unresolved AAJIVEEKAMART secret placeholders remain in application.properties"
+          }
+
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText($propertiesFile, $content, $utf8NoBom)
+
+          Write-Host "Staging secrets injected successfully. Secret values were not printed."
+      env:
+        AAJIVEEKAMART_DB_PWD: $(AAJIVEEKAMART_DB_PWD)
+        AAJIVEEKAMART_SMS_PWD: $(AAJIVEEKAMART_SMS_PWD)
+        AAJIVEEKAMART_SMS_SECURE_KEY: $(AAJIVEEKAMART_SMS_SECURE_KEY)
+        AAJIVEEKAMART_RESEND_SMS_PWD: $(AAJIVEEKAMART_RESEND_SMS_PWD)
+        AAJIVEEKAMART_RESEND_SMS_SECURE_KEY: $(AAJIVEEKAMART_RESEND_SMS_SECURE_KEY)
+        AAJIVEEKAMART_AADHAAR_LICENSE_KEY: $(AAJIVEEKAMART_AADHAAR_LICENSE_KEY)
+        AAJIVEEKAMART_UNIPAY_SERVICE_KEY: $(AAJIVEEKAMART_UNIPAY_SERVICE_KEY)
+        AAJIVEEKAMART_UNIPAY_ENCRYPTION_KEY: $(AAJIVEEKAMART_UNIPAY_ENCRYPTION_KEY)
+        AAJIVEEKAMART_UNIPAY_IV: $(AAJIVEEKAMART_UNIPAY_IV)
+        AAJIVEEKAMART_UNIPAY_PORTAL_KEY: $(AAJIVEEKAMART_UNIPAY_PORTAL_KEY)
+        AAJIVEEKAMART_UNIPAY_SECRET_KEY: $(AAJIVEEKAMART_UNIPAY_SECRET_KEY)
+        AAJIVEEKAMART_UNIPAY_USER_KEY: $(AAJIVEEKAMART_UNIPAY_USER_KEY)
+        AAJIVEEKAMART_GUPSHUP_PWD: $(AAJIVEEKAMART_GUPSHUP_PWD)
+        AAJIVEEKAMART_SAMAGRA_TOKEN_KEY: $(AAJIVEEKAMART_SAMAGRA_TOKEN_KEY)
+        AAJIVEEKAMART_SAMAGRA_ENCRYPT_KEY: $(AAJIVEEKAMART_SAMAGRA_ENCRYPT_KEY)
 
     - task: PowerShell@2
       displayName: 'Build Spring Boot WAR'
