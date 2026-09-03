@@ -193,6 +193,72 @@ stages:
         AAJIVEEKAMART_SAMAGRA_ENCRYPT_KEY: $(AAJIVEEKAMART_SAMAGRA_ENCRYPT_KEY)
 
     - task: PowerShell@2
+      displayName: 'Validate Injected DB Configuration'
+      inputs:
+        targetType: inline
+        script: |
+          $ErrorActionPreference = "Stop"
+
+          $propertiesFile = "$(springPath)\src\main\resources\application.properties"
+          if (!(Test-Path $propertiesFile)) {
+            throw "application.properties not found at $propertiesFile"
+          }
+
+          $props = @{}
+          Get-Content $propertiesFile | ForEach-Object {
+            $line = $_.Trim()
+            if ($line -and !$line.StartsWith("#") -and $line.Contains("=")) {
+              $parts = $line.Split("=", 2)
+              $props[$parts[0].Trim()] = $parts[1]
+            }
+          }
+
+          $url = $props["spring.datasource.url"]
+          $username = $props["spring.datasource.username"]
+          $password = $props["spring.datasource.password"]
+          $driver = $props["spring.datasource.driver-class-name"]
+          $dialect = $props["spring.jpa.database-platform"]
+
+          Write-Host "DB URL present      : $([bool]$url)"
+          Write-Host "DB Username present : $([bool]$username)"
+          Write-Host "DB Password present : $([bool]$password)"
+          Write-Host "DB Driver           : $driver"
+          Write-Host "JPA Dialect         : $dialect"
+
+          if ([string]::IsNullOrWhiteSpace($url)) {
+            throw "spring.datasource.url is empty"
+          }
+          if ([string]::IsNullOrWhiteSpace($username)) {
+            throw "spring.datasource.username is empty"
+          }
+          if ([string]::IsNullOrWhiteSpace($password)) {
+            throw "spring.datasource.password is empty"
+          }
+          if ($password -like "__AAJIVEEKAMART_*__") {
+            throw "DB password placeholder was not replaced"
+          }
+
+          Write-Host "DB password placeholder replaced: YES"
+          Write-Host "DB password length: $($password.Length)"
+          Write-Host "DB username: $username"
+          Write-Host "DB URL: $url"
+
+          if ($url -match '^jdbc:mysql://([^:/?]+)(?::(\d+))?') {
+            $dbHost = $matches[1]
+            $dbPort = if ($matches[2]) { [int]$matches[2] } else { 3306 }
+
+            Write-Host "Testing TCP connectivity from pipeline agent to $dbHost`:$dbPort ..."
+            $tcp = Test-NetConnection -ComputerName $dbHost -Port $dbPort -WarningAction SilentlyContinue
+
+            Write-Host "TCP Test Succeeded: $($tcp.TcpTestSucceeded)"
+            if (!$tcp.TcpTestSucceeded) {
+              Write-Warning "Pipeline agent cannot reach DB host/port. Note: this tests the build agent, not the Tomcat server."
+            }
+          } else {
+            Write-Warning "Could not parse MySQL host/port from spring.datasource.url"
+          }
+
+    - task: PowerShell@2
       displayName: 'Build Spring Boot WAR'
       inputs:
         targetType: inline
@@ -217,6 +283,65 @@ stages:
           if ($LASTEXITCODE -ne 0) {
             throw "Maven build failed"
           }
+
+    - task: PowerShell@2
+      displayName: 'Validate Packaged WAR Configuration'
+      inputs:
+        targetType: inline
+        script: |
+          $ErrorActionPreference = "Stop"
+
+          $war = Get-ChildItem "$(springPath)\target\*.war" |
+                 Where-Object { $_.Name -notlike "*.original" } |
+                 Select-Object -First 1
+
+          if (!$war) {
+            throw "WAR file not found in $(springPath)\target"
+          }
+
+          Write-Host "WAR found: $($war.Name)"
+          Write-Host "WAR size: $([math]::Round($war.Length / 1MB, 2)) MB"
+
+          $classesProps = "$(springPath)\target\classes\application.properties"
+          if (!(Test-Path $classesProps)) {
+            throw "target\classes\application.properties not found"
+          }
+
+          $content = [System.IO.File]::ReadAllText($classesProps)
+
+          if ($content -match "__AAJIVEEKAMART_[A-Z0-9_]+__") {
+            throw "Unresolved AAJIVEEKAMART placeholder found in packaged resources"
+          }
+
+          Write-Host "Packaged application.properties contains unresolved placeholders: NO"
+
+          $safeKeys = @(
+            "spring.datasource.url",
+            "spring.datasource.username",
+            "spring.datasource.driver-class-name",
+            "spring.jpa.database-platform"
+          )
+
+          foreach ($key in $safeKeys) {
+            $match = [regex]::Match(
+              $content,
+              "(?m)^" + [regex]::Escape($key) + "=(.*)$"
+            )
+            if ($match.Success) {
+              Write-Host "$key=$($match.Groups[1].Value.Trim())"
+            } else {
+              Write-Warning "$key not found in packaged application.properties"
+            }
+          }
+
+          $pwdMatch = [regex]::Match($content, '(?m)^spring\.datasource\.password=(.*)$')
+          if (!$pwdMatch.Success) {
+            throw "spring.datasource.password not found in packaged application.properties"
+          }
+
+          $pwdValue = $pwdMatch.Groups[1].Value.Trim()
+          Write-Host "Packaged DB password present: $([bool]$pwdValue)"
+          Write-Host "Packaged DB password length: $($pwdValue.Length)"
 
     - task: CopyFiles@2
       displayName: 'Deploy WAR to Tomcat'
