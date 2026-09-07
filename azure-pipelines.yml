@@ -68,44 +68,66 @@ stages:
           node -v
           npm -v
 
-          cd "$(reactPath)"
-
-          if (!(Test-Path "$(offlineNodeModules)")) {
-            throw "Offline node_modules not found at $(offlineNodeModules)"
-          }
+          $reactPath = "$(reactPath)"
+          $offlineNodeModules = "$(offlineNodeModules)"
+          $workspaceNodeModules = "$reactPath\node_modules"
+          $reactScripts = "$workspaceNodeModules\.bin\react-scripts.cmd"
+          $envCmd = "$workspaceNodeModules\.bin\env-cmd.cmd"
 
           Write-Host "Build.SourcesDirectory = $(Build.SourcesDirectory)"
-          Write-Host "reactPath = $(reactPath)"
-          Write-Host "Workspace node_modules path = $(reactPath)\node_modules"
+          Write-Host "reactPath = $reactPath"
+          Write-Host "Offline node_modules = $offlineNodeModules"
+          Write-Host "Workspace node_modules = $workspaceNodeModules"
 
-          cd "$(reactPath)"
-
-          if (!(Test-Path "$(offlineNodeModules)")) {
-            throw "Offline node_modules not found at $(offlineNodeModules)"
+          if (!(Test-Path $offlineNodeModules)) {
+            throw "Offline node_modules not found at $offlineNodeModules"
           }
+
+          # Verify that the offline dependency copy itself is complete.
+          if (!(Test-Path "$offlineNodeModules\.bin\react-scripts.cmd")) {
+            throw "react-scripts.cmd not found in offline node_modules at $offlineNodeModules\.bin\react-scripts.cmd"
+          }
+
+          if (!(Test-Path "$offlineNodeModules\.bin\env-cmd.cmd")) {
+            throw "env-cmd.cmd not found in offline node_modules at $offlineNodeModules\.bin\env-cmd.cmd"
+          }
+
+          Set-Location $reactPath
 
           Write-Host "Checking workspace node_modules..."
 
-          if (!(Test-Path "$(reactPath)\node_modules\.bin\react-scripts.cmd")) {
-            throw "react-scripts.cmd not found at $(reactPath)\node_modules\.bin\react-scripts.cmd. Please copy complete node_modules once to workspace."
+          if ((-not (Test-Path $reactScripts)) -or (-not (Test-Path $envCmd))) {
+            Write-Host "Workspace node_modules is missing or incomplete."
+            Write-Host "Copying offline node_modules to workspace..."
+
+            if (Test-Path $workspaceNodeModules) {
+              Remove-Item $workspaceNodeModules -Recurse -Force
+            }
+
+            & robocopy.exe $offlineNodeModules $workspaceNodeModules /E /COPY:DAT /R:2 /W:2
+            $robocopyExitCode = $LASTEXITCODE
+
+            # Robocopy exit codes 0-7 are success/warning states; 8+ means failure.
+            if ($robocopyExitCode -ge 8) {
+              throw "node_modules copy failed. Robocopy exit code: $robocopyExitCode"
+            }
+
+            Write-Host "Offline node_modules copied successfully. Robocopy exit code: $robocopyExitCode"
+          }
+          else {
+            Write-Host "Valid workspace node_modules found. Offline copy skipped."
           }
 
-          if (!(Test-Path "$(reactPath)\node_modules\.bin\env-cmd.cmd")) {
-            throw "env-cmd.cmd not found at $(reactPath)\node_modules\.bin\env-cmd.cmd. Please copy complete node_modules once to workspace."
+          if (!(Test-Path $reactScripts)) {
+            throw "react-scripts.cmd not found in workspace after dependency validation: $reactScripts"
           }
 
-          Write-Host "Valid workspace node_modules found. Skipping offline copy."
-          Write-Host "Using workspace node_modules. No npm install will be executed."
-
-          if (!(Test-Path "$(reactPath)\node_modules\.bin\react-scripts.cmd")) {
-            throw "react-scripts not found inside workspace node_modules"
+          if (!(Test-Path $envCmd)) {
+            throw "env-cmd.cmd not found in workspace after dependency validation: $envCmd"
           }
 
-          if (!(Test-Path "$(reactPath)\node_modules\.bin\env-cmd.cmd")) {
-            throw "env-cmd not found inside workspace node_modules"
-          }
-
-          Write-Host "Using workspace node_modules. No npm install will be executed."
+          Write-Host "Dependencies validated. No npm install will be executed."
+          Write-Host "Running React staging build..."
 
           & "$(NODE_HOME)\npm.cmd" run build:staging
 
