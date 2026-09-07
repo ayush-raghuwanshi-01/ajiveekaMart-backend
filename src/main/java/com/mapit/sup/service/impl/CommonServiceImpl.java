@@ -1029,6 +1029,25 @@ public class CommonServiceImpl implements CommonService {
 			return null;
 		}
 	}
+	
+	@Override
+	public List<String> fetchBranchesByIfsc(String ifsc) {
+
+	    try {
+
+	        if (ifsc == null || ifsc.trim().isEmpty()) {
+	            return new ArrayList<>();
+	        }
+
+	        return wcdBankRepository.findBranchNamesByIfsc(ifsc.trim().toUpperCase());
+
+	    } catch (Exception e) {
+
+	        logger.error("An exception occurred while fetching branch by IFSC.", e);
+
+	        return new ArrayList<>();
+	    }
+	}
 
 	@Override
 	public DemoGraphyJson getDemoGraphyByTypeId(Long DemographyTypeId, DemographyBean demographyBean) {

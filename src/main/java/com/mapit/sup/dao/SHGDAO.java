@@ -17,6 +17,12 @@ public interface SHGDAO {
 
 	List<SrlmShgBean> getSRLMSHGsInformation(Pageable pageable,	ProfileBean userProfileBean, List<DemographyBean> demographyBeanList, Map<String, String> requestMap) ;
 	List<ShgMasterRegistrationDetailsBean> getSRLMSHGsInformationData(Pageable pageable,	ProfileBean userProfileBean, List<DemographyBean> demographyBeanList, Map<String, String> requestMap);
+	// add 
+	int getSRLMSHGsInformationDataCount(
+	        Pageable pageable,
+	        ProfileBean userProfileBean,
+	        List<DemographyBean> demographyBeanList,
+	        Map<String, String> requestMap);
 	/*
 	 * List<SulmShgBean> getSULMSHGsInformation(Pageable pageable, ProfileBean
 	 * userProfileBean, List<DemographyBean> demographyBeanList, Map<String, String>

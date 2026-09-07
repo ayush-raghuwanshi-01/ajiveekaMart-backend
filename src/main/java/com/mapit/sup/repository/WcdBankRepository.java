@@ -30,5 +30,8 @@ public interface WcdBankRepository  extends JpaRepository<WcdBank, Long> {
     
     @Query(value = "select count(1) from m_bank where ifsc=?1 and bank=?2", nativeQuery = true)
     Long checkBankAndIfsc(@Param("ifsc") String ifsc, @Param("bank") String bank);
+    
+    @Query(value = "SELECT DISTINCT b.BRANCH FROM m_bank b WHERE b.IFSC = :ifsc ORDER BY b.BRANCH", nativeQuery = true)
+    List<String> findBranchNamesByIfsc(@Param("ifsc") String ifsc);
    
 }
