@@ -527,76 +527,409 @@ public class DepartmentController {
 	//*****************************************************************************************************
 	//****************************viewshg test v2**********************************************************
 
+//		@GetMapping("/viewSHGData")
+//		public ResponseEntity<?> viewSHGData(HttpServletRequest request) {
+//
+//		     user = SUPUtil.getUserDetail();
+//		    logger.info("User - {}, Role - {} - Displaying viewSHG page", user.getUsername(), user.getAuthorities());
+//
+//		    ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user, request);
+//		    DemographyBean parentDemography = CommonData.getInstance().demography
+//		            .get(userProfileBean.getOffice().getDemography().getDemoGraphyId());
+//
+//		    String isPermissionToModify = "N";
+//		    String isPermissionAddWCDSHG = "N";
+//
+//		    Map<String, Object> response = new LinkedHashMap<>();
+//		    response.put("userName", user.getUsername());
+//		    response.put("role", user.getAuthorities().toString());
+//		    response.put("department", "SRLM");
+//
+//		    boolean isBlock = parentDemography != null && parentDemography.getDemographyTypeBean()
+//	                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_BLOCK;
+//		    boolean isState = parentDemography != null && parentDemography.getDemographyTypeBean()
+//	                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_STATE;
+//		    boolean isDistrict = parentDemography != null && parentDemography.getDemographyTypeBean()
+//	                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_DISTRICT;
+//		    
+//		    //MP = state
+//		    if (userProfileBean != null && userProfileBean.getOffice().getSubDepartment().getSubDepartmentCode()
+//		            .equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+//
+//		        // ✅ District-level users get permission to modify
+//		        if (parentDemography != null && parentDemography.getDemographyTypeBean()
+//		                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_DISTRICT) {
+//		            isPermissionToModify = "Y";
+//		        }
+//
+//		        // ✅ State-level users get permission to add
+//		        if (parentDemography != null && parentDemography.getDemographyTypeBean()
+//		                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_STATE) {
+//		            isPermissionAddWCDSHG = "Y";
+//		        }
+//		     
+//		        // ✅ BLOCK-level users get permission to add
+//		        if (parentDemography != null && parentDemography.getDemographyTypeBean()
+//		                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_BLOCK) {
+//		            isPermissionAddWCDSHG = "Y";
+//		        }
+//		    }
+//
+//		    response.put("isPermissionAddWCDSHG", isPermissionAddWCDSHG);
+//		    response.put("isPermissionToModify", isPermissionToModify);
+//
+//		    
+//		    Map<String, String> requestMap = new HashMap<>();
+//		    requestMap.put("searchBoxVal", request.getParameter("searchBoxVal"));
+//		    requestMap.put("district", request.getParameter("district"));
+//		    requestMap.put("block", request.getParameter("block"));
+//		    requestMap.put("localbody", request.getParameter("localbody"));
+//		    requestMap.put("isApproved", request.getParameter("isApproved"));
+//		    requestMap.put("isBlock", isBlock ? "Y" : "N");
+//		    requestMap.put("isState", isState ? "Y" : "N");
+//		    requestMap.put("isDistrict", isDistrict ? "Y" : "N");
+//
+//		    // ✅ Call Service/DAO method with Pageable (default first 1000 records)
+//		    Pageable pageable = PageRequest.of(0, 1000);
+//		    List<ShgMasterRegistrationDetailsBean> shgList = sHGService.getSRLMSHGsInformationData(pageable, userProfileBean, requestMap);
+//		    response.put("shgList", shgList);
+//		    
+//		    return ResponseEntity.ok(response);
+//		}
+
+		// add new controller 
+		
 		@GetMapping("/viewSHGData")
 		public ResponseEntity<?> viewSHGData(HttpServletRequest request) {
 
-		     user = SUPUtil.getUserDetail();
-		    logger.info("User - {}, Role - {} - Displaying viewSHG page", user.getUsername(), user.getAuthorities());
+		    user = SUPUtil.getUserDetail();
 
-		    ProfileBean userProfileBean = commonService.getLoggedInUserDetails(user, request);
-		    DemographyBean parentDemography = CommonData.getInstance().demography
-		            .get(userProfileBean.getOffice().getDemography().getDemoGraphyId());
+		    logger.info(
+		            "User - {}, Role - {} - Displaying viewSHG page",
+		            user.getUsername(),
+		            user.getAuthorities()
+		    );
+
+		    ProfileBean userProfileBean =
+		            commonService.getLoggedInUserDetails(user, request);
+
+		    DemographyBean parentDemography =
+		            CommonData.getInstance().demography
+		                    .get(userProfileBean.getOffice()
+		                            .getDemography()
+		                            .getDemoGraphyId());
 
 		    String isPermissionToModify = "N";
 		    String isPermissionAddWCDSHG = "N";
 
 		    Map<String, Object> response = new LinkedHashMap<>();
+
 		    response.put("userName", user.getUsername());
 		    response.put("role", user.getAuthorities().toString());
 		    response.put("department", "SRLM");
 
-		    boolean isBlock = parentDemography != null && parentDemography.getDemographyTypeBean()
-	                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_BLOCK;
-		    boolean isState = parentDemography != null && parentDemography.getDemographyTypeBean()
-	                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_STATE;
-		    boolean isDistrict = parentDemography != null && parentDemography.getDemographyTypeBean()
-	                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_DISTRICT;
-		    
-		    //MP = state
-		    if (userProfileBean != null && userProfileBean.getOffice().getSubDepartment().getSubDepartmentCode()
-		            .equalsIgnoreCase(Constants.DEPARTMENT_CODE_SRLM)) {
+		    // ================= DEMOGRAPHY LEVEL =================
 
-		        // ✅ District-level users get permission to modify
-		        if (parentDemography != null && parentDemography.getDemographyTypeBean()
-		                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_DISTRICT) {
+		    boolean isBlock = parentDemography != null
+		            && parentDemography.getDemographyTypeBean()
+		                    .getDemograpgyTypeId()
+		                    == Constants.DEMOGRAPHY_TYPEID_BLOCK;
+
+		    boolean isState = parentDemography != null
+		            && parentDemography.getDemographyTypeBean()
+		                    .getDemograpgyTypeId()
+		                    == Constants.DEMOGRAPHY_TYPEID_STATE;
+
+		    boolean isDistrict = parentDemography != null
+		            && parentDemography.getDemographyTypeBean()
+		                    .getDemograpgyTypeId()
+		                    == Constants.DEMOGRAPHY_TYPEID_DISTRICT;
+
+		    // ================= PERMISSION =================
+
+		    if (userProfileBean != null
+		            && userProfileBean.getOffice() != null
+		            && userProfileBean.getOffice().getSubDepartment() != null
+		            && userProfileBean.getOffice()
+		                    .getSubDepartment()
+		                    .getSubDepartmentCode()
+		                    .equalsIgnoreCase(
+		                            Constants.DEPARTMENT_CODE_SRLM)) {
+
+		        // District-level user can modify
+		        if (isDistrict) {
 		            isPermissionToModify = "Y";
 		        }
 
-		        // ✅ State-level users get permission to add
-		        if (parentDemography != null && parentDemography.getDemographyTypeBean()
-		                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_STATE) {
+		        // State-level user can add
+		        if (isState) {
 		            isPermissionAddWCDSHG = "Y";
 		        }
-		     
-		        // ✅ BLOCK-level users get permission to add
-		        if (parentDemography != null && parentDemography.getDemographyTypeBean()
-		                .getDemograpgyTypeId() == Constants.DEMOGRAPHY_TYPEID_BLOCK) {
+
+		        // Block-level user can add
+		        if (isBlock) {
 		            isPermissionAddWCDSHG = "Y";
 		        }
 		    }
 
-		    response.put("isPermissionAddWCDSHG", isPermissionAddWCDSHG);
-		    response.put("isPermissionToModify", isPermissionToModify);
+		    response.put(
+		            "isPermissionAddWCDSHG",
+		            isPermissionAddWCDSHG
+		    );
 
-		    
-		    Map<String, String> requestMap = new HashMap<>();
-		    requestMap.put("searchBoxVal", request.getParameter("searchBoxVal"));
-		    requestMap.put("district", request.getParameter("district"));
-		    requestMap.put("block", request.getParameter("block"));
-		    requestMap.put("localbody", request.getParameter("localbody"));
-		    requestMap.put("isApproved", request.getParameter("isApproved"));
-		    requestMap.put("isBlock", isBlock ? "Y" : "N");
-		    requestMap.put("isState", isState ? "Y" : "N");
-		    requestMap.put("isDistrict", isDistrict ? "Y" : "N");
+		    response.put(
+		            "isPermissionToModify",
+		            isPermissionToModify
+		    );
 
-		    // ✅ Call Service/DAO method with Pageable (default first 1000 records)
-		    Pageable pageable = PageRequest.of(0, 1000);
-		    List<ShgMasterRegistrationDetailsBean> shgList = sHGService.getSRLMSHGsInformationData(pageable, userProfileBean, requestMap);
-		    response.put("shgList", shgList);
-		    
+		    // =====================================================
+		    // REQUEST FILTERS
+		    // =====================================================
+
+		    Map<String, String> requestMap =
+		            new LinkedHashMap<String, String>();
+
+		    String searchBoxVal =
+		            request.getParameter("searchBoxVal");
+
+		    String district =
+		            request.getParameter("district");
+
+		    String block =
+		            request.getParameter("block");
+
+		    String localbody =
+		            request.getParameter("localbody");
+
+		    String isApproved =
+		            request.getParameter("isApproved");
+		    String status =
+		            request.getParameter("status");
+
+		    requestMap.put(
+		            "searchBoxVal",
+		            searchBoxVal
+		    );
+
+		    requestMap.put(
+		            "district",
+		            district
+		    );
+
+		    requestMap.put(
+		            "block",
+		            block
+		    );
+
+		    requestMap.put(
+		            "localbody",
+		            localbody
+		    );
+
+		    requestMap.put(
+		            "isApproved",
+		            isApproved
+		    );
+		    requestMap.put(
+		            "status",
+		            status
+		    );
+
+		    requestMap.put(
+		            "isBlock",
+		            isBlock ? "Y" : "N"
+		    );
+
+		    requestMap.put(
+		            "isState",
+		            isState ? "Y" : "N"
+		    );
+
+		    requestMap.put(
+		            "isDistrict",
+		            isDistrict ? "Y" : "N"
+		    );
+
+		    // =====================================================
+		    // PAGINATION
+		    // =====================================================
+
+		    Integer pageNumber = 0;
+
+		    String displayLength =
+		            request.getParameter("iDisplayLength");
+
+		    Integer pageDisplayLength = 10;
+
+		    if (displayLength != null
+		            && !displayLength.trim().isEmpty()) {
+
+		        try {
+
+		            pageDisplayLength =
+		                    Integer.valueOf(displayLength);
+
+		        } catch (NumberFormatException e) {
+
+		            pageDisplayLength = 10;
+		        }
+		    }
+
+		    if (pageDisplayLength <= 0) {
+		        pageDisplayLength = 10;
+		    }
+
+		    String displayStart =
+		            request.getParameter("iDisplayStart");
+
+		    if (displayStart != null
+		            && !displayStart.trim().isEmpty()) {
+
+		        try {
+
+		            pageNumber =
+		                    Integer.valueOf(displayStart)
+		                            / pageDisplayLength;
+
+		        } catch (NumberFormatException e) {
+
+		            pageNumber = 0;
+		        }
+		    }
+
+		    // =====================================================
+		    // SORTING
+		    // =====================================================
+
+		    String sSortCol =
+		            request.getParameter("iSortCol_0");
+
+		    String sSortDir =
+		            request.getParameter("sSortDir_0");
+
+		    String sColName = null;
+
+		    if (sSortCol != null
+		            && !sSortCol.trim().isEmpty()) {
+
+		        sColName =
+		                request.getParameter(
+		                        "mDataProp_" + sSortCol
+		                );
+		    }
+
+		    Sort sort;
+
+		    if (sColName != null
+		            && !sColName.trim().isEmpty()) {
+
+		        if ("asc".equalsIgnoreCase(sSortDir)) {
+
+		            sort = Sort.by(
+		                    Sort.Direction.ASC,
+		                    sColName
+		            );
+
+		        } else {
+
+		            sort = Sort.by(
+		                    Sort.Direction.DESC,
+		                    sColName
+		            );
+		        }
+
+		    } else {
+
+		        // Default sorting
+		        sort = Sort.by(
+		                Sort.Direction.DESC,
+		                "id"
+		        );
+		    }
+
+		    Pageable pageable =
+		            PageRequest.of(
+		                    pageNumber,
+		                    pageDisplayLength,
+		                    sort
+		            );
+
+		    // =====================================================
+		    // FETCH DATA
+		    // =====================================================
+
+		    int rowCounts = 0;
+
+		    List<ShgMasterRegistrationDetailsBean> shgList =
+		            new ArrayList<ShgMasterRegistrationDetailsBean>();
+
+		    try {
+
+		        if (userProfileBean != null) {
+
+		            // First get total count
+		            rowCounts =
+		                    sHGService
+		                            .getSRLMSHGsInformationDataCount(
+		                                    pageable,
+		                                    userProfileBean,
+		                                    requestMap
+		                            );
+
+		            // Fetch only current page
+		            if (rowCounts > 0) {
+
+		                shgList =
+		                        sHGService
+		                                .getSRLMSHGsInformationData(
+		                                        pageable,
+		                                        userProfileBean,
+		                                        requestMap
+		                                );
+		            }
+		        }
+
+		    } catch (Exception e) {
+
+		        logger.error(
+		                "User - "
+		                        + user.getUsername()
+		                        + ", Role - "
+		                        + user.getAuthorities()
+		                        + " - Exception while fetching SRLM SHG data",
+		                e
+		        );
+		    }
+
+		    // =====================================================
+		    // RESPONSE
+		    // =====================================================
+
+		    response.put(
+		            "iTotalDisplayRecords",
+		            rowCounts
+		    );
+
+		    response.put(
+		            "iTotalRecords",
+		            rowCounts
+		    );
+
+		    response.put(
+		            "aaData",
+		            shgList
+		    );
+
+		    // Keep this if your frontend currently expects shgList
+		    response.put(
+		            "shgList",
+		            shgList
+		    );
+
 		    return ResponseEntity.ok(response);
 		}
-
+		
+		
 
 
 		//*****************************************************************************************************
@@ -4097,6 +4430,14 @@ public class DepartmentController {
 	public List<String> fetchWcdBanks(HttpServletRequest request) {
 		// logger.info("Request received for state query");
 		return commonService.fetchWcdBanks();
+	}
+	
+	@RequestMapping(value = "fetchBranchesByIfsc", method = RequestMethod.GET)
+	@ResponseBody
+	public List<String> fetchBranchesByIfsc(
+	        @RequestParam("ifsc") String ifsc) {
+
+	    return commonService.fetchBranchesByIfsc(ifsc);
 	}
 
 	@RequestMapping(value = "fetchDistrictDemography", method = RequestMethod.GET)

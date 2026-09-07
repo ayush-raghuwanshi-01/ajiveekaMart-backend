@@ -119,6 +119,7 @@ public interface CommonService {
 	/* List<SULMBankMasterBean> fetchBanks(); */
 	List<String> fetchWcdBanks();
 
+	List<String> fetchBranchesByIfsc(String ifsc);
 	// List<DemographyBean> fetchDistrictDemography();
 	/* List<SULMBankBranchDetailsBean> fetchBranchByBank(Long bankCode); */
 	List<WcdBankBean> fetchIfscByBank(String bankCode);

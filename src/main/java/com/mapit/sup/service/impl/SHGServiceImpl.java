@@ -575,6 +575,40 @@ public class SHGServiceImpl implements SHGService {
 			return beanList;
 		}
 		//************************************************************
+		
+		// add new service
+		@Override
+		public int getSRLMSHGsInformationDataCount(
+		        Pageable pageable,
+		        ProfileBean userProfileBean,
+		        Map<String, String> requestMap) {
+
+		    int rowCounts = 0;
+
+		    try {
+
+		        List<DemographyBean> demographyBeanList =
+		                new ArrayList<DemographyBean>();
+
+		        rowCounts =
+		                shgDAO.getSRLMSHGsInformationDataCount(
+		                        pageable,
+		                        userProfileBean,
+		                        demographyBeanList,
+		                        requestMap
+		                );
+
+		    } catch (Exception e) {
+
+		        logger.error(
+		                "Exception Occured while fetching SRLM SHGs Information Count ::: "
+		                        + e,
+		                e
+		        );
+		    }
+
+		    return rowCounts;
+		}
 
 	@Override
 	public int getSRLMSHGsInformationCounts(Pageable pageable, ProfileBean userProfileBean,

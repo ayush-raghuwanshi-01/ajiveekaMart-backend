@@ -47,6 +47,11 @@ public interface SHGService {
 //***************************view shg info test**********************************************
 	List<ShgMasterRegistrationDetailsBean> getSRLMSHGsInformationData(Pageable pageable, ProfileBean userProfileBean,
 			Map<String, String> requestMap);
+	
+	int getSRLMSHGsInformationDataCount(
+	        Pageable pageable,
+	        ProfileBean userProfileBean,
+	        Map<String, String> requestMap);
 
 //*******************************************************************************************
 	/*

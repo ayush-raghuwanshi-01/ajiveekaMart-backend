@@ -784,10 +784,84 @@ public class SHGDAOImpl implements SHGDAO {
 	                     "OR A.mobile_no LIKE '%" + searchBoxVal.trim() + "%')";
 	    }
 
-	    String isApproved = requestMap.get("isApproved");
-	    if (isApproved != null && !isApproved.isEmpty()) {
-	        isApproved = isApproved.equalsIgnoreCase("Y") ? "Y" : "N";
-	        compQuery += " AND A.is_approved = '" + isApproved + "'";
+	    // COMMENT IT FOR STATUS FILTER 
+//	    String isApproved = requestMap.get("isApproved");
+//	    if (isApproved != null && !isApproved.isEmpty()) {
+//	        isApproved = isApproved.equalsIgnoreCase("Y") ? "Y" : "N";
+//	        compQuery += " AND A.is_approved = '" + isApproved + "'";
+//	    }
+	 // ================= STATUS FILTER =================
+
+	    String status = requestMap.get("status");
+
+	    if (status != null && !status.trim().isEmpty()
+	            && !"All".equalsIgnoreCase(status.trim())) {
+
+	        switch (status.trim()) {
+
+	            case "Approved":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 1 " +
+	                    " AND SC.is_approved_by_state = 1 ";
+	                break;
+
+	            case "Approved by Block":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 0 " +
+	                    " AND SC.is_approved_by_state = 0 ";
+	                break;
+
+	            case "Approved by District":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 1 " +
+	                    " AND SC.is_approved_by_state = 0 ";
+	                break;
+
+	            case "Pending at Block":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 0 " +
+	                    " AND SC.is_approved_by_district = 0 " +
+	                    " AND SC.is_approved_by_state = 0 ";
+	                break;
+
+	            case "Pending at District":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 0 " +
+	                    " AND SC.is_approved_by_state = 0 ";
+	                break;
+
+	            case "Pending at State":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 1 " +
+	                    " AND SC.is_approved_by_state = 0 ";
+	                break;
+
+	            case "Rejected by Block":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 2 ";
+	                break;
+
+	            case "Rejected by District":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 2 ";
+	                break;
+
+	            case "Rejected by State":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 1 " +
+	                    " AND SC.is_approved_by_state = 2 ";
+	                break;
+
+	            default:
+	                break;
+	        }
 	    }
 
 	    String district = requestMap.get("district");
@@ -800,11 +874,23 @@ public class SHGDAOImpl implements SHGDAO {
 	        compQuery += " AND A.localbody_demography_id = " + localbody;
 	    }
 
-	    if(requestMap.get("isBlock").equals("Y")) {
-	    	 String block = requestMap.get("block");
-	 	    if (block != null && !block.isEmpty()) {
-	 	        compQuery += " AND A.block_demography_id = " + block;
-	 	    }
+//	    if(requestMap.get("isBlock").equals("Y")) 
+//	    	if ("Y".equalsIgnoreCase(requestMap.get("isBlock"))){
+//	    	 String block = requestMap.get("block");
+//	 	    if (block != null && !block.isEmpty()) {
+//	 	        compQuery += " AND A.block_demography_id = " + block;
+//	 	    }
+//	    }
+	    
+	 // ================= BLOCK FILTER =================
+
+	    String block = requestMap.get("block");
+
+	    if (block != null && !block.trim().isEmpty()) {
+
+	        compQuery +=
+	                " AND A.block_demography_id = "
+	                + block.trim();
 	    }
 
 	    
@@ -888,6 +974,208 @@ public class SHGDAOImpl implements SHGDAO {
 
 
 	    return entityList2;
+	}
+	
+	// add new method
+	
+	@Override
+	public int getSRLMSHGsInformationDataCount(
+	        Pageable pageable,
+	        ProfileBean userProfileBean,
+	        List<DemographyBean> demographyBeanList,
+	        Map<String, String> requestMap) {
+
+	    String compQuery = " WHERE 1 ";
+
+	    DemographyBean parentDemography =
+	            CommonData.getInstance().demography
+	                    .get(userProfileBean.getOffice()
+	                            .getDemography()
+	                            .getDemoGraphyId());
+
+	    compQuery += SUPUtil.demoGraphyQuery(parentDemography);
+
+	    // ================= SEARCH FILTER =================
+
+	    String searchBoxVal = requestMap.get("searchBoxVal");
+
+	    if (searchBoxVal != null && !searchBoxVal.trim().isEmpty()) {
+
+	        compQuery +=
+	                " AND (A.shg_group_code LIKE '%"
+	                + searchBoxVal.trim()
+	                + "%' "
+	                + "OR A.group_name LIKE '%"
+	                + searchBoxVal.trim()
+	                + "%' "
+	                + "OR A.pay_vendor_id LIKE '%"
+	                + searchBoxVal.trim()
+	                + "%' "
+	                + "OR A.mobile_no LIKE '%"
+	                + searchBoxVal.trim()
+	                + "%')";
+	    }
+
+	    // ================= APPROVAL FILTER =================
+
+//	    String isApproved = requestMap.get("isApproved");
+//
+//	    if (isApproved != null && !isApproved.trim().isEmpty()) {
+//
+//	        isApproved = isApproved.equalsIgnoreCase("Y")
+//	                ? "Y"
+//	                : "N";
+//
+//	        compQuery +=
+//	                " AND A.is_approved = '"
+//	                + isApproved
+//	                + "'";
+//	    }
+	    
+	 // ================= STATUS FILTER =================
+
+	    String status = requestMap.get("status");
+
+	    if (status != null && !status.trim().isEmpty()
+	            && !"All".equalsIgnoreCase(status.trim())) {
+
+	        switch (status.trim()) {
+
+	            case "Approved":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 1 " +
+	                    " AND SC.is_approved_by_state = 1 ";
+	                break;
+
+	            case "Approved by Block":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 0 " +
+	                    " AND SC.is_approved_by_state = 0 ";
+	                break;
+
+	            case "Approved by District":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 1 " +
+	                    " AND SC.is_approved_by_state = 0 ";
+	                break;
+
+	            case "Pending at Block":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 0 " +
+	                    " AND SC.is_approved_by_district = 0 " +
+	                    " AND SC.is_approved_by_state = 0 ";
+	                break;
+
+	            case "Pending at District":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 0 " +
+	                    " AND SC.is_approved_by_state = 0 ";
+	                break;
+
+	            case "Pending at State":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 1 " +
+	                    " AND SC.is_approved_by_state = 0 ";
+	                break;
+
+	            case "Rejected by Block":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 2 ";
+	                break;
+
+	            case "Rejected by District":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 2 ";
+	                break;
+
+	            case "Rejected by State":
+	                compQuery +=
+	                    " AND SC.is_approved_by_block = 1 " +
+	                    " AND SC.is_approved_by_district = 1 " +
+	                    " AND SC.is_approved_by_state = 2 ";
+	                break;
+
+	            default:
+	                break;
+	        }
+	    }
+
+	    // ================= DISTRICT FILTER =================
+
+	    String district = requestMap.get("district");
+
+	    if (district != null && !district.trim().isEmpty()) {
+
+	        compQuery +=
+	                " AND A.district_demography_id = "
+	                + district;
+	    }
+
+	    // ================= LOCAL BODY FILTER =================
+
+	    String localbody = requestMap.get("localbody");
+
+	    if (localbody != null && !localbody.trim().isEmpty()) {
+
+	        compQuery +=
+	                " AND A.localbody_demography_id = "
+	                + localbody;
+	    }
+
+	    // ================= BLOCK FILTER =================
+
+//	    if ("Y".equalsIgnoreCase(requestMap.get("isBlock"))) {
+//
+//	        String block = requestMap.get("block");
+//
+//	        if (block != null && !block.trim().isEmpty()) {
+//
+//	            compQuery +=
+//	                    " AND A.block_demography_id = "
+//	                    + block;
+//	        }
+//	    }
+	    
+	 // ================= BLOCK FILTER =================
+
+	    String block = requestMap.get("block");
+
+	    if (block != null && !block.trim().isEmpty()) {
+
+	        compQuery +=
+	                " AND A.block_demography_id = "
+	                + block.trim();
+	    }
+
+	    // ================= COUNT QUERY =================
+
+	    String sql =
+	            "SELECT COUNT(1) "
+	            + "FROM srlm_shg_master AS A "
+	            + "INNER JOIN tbl_shg_registration_details AS SC "
+	            + "ON A.shg_group_code = SC.shg_group_code "
+	            + "LEFT JOIN m_bank AS C "
+	            + "ON SC.bank_id = C.id "
+	            + "LEFT JOIN demography AS B "
+	            + "ON B.demographyid = A.demographyid "
+	            + "LEFT JOIN demography AS D "
+	            + "ON D.demographyid = A.district_demography_id "
+	            + compQuery;
+
+	    logger.debug("Fetch SRLM SHG Count SQL - " + sql);
+
+	    Integer count = jdbcTemplate.queryForObject(
+	            sql,
+	            Integer.class
+	    );
+
+	    return count != null ? count : 0;
 	}
 	
 
