@@ -93,6 +93,7 @@ stages:
                 $isBeejSubfolder = ($appName -eq "CMTC" -and $_.FullName -match '\\logs\\(appGateway|appService|appSearch)\\')
                 !$isBeejSubfolder -and
                 $_.Name -notlike "localhost*" -and
+                $_.Name -notin @("watershed.log", "dhs_wms.log", "demo_res_owms.log") -and
                 $_.LastWriteTime -ge $since -and (
                   $_.Extension -in @(".log", ".out", ".txt") -or
                   $_.Name -like "catalina*" -or
