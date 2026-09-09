@@ -1,25 +1,25 @@
-trigger: none
-
+trigger:
+  enabled: false
 pool:
   name: 'RamancoeAp'
   demands:
   - Agent.Name -equals MPSDCTND004-MWV
-
 variables:
-  serverLogsRoot: 'D:\server_logs'
-  artifactLogsRoot: '$(Build.ArtifactStagingDirectory)\server_logs'
-
+- name: serverLogsRoot
+  value: 'D:\server_logs'
+- name: artifactLogsRoot
+  value: '$(Build.ArtifactStagingDirectory)\server_logs'
 stages:
 - stage: Collect_Staging_Logs
   displayName: 'Collect Staging Server Logs'
-
   jobs:
   - job: CollectServerLogs
     displayName: 'Collect Last 24 Hours Logs'
-
     steps:
-    - checkout: none
-
+    - task: 6d15af64-176c-496d-b583-fd2ae21d4df4@1
+      condition: false
+      inputs:
+        repository: none
     - task: PowerShell@2
       displayName: 'Collect Tomcat Logs'
       inputs:
@@ -57,6 +57,11 @@ stages:
             },
             @{
               Name = "AajiveekaMart_ASHA"
+              TomcatHome = "E:\Applications\Web\tomcat8085"
+              Java = "JDK21"
+            },
+            @{
+              Name = "KHADI"
               TomcatHome = "E:\Applications\Web\tomcat8085"
               Java = "JDK21"
             },
@@ -256,7 +261,6 @@ stages:
 
           $global:LASTEXITCODE = 0
           exit 0
-
     - task: ArchiveFiles@2
       displayName: 'Create Staging Logs ZIP'
       inputs:
@@ -265,14 +269,12 @@ stages:
         archiveType: 'zip'
         archiveFile: '$(Build.ArtifactStagingDirectory)\staging-server-logs-$(Build.BuildId).zip'
         replaceExistingArchive: true
-
     - task: PublishBuildArtifacts@1
       displayName: 'Publish Staging Server Logs'
       inputs:
         PathtoPublish: '$(Build.ArtifactStagingDirectory)\staging-server-logs-$(Build.BuildId).zip'
         ArtifactName: 'staging-server-logs'
         publishLocation: 'Container'
-
     - task: PowerShell@2
       displayName: 'Clean Temporary Server Logs'
       condition: always()
@@ -287,3 +289,4 @@ stages:
           }
 
           Write-Host "Temporary server logs cleaned."
+
