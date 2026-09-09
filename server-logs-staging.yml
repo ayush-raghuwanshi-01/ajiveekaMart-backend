@@ -1,5 +1,4 @@
-trigger:
-  enabled: false
+trigger: none
 pool:
   name: 'RamancoeAp'
   demands:
