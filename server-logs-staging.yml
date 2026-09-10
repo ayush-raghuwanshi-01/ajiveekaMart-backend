@@ -95,7 +95,22 @@ stages:
             $recentLogs = Get-ChildItem $tomcatLogs -File -Recurse -ErrorAction SilentlyContinue |
               Where-Object {
                 $isBeejSubfolder = ($appName -eq "CMTC" -and $_.FullName -match '\\logs\\(appGateway|appService|appSearch)\\')
+
+                # KHADI shares Tomcat 8085 with other applications.
+                # For KHADI, keep only Khadi-specific logs and common Tomcat logs.
+                $isKhadiRelevant = $true
+                if ($appName -eq "KHADI") {
+                  $isKhadiRelevant = (
+                    $_.Name -like "*khadi*" -or
+                    $_.FullName -match '\\archived\\khadi(\\|$)' -or
+                    $_.Name -like "catalina*" -or
+                    $_.Name -like "manager*" -or
+                    $_.Name -like "host-manager*"
+                  )
+                }
+
                 !$isBeejSubfolder -and
+                $isKhadiRelevant -and
                 $_.Name -notlike "localhost*" -and
                 $_.Name -notin @("watershed.log", "dhs_wms.log", "demo_res_owms.log") -and
                 $_.LastWriteTime -ge $since -and (
