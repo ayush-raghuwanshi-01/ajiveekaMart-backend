@@ -1,6 +1,7 @@
 package com.mapit.sup.bean;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.mapit.sup.dto.GstDetailsDto;
 
 public class ShgBean {
 	private Long index;
@@ -24,10 +25,19 @@ public class ShgBean {
 	private String shgOwnerDesignation;
 	/** Optional — validated when provided. */
 	private String gstNo;
-	/** Optional — validated when provided. */
+	
 	private String panNo;
 	private Boolean shgMobileValid;
 	private Long sessionId;
+	
+	private GstDetailsDto fetchedGstDetails;
+
+	public GstDetailsDto getFetchedGstDetails() { 
+	    return fetchedGstDetails; 
+	}
+	public void setFetchedGstDetails(GstDetailsDto fetchedGstDetails) { 
+	    this.fetchedGstDetails = fetchedGstDetails; 
+	}
 	
 	public SulmShgBean getSulm() {
 		return sulm;

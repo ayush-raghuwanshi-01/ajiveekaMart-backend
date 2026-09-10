@@ -158,4 +158,6 @@ public interface SHGService {
 
 	ShgBean fetchShgFromNrlm(Long departmentId, String shgGroupCode);
 
+	String fetchGstDataFromGov(String gstin);
+
 }

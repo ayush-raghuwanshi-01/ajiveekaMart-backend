@@ -1,5 +1,7 @@
 package com.mapit.sup.repository;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -27,5 +29,5 @@ public interface ShgRegistrationDetailsRepository extends JpaRepository <SHGRegi
 	    long countShgByUserType(@Param("userType") String userType,
 	                            @Param("demoId") Long demoId);
 
-	
+	    List<SHGRegistrationDetails> findByGstNo(String gstNo);
 }

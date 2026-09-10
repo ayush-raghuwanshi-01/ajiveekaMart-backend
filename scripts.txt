@@ -185,3 +185,24 @@ INSERT INTO tbl_mobile_sharing_rule (role_code_a, role_code_b, same_mobile_allow
 ('ROLE_SERVICE_PROVIDER','ROLE_SERVICE_PROVIDER',0, 'Same SP = not allowed'),
 ('ROLE_SHG',            'ROLE_SHG',            0, 'Same SHG different code = not allowed'),
 ('ROLE_WAREHOUSE',      'ROLE_WAREHOUSE',      0, 'Same warehouse user = not allowed');
+
+
+CREATE TABLE `tbl_shg_gst_details` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `shg_registration_id` int NOT NULL,
+  `gst_number` varchar(15) DEFAULT NULL,
+  `constitution_of_business` varchar(100) DEFAULT NULL,
+  `legal_name` varchar(255) DEFAULT NULL,
+  `trade_name` varchar(255) DEFAULT NULL,
+  `last_updated_date` varchar(20) DEFAULT NULL,
+  `registration_date` varchar(20) DEFAULT NULL,
+  `building_name` varchar(255) DEFAULT NULL,
+  `building_number` varchar(100) DEFAULT NULL,
+  `district` varchar(100) DEFAULT NULL,
+  `location` varchar(255) DEFAULT NULL,
+  `pincode` varchar(20) DEFAULT NULL,
+  `state` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `shg_registration_id` (`shg_registration_id`),
+  CONSTRAINT `tbl_shg_gst_details_ibfk_1` FOREIGN KEY (`shg_registration_id`) REFERENCES `tbl_shg_registration_details` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb3

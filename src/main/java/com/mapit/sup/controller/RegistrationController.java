@@ -72,6 +72,7 @@ import com.mapit.sup.util.ShgRegistrationStatusUtil.Status;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.constraints.Pattern;
 
 
 
@@ -1438,5 +1439,34 @@ public ResponseEntity<Map<String, Object>> generateOtpForLogin(
         return userService.getUsersByMobile(mobile);
     }
 
-	 
+    
+//    @GetMapping("/fetchGST/{gstin}")
+//    public ResponseEntity<?> getGstDetails(@PathVariable String gstin) {
+//        try {
+//            String gstData = sHGService.fetchGstDataFromGov(gstin);
+//            return ResponseEntity.ok(gstData);
+//        } catch (Exception e) {
+//            return ResponseEntity.status(500).body(e.getMessage());
+//        }
+//    }
+    
+    @GetMapping("/fetchGST/{gstin}")
+    public ResponseEntity<?> getGstDetails(@PathVariable String gstin) {
+        try {
+         
+            String gstinRegex = "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$";
+            if (gstin == null || !gstin.matches(gstinRegex)) {
+              
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(Map.of("error", "Invalid GSTIN format. Expected 15-characters (e.g. 23AABCM0089R1Z5)."));
+            }
+
+            String gstData = sHGService.fetchGstDataFromGov(gstin);
+            return ResponseEntity.ok(gstData);
+            
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Server error: " + e.getMessage()));
+        }
+    }
 }

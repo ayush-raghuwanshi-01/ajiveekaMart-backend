@@ -15,8 +15,16 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
 import com.mapit.sup.bean.DemographyBean;
 import com.mapit.sup.bean.DepartmentBean;
@@ -37,11 +45,13 @@ import com.mapit.sup.constants.Constants;
 import com.mapit.sup.custom.CommonData;
 import com.mapit.sup.dao.CommonDAO;
 import com.mapit.sup.dao.SHGDAO;
+import com.mapit.sup.dto.GstDetailsDto;
 import com.mapit.sup.entity.FPOMasterEntity;
 import com.mapit.sup.entity.PGMasterEntity;
 import com.mapit.sup.entity.SHGRegistrationDetails;
 import com.mapit.sup.entity.SHGStitchingConsent;
 import com.mapit.sup.entity.SRLMBankDetails;
+import com.mapit.sup.entity.ShgGstDetails;
 import com.mapit.sup.entity.SrlmBankData;
 import com.mapit.sup.entity.SrlmSHG;
 import com.mapit.sup.entity.SrlmShgMember;
@@ -50,6 +60,7 @@ import com.mapit.sup.json.DemoGraphyJson;
 import com.mapit.sup.repository.DepartmentRepository;
 import com.mapit.sup.repository.SHGStitchingConsentRepository;
 import com.mapit.sup.repository.SRLMBankDetailsRepository;
+import com.mapit.sup.repository.ShgGstDetailsRepository;
 import com.mapit.sup.repository.ShgRegistrationDetailsRepository;
 import com.mapit.sup.repository.SrlmBankDataRepository;
 import com.mapit.sup.repository.SrlmFpoRepository;
@@ -78,7 +89,6 @@ import com.mapit.sup.util.ShgRegistrationStatusUtil.Status;
 import com.mapit.sup.util.ShgTaxValidationUtil;
 
 import jakarta.transaction.Transactional;
-
 @Service
 public class SHGServiceImpl implements SHGService {
 
@@ -172,6 +182,27 @@ public class SHGServiceImpl implements SHGService {
 
 	@Autowired
 	SHGStitchingConsentRepository shgStitchingConsentRepository;
+	
+	@Autowired
+	private ShgGstDetailsRepository shgGstDetailsRepository;
+	
+	   
+    
+    @Value("${gst.api.url}")
+    private String gstApiUrl;
+
+    @Value("${gst.apikey}")
+    private String apiKey;
+
+    private final RestTemplate restTemplate;
+
+//    public SHGServiceImpl(@Qualifier("gstRestTemplate") RestTemplate restTemplate) {
+//        this.restTemplate = restTemplate;
+//    }
+    
+    public SHGServiceImpl( RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
+    }
 
 	@Override
 	public ShgBean fetchShg(Long departmentId, String shgGroupCode) {
@@ -2551,6 +2582,36 @@ public class SHGServiceImpl implements SHGService {
 
 		        String normalizedGst = ShgTaxValidationUtil.normalizeGstin(bean.getGstNo());
 		        String normalizedPan = ShgTaxValidationUtil.normalizePan(bean.getPanNo());
+		        
+		     // =========================================================================
+		        // NEW LOGIC: DUPLICATE GST VALIDATION START
+		        // =========================================================================
+		        if (StringUtils.isNotBlank(normalizedGst)) {
+		            List<SHGRegistrationDetails> existingGstRecords = shgRegistrationDetailsRepository.findByGstNo(normalizedGst);
+		            
+		            if (existingGstRecords != null && !existingGstRecords.isEmpty()) {
+		                for (SHGRegistrationDetails recordWithSameGst : existingGstRecords) {
+		                    
+		                	// Bypass validation if the same SHG is updating its own record
+		                    if (recordWithSameGst.getShgGroupCode().equals(groupCode)) {
+		                        continue;
+		                    }
+
+		                 // Record found for another SHG. Check its approval status.
+		                    Status gstShgStatus = ShgRegistrationStatusUtil.resolve(recordWithSameGst);
+		                    
+		                 // If the existing SHG's status is not REJECTED (i.e., it is Pending or Approved), block the registration
+		                    if (!gstShgStatus.isRejected()) {
+		                        logger.warn("GSTIN {} is already in use by another SHG ({})", 
+		                                normalizedGst, recordWithSameGst.getShgGroupCode());
+		                        return "This GST Number is already registered with another SHG.";
+		                    }
+		                }
+		            }
+		        }
+		        // =========================================================================
+		        // DUPLICATE GST VALIDATION END
+		        // =========================================================================
 
 		        SHGRegistrationDetails existingReg = shgRegistrationDetailsRepository.findByShgGroupCode(groupCode);
 		        Status regStatus = ShgRegistrationStatusUtil.resolve(existingReg);
@@ -2598,8 +2659,39 @@ public class SHGServiceImpl implements SHGService {
 
 		            SHGRegistrationDetails shgDetails = isUpdate ? existingReg : new SHGRegistrationDetails();
 		            applyRegistrationDetails(shgDetails, savedMaster, normalizedGst, normalizedPan, isUpdate, regStatus);
-		            shgRegistrationDetailsRepository.save(shgDetails);
+		            //shgRegistrationDetailsRepository.save(shgDetails);
+		            SHGRegistrationDetails savedShgDetails = shgRegistrationDetailsRepository.save(shgDetails);
 
+		         // =========== NEW: GST DETAILS SAVE  LOGIC ===========
+		            if (bean.getFetchedGstDetails() != null && StringUtils.isNotBlank(bean.getFetchedGstDetails().getGstNumber())) {
+		                
+		                GstDetailsDto gstDto = bean.getFetchedGstDetails();
+		                
+		                
+		                ShgGstDetails gstEntity = isUpdate ? shgGstDetailsRepository.findByShgRegistrationId(savedShgDetails.getId()) : new ShgGstDetails();
+		                
+		                if (gstEntity == null) {
+		                    gstEntity = new ShgGstDetails();
+		                }
+
+		               
+		                gstEntity.setShgRegistrationId(savedShgDetails.getId()); // Foreign Key mapping
+		                gstEntity.setGstNumber(gstDto.getGstNumber());
+		                gstEntity.setConstitutionOfBusiness(gstDto.getConstitutionOfBusiness());
+		                gstEntity.setLegalName(gstDto.getLegalName());
+		                gstEntity.setTradeName(gstDto.getTradeName());
+		                gstEntity.setLastUpdatedDate(gstDto.getLastUpdatedDate());
+		                gstEntity.setRegistrationDate(gstDto.getRegistrationDate());
+		                gstEntity.setBuildingName(gstDto.getBuildingName());
+		                gstEntity.setBuildingNumber(gstDto.getBuildingNumber());
+		                gstEntity.setDistrict(gstDto.getDistrict());
+		                gstEntity.setLocation(gstDto.getLocation());
+		                gstEntity.setPincode(gstDto.getPincode());
+		                gstEntity.setState(gstDto.getState());
+
+		                shgGstDetailsRepository.save(gstEntity);
+		            }
+		            // ============================================================
 		            logger.info("SHG registration {} completed successfully for {}",
 		                    isUpdate ? "update" : "insert", groupCode);
 		            return null;
@@ -2760,6 +2852,43 @@ public class SHGServiceImpl implements SHGService {
 		            }
 		        }
 		    }
+		 
+		    public String fetchGstDataFromGov(String gstinNumber) {
+		        try {
+		         
+		            HttpHeaders headers = new HttpHeaders();
+		            headers.setContentType(MediaType.APPLICATION_JSON);
+		            headers.set("ApiKey", apiKey); 
+
+		            
+		            Map<String, String> requestBody = new HashMap<>();
+		            requestBody.put("gstin", gstinNumber);
+
+		            
+		            HttpEntity<Map<String, String>> requestEntity = new HttpEntity<>(requestBody, headers);
+
+//		           System.out.println("gstApiUrl :"+gstApiUrl);
+//		           System.out.println("requestEntity :"+requestEntity);
+//		           System.out.println("String.class :"+String.class);
+		           
+		           
+		            ResponseEntity<String> response = restTemplate.exchange(
+		                    gstApiUrl,
+		                    HttpMethod.POST, 
+		                    requestEntity,
+		                    String.class
+		            );
+
+		            return response.getBody();
+
+		        } catch (Exception e) {
+		            // Error handling-
+		        	System.out.println("message ->"+e.getMessage());
+		        	System.out.println("message error ->"+e);
+		            throw new RuntimeException("External API fetch error: " + e.getMessage());
+		        }
+		    }
+		    
 }
 
 
