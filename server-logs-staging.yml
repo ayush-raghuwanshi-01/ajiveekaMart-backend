@@ -1,25 +1,24 @@
 trigger: none
-
 pool:
   name: 'RamancoeAp'
   demands:
   - Agent.Name -equals MPSDCTND004-MWV
-
 variables:
-  serverLogsRoot: 'D:\server_logs'
-  artifactLogsRoot: '$(Build.ArtifactStagingDirectory)\server_logs'
-
+- name: serverLogsRoot
+  value: 'D:\server_logs'
+- name: artifactLogsRoot
+  value: '$(Build.ArtifactStagingDirectory)\server_logs'
 stages:
 - stage: Collect_Staging_Logs
   displayName: 'Collect Staging Server Logs'
-
   jobs:
   - job: CollectServerLogs
     displayName: 'Collect Last 24 Hours Logs'
-
     steps:
-    - checkout: none
-
+    - task: 6d15af64-176c-496d-b583-fd2ae21d4df4@1
+      condition: false
+      inputs:
+        repository: none
     - task: PowerShell@2
       displayName: 'Collect Tomcat Logs'
       inputs:
@@ -61,6 +60,11 @@ stages:
               Java = "JDK21"
             },
             @{
+              Name = "KHADI"
+              TomcatHome = "E:\Applications\Web\tomcat8085"
+              Java = "JDK21"
+            },
+            @{
               Name = "MPHSVN"
               TomcatHome = "E:\Applications\Web\tomcat8088"
               Java = "JDK8"
@@ -90,10 +94,28 @@ stages:
 
             $recentLogs = Get-ChildItem $tomcatLogs -File -Recurse -ErrorAction SilentlyContinue |
               Where-Object {
+                $isBeejSubfolder = ($appName -eq "CMTC" -and $_.FullName -match '\\logs\\(appGateway|appService|appSearch)\\')
+
+                # KHADI shares Tomcat 8085 with other applications.
+                # For KHADI, keep only Khadi-specific logs and common Tomcat logs.
+                $isKhadiRelevant = $true
+                if ($appName -eq "KHADI") {
+                  $isKhadiRelevant = (
+                    $_.Name -like "*khadi*" -or
+                    $_.FullName -match '\\archived\\khadi(\\|$)' -or
+                    $_.Name -like "catalina*" -or
+                    $_.Name -like "manager*" -or
+                    $_.Name -like "host-manager*"
+                  )
+                }
+
+                !$isBeejSubfolder -and
+                $isKhadiRelevant -and
+                $_.Name -notlike "localhost*" -and
+                $_.Name -notin @("watershed.log", "dhs_wms.log", "demo_res_owms.log") -and
                 $_.LastWriteTime -ge $since -and (
                   $_.Extension -in @(".log", ".out", ".txt") -or
                   $_.Name -like "catalina*" -or
-                  $_.Name -like "localhost*" -or
                   $_.Name -like "manager*" -or
                   $_.Name -like "host-manager*"
                 )
@@ -182,6 +204,63 @@ stages:
             }
           }
 
+
+          # --------------------------------------------------
+          # BEEJ application logs (Tomcat 8087 nested folders)
+          # Collect active + rolled logs modified in last 24 hours
+          # --------------------------------------------------
+          $beejTomcatLogs = "E:\Applications\Web\tomcat8087\logs"
+          $beejDestination = Join-Path $serverLogsRoot "BEEJ"
+          New-Item -ItemType Directory -Path $beejDestination -Force | Out-Null
+
+          $beejApps = @("appGateway", "appService", "appSearch")
+
+          foreach ($beejApp in $beejApps) {
+            $sourceDir = Join-Path $beejTomcatLogs $beejApp
+            $destDir = Join-Path $beejDestination $beejApp
+            New-Item -ItemType Directory -Path $destDir -Force | Out-Null
+
+            Write-Host "--------------------------------------------------"
+            Write-Host "BEEJ Application: $beejApp"
+            Write-Host "Logs source: $sourceDir"
+
+            if (!(Test-Path $sourceDir)) {
+              Write-Warning "BEEJ log folder not found: $sourceDir"
+              "BEEJ log folder not found: $sourceDir" |
+                Out-File (Join-Path $destDir "LOG_PATH_NOT_FOUND.txt")
+              continue
+            }
+
+            $beejLogs = Get-ChildItem $sourceDir -File -ErrorAction SilentlyContinue |
+              Where-Object {
+                $_.Name -notlike "localhost*" -and
+                $_.LastWriteTime -ge $since -and
+                $_.Extension -eq ".log"
+              } | Sort-Object LastWriteTime
+
+            if (!$beejLogs) {
+              Write-Warning "No BEEJ logs modified in last 24 hours for $beejApp"
+              "No logs modified in the last 24 hours. Latest files on server:" |
+                Out-File (Join-Path $destDir "NO_RECENT_LOGS.txt")
+
+              Get-ChildItem $sourceDir -File -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending |
+                Select-Object -First 10 FullName, LastWriteTime, Length |
+                Format-Table -AutoSize | Out-String |
+                Add-Content (Join-Path $destDir "NO_RECENT_LOGS.txt")
+              continue
+            }
+
+            foreach ($logFile in $beejLogs) {
+              $targetFile = Join-Path $destDir $logFile.Name
+              Write-Host "Collecting BEEJ log: $($logFile.FullName) | LastWriteTime=$($logFile.LastWriteTime)"
+
+              # For BEEJ application logs, copy the complete file.
+              # This avoids dropping JSON logs or startup lines whose timestamp format differs.
+              Copy-Item $logFile.FullName $targetFile -Force
+            }
+          }
+
           Write-Host "Copying collected logs to artifact staging directory..."
           robocopy $serverLogsRoot $artifactLogsRoot /E /NFL /NDL /NJH /NJS /NC /NS
 
@@ -196,7 +275,6 @@ stages:
 
           $global:LASTEXITCODE = 0
           exit 0
-
     - task: ArchiveFiles@2
       displayName: 'Create Staging Logs ZIP'
       inputs:
@@ -205,14 +283,12 @@ stages:
         archiveType: 'zip'
         archiveFile: '$(Build.ArtifactStagingDirectory)\staging-server-logs-$(Build.BuildId).zip'
         replaceExistingArchive: true
-
     - task: PublishBuildArtifacts@1
       displayName: 'Publish Staging Server Logs'
       inputs:
         PathtoPublish: '$(Build.ArtifactStagingDirectory)\staging-server-logs-$(Build.BuildId).zip'
         ArtifactName: 'staging-server-logs'
         publishLocation: 'Container'
-
     - task: PowerShell@2
       displayName: 'Clean Temporary Server Logs'
       condition: always()
@@ -227,3 +303,4 @@ stages:
           }
 
           Write-Host "Temporary server logs cleaned."
+
