@@ -1,13 +1,19 @@
 package com.mapit.sup.service.impl;
 
 
+import java.io.BufferedReader;
 import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.UnsupportedEncodingException;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
@@ -48,6 +54,9 @@ public class SMSServiceImpl {
 
     @Value("${resend.sms.url}")
     private String resendUrl;
+    
+    @Value("${resend.sms.secureKey}")
+    private String resendSecureKey;
 
 	@Value("${sms.secureKey}")
 	private String secureKey;
@@ -71,210 +80,162 @@ public class SMSServiceImpl {
 		this.url = url;
 	}
 
-	// Method for sending single SMS.
-	public String sendSingleUnicodeSMS(SMSBean smsBean) throws SUPBusinessException {
+	public void sendSingleUnicodeSMS(SMSBean smsBean) throws SUPBusinessException {
 
-		long starttime = System.currentTimeMillis();
-		long endtime = 0;
-		StringBuilder qString = new StringBuilder("");
-		double timetaken =0.0;
-		SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-		Date date = new Date();
-		String responseString = "";
-		String templateid=(smsBean.getTemplateid()!=null && smsBean.getTemplateid()!="")?smsBean.getTemplateid():"1007184447196416666";
+		long startTime = System.currentTimeMillis();
 		try {
-			qString.append(smsBean.getMobileNumber()+"&");
-			qString.append("msg=" +URLEncoder.encode( smsBean.getSmsText(),"UTF-8") + "&");
-			qString.append("uname="+URLEncoder.encode(uname,"UTF-8")+"&");
-			qString.append("pwd="+URLEncoder.encode(pwd,"UTF-8")+"&");
-			qString.append("send="+URLEncoder.encode(send,"UTF-8")+"&");
-			qString.append("Tag4="+URLEncoder.encode("1001722338211311505","UTF-8")+"&");
-			qString.append("Tag5="+URLEncoder.encode("1007184447196416666","UTF-8")+"&");
-			qString.append("type="+URLEncoder.encode("2","UTF-8")+"&");
-			qString.append("Unicode="+URLEncoder.encode("2","UTF-8"));
+			// --------------------------------------------------
+			// VALIDATION
+			// --------------------------------------------------
+			if (resendUrl == null || resendUrl.trim().isEmpty()) {
+				System.out.println("[SMS DEBUG] ERROR: resendUrl is NULL/EMPTY");
+				throw new SUPBusinessException("SMS resend URL is empty");
+			}
 
-			//qString.append("loginID="+URLEncoder.encode(userName,"UTF-8")+"&");
+			if (resendUserName == null || resendUserName.trim().isEmpty()) {
+				System.out.println("[SMS DEBUG] ERROR: resendUserName is NULL/EMPTY");
+				throw new SUPBusinessException("SMS resend username is empty");
+			}
 
-	//		qString.append("mobile="+URLEncoder.encode(smsBean.getMobileNumber(),"UTF-8")+"&");
+			if (resendPassword == null || resendPassword.trim().isEmpty()) {
+				System.out.println("[SMS DEBUG] ERROR: resendPassword is NULL/EMPTY");
+				throw new SUPBusinessException("SMS resend password is empty");
+			}
 
+			if (resendSenderId == null || resendSenderId.trim().isEmpty()) {
+				System.out.println("[SMS DEBUG] ERROR: resendSenderId is NULL/EMPTY");
+				throw new SUPBusinessException("SMS resend sender ID is empty");
+			}
 
-		//	qString.append("DLT_TM_ID="+URLEncoder.encode("1001096933494158","UTF-8")+"&");
-		//	qString.append("route_id="+URLEncoder.encode("DLT_SERVICE_IMPLICT","UTF-8")+"&");
+			if (smsBean.getMobileNumber() == null || smsBean.getMobileNumber().trim().isEmpty()) {
 
-		//	qString.append("camp_name="+URLEncoder.encode("mpsrlm_user","UTF-8")+"&");
-		//	qString.append("DLT_CT_ID="+URLEncoder.encode(templateid,"UTF-8")+"&");
+				System.out.println("[SMS DEBUG] ERROR: Mobile number is NULL/EMPTY");
+				throw new SUPBusinessException("Mobile number is empty");
+			}
 
-			URL smscUrl = new URL(url+qString);
+			if (smsBean.getSmsText() == null || smsBean.getSmsText().trim().isEmpty()) {
+				throw new SUPBusinessException("SMS text is empty");
+			}
 
+			// --------------------------------------------------
+			// CREATE URL
+			// --------------------------------------------------
+			URL smscUrl = new URL(resendUrl);
+			// --------------------------------------------------
+			// OPEN CONNECTION
+			// --------------------------------------------------
 			HttpURLConnection connection = (HttpURLConnection) smscUrl.openConnection();
+
 			connection.setDoInput(true);
 			connection.setDoOutput(true);
-			connection.setRequestMethod("GET");
+			connection.setRequestMethod("POST");
+
+			// Timeout - very important
+			connection.setConnectTimeout(15000);
+			connection.setReadTimeout(30000);
+
 			HttpURLConnection.setFollowRedirects(true);
+			// --------------------------------------------------
+			// CREATE QUERY
+			// --------------------------------------------------
+			String serviceType = "unicodemsg";
+			String encodedUsername = URLEncoder.encode(resendUserName, StandardCharsets.UTF_8.toString());
+			String encodedPassword = URLEncoder.encode(resendPassword, StandardCharsets.UTF_8.toString());
+			String encodedServiceType = URLEncoder.encode(serviceType, StandardCharsets.UTF_8.toString());
+			String encodedContent = URLEncoder.encode(smsBean.getSmsText(), StandardCharsets.UTF_8.toString());
+			String encodedMobile = URLEncoder.encode(smsBean.getMobileNumber(), StandardCharsets.UTF_8.toString());
+			String encodedSenderId = URLEncoder.encode(resendSenderId, StandardCharsets.UTF_8.toString());
+			String templateId = smsBean.getTemplateid();
 
-		   //connection.setRequestProperty("Content-length",String.valueOf(queryLength));
-		   connection.setRequestProperty("Content-Type","application/x-www-form-urlencoded; charset=UTF-8");
-		   connection.setRequestProperty("User-Agent","Mozilla/4.0 (compatible; MSIE 5.0; Windows 98; DigExt)");
-
-			// get ready to read the response from the cgi script
-			DataInputStream input = new DataInputStream(connection.getInputStream());
-
-			// read in each character until end-of-stream is detected
-			String responseTxt = "";
-			for (int c = input.read(); c != -1; c = input.read()) {
-
-				responseTxt +=(char) c;
+			if (templateId == null || templateId.trim().isEmpty()) {
+				System.out.println("[SMS DEBUG] ERROR: Template ID is NULL/EMPTY");
+				throw new SUPBusinessException("SMS Template ID is missing");
 			}
-			input.close();
 
-			if(connection.getResponseCode() != 200) {
-			    //resendSingleUnicodeSMS(smsBean);
+			String encodedTemplateId = URLEncoder.encode(templateId, StandardCharsets.UTF_8.toString());
+			String key = hashGenerator(resendUserName, resendSenderId, smsBean.getSmsText(), resendSecureKey);
+			String encodedKey = URLEncoder.encode(key, StandardCharsets.UTF_8.toString());
+			String query = MessageFormat.format(
+					"username={0}&password={1}&smsservicetype={2}&content={3}&mobileno={4}&senderid={5}&templateid={6}&key={7}",
+					encodedUsername, encodedPassword, encodedServiceType, encodedContent, encodedMobile,
+					encodedSenderId, encodedTemplateId, encodedKey);
+
+			// --------------------------------------------------
+			// LOG QUERY WITHOUT PASSWORD
+			// --------------------------------------------------
+
+			String debugQuery = MessageFormat.format(
+					"username={0}&password=******&smsservicetype={1}&content={2}&mobileno={3}&senderid={4}&templateid={5}&key={6}",
+					encodedUsername, encodedServiceType, encodedContent, encodedMobile, encodedSenderId,
+					encodedTemplateId, encodedKey);
+
+			// --------------------------------------------------
+			// REQUEST HEADERS
+			// --------------------------------------------------
+			connection.setRequestProperty("Content-length", String.valueOf(query.length()));
+			connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+			connection.setRequestProperty("User-Agent", "Mozilla/4.0 (compatible; MSIE 5.0; Windows 98; DigExt)");
+
+			// --------------------------------------------------
+			// SEND REQUEST
+			// --------------------------------------------------
+			DataOutputStream output = new DataOutputStream(connection.getOutputStream());
+			output.writeBytes(query);
+			output.flush();
+			output.close();
+
+			// --------------------------------------------------
+			// GET HTTP RESPONSE CODE
+			// --------------------------------------------------
+
+			int responseCode = connection.getResponseCode();
+			// --------------------------------------------------
+			// READ RESPONSE
+			// --------------------------------------------------
+
+			InputStream inputStream;
+
+			if (responseCode >= 200 && responseCode < 400) {
+				inputStream = connection.getInputStream();
+
+			} else {
+
+				inputStream = connection.getErrorStream();
 			}
-			responseString=connection.getResponseMessage();
-			endtime = System.currentTimeMillis();
-			timetaken = (double)(endtime - starttime)/1000;
-		    String logText = "SMS Delivery:transaction logs||"+smsBean.getMobileNumber()+"||"+ sdf.format(date) + "||"+ timetaken + "||"+connection.getResponseCode()+"||"+url.toString()+qString+"||"+connection.getResponseMessage() +":"+responseTxt ;
+
+			StringBuilder responseBuilder = new StringBuilder();
+
+			if (inputStream != null) {
+
+				BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8));
+				String line;
+				while ((line = reader.readLine()) != null) {
+					responseBuilder.append(line);
+				}
+				reader.close();
+			}
+
+			String response = responseBuilder.toString();
+			// --------------------------------------------------
+			//  FINAL STATUS
+			// --------------------------------------------------
+			long timeTaken = System.currentTimeMillis() - startTime;
+
+			if (responseCode >= 200 && responseCode < 300) {
+
+				System.out.println("[SMS DEBUG] HTTP request SUCCESS");
+
+			} else {
+
+				throw new SUPBusinessException(
+						"SMS Gateway HTTP error. Code=" + responseCode + ", Response=" + response);
+			}
+
 		} catch (Exception e) {
-			endtime = System.currentTimeMillis();
-			timetaken = (double)(endtime - starttime)/1000;
-			throw new SUPBusinessException(e.getMessage(), e);
+			long timeTaken = System.currentTimeMillis() - startTime;
+			throw new SUPBusinessException("Error while sending SMS: " + e.getMessage(), e);
 		}
-
-		return responseString;
 	}
-
-
-	// Method for sending single SMS.
-		public String sendSingleSMS(SMSBean smsBean) throws SUPBusinessException {
-
-			long starttime = System.currentTimeMillis();
-			long endtime = 0;
-			StringBuilder qString = new StringBuilder("");
-			double timetaken =0.0;
-			SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-			Date date = new Date();
-			String responseString = "";
-			String templateid=(smsBean.getTemplateid()!=null && smsBean.getTemplateid()!="")?smsBean.getTemplateid():"1007229325536158415";
-			try {
-				qString.append(smsBean.getMobileNumber()+"&");
-				qString.append("msg=" +URLEncoder.encode( smsBean.getSmsText(),"UTF-8") + "&");
-				qString.append("uname="+URLEncoder.encode(uname,"UTF-8")+"&");
-				qString.append("pwd="+URLEncoder.encode(pwd,"UTF-8")+"&");
-				qString.append("send="+URLEncoder.encode(send,"UTF-8")+"&");
-				qString.append("Tag4="+URLEncoder.encode("1001722338211311505","UTF-8")+"&");
-				qString.append("Tag5="+URLEncoder.encode("1007229325536158415","UTF-8")+"&");
-				/*
-				 * qString.append("loginID="+URLEncoder.encode(userName,"UTF-8")+"&");
-				 * qString.append("password="+URLEncoder.encode(password,"UTF-8")+"&");
-				 * qString.append("mobile="+URLEncoder.encode(smsBean.getMobileNumber(),"UTF-8")
-				 * +"&");
-				 * qString.append("text="+URLEncoder.encode(smsBean.getSmsText(),"UTF-8")+"&");
-				 * qString.append("senderid="+URLEncoder.encode(senderId,"UTF-8")+"&");
-				 * qString.append("DLT_TM_ID="+URLEncoder.encode("1001096933494158","UTF-8")+"&"
-				 * );
-				 * qString.append("route_id="+URLEncoder.encode("DLT_SERVICE_IMPLICT","UTF-8")+
-				 * "&"); qString.append("Unicode="+URLEncoder.encode("0","UTF-8")+"&");
-				 * qString.append("camp_name="+URLEncoder.encode("mpsrlm_user","UTF-8")+"&");
-				 * qString.append("DLT_CT_ID="+URLEncoder.encode(templateid,"UTF-8")+"&");
-				 * qString.append("DLT_PE_ID="+URLEncoder.encode("1001722338211311505","UTF-8")+
-				 * "");
-				 */
-
-				URL smscUrl = new URL(url+qString);
-
-				HttpURLConnection connection = (HttpURLConnection) smscUrl.openConnection();
-				connection.setDoInput(true);
-				connection.setDoOutput(true);
-				connection.setRequestMethod("GET");
-				HttpURLConnection.setFollowRedirects(true);
-
-			   //connection.setRequestProperty("Content-length",String.valueOf(queryLength));
-			   connection.setRequestProperty("Content-Type","application/x-www-form-urlencoded; charset=UTF-8");
-			   connection.setRequestProperty("User-Agent","Mozilla/4.0 (compatible; MSIE 5.0; Windows 98; DigExt)");
-
-				// get ready to read the response from the cgi script
-				DataInputStream input = new DataInputStream(connection.getInputStream());
-
-				// read in each character until end-of-stream is detected
-				String responseTxt = "";
-				for (int c = input.read(); c != -1; c = input.read()) {
-
-					responseTxt +=(char) c;
-				}
-				input.close();
-
-				if(connection.getResponseCode() != 200) {
-				    //resendSingleUnicodeSMS(smsBean);
-				}
-				responseString=connection.getResponseMessage();
-				endtime = System.currentTimeMillis();
-				timetaken = (double)(endtime - starttime)/1000;
-			    String logText = "SMS Delivery:transaction logs||"+smsBean.getMobileNumber()+"||"+ sdf.format(date) + "||"+ timetaken + "||"+connection.getResponseCode()+"||"+url.toString()+"?"+qString+"||"+connection.getResponseMessage() +":"+responseTxt ;
-			} catch (Exception e) {
-				endtime = System.currentTimeMillis();
-				timetaken = (double)(endtime - starttime)/1000;
-				throw new SUPBusinessException(e.getMessage(), e);
-			}
-
-			return responseString;
-		}
-
-	/*public void resendSingleUnicodeSMS(SMSBean smsBean) throws SUPBusinessException {
-        try {
-            String serviceType = "unicodemsg"; // For single message
-            URL smscUrl = new URL(resendUrl);
-            HttpURLConnection connection = (HttpURLConnection) smscUrl
-                    .openConnection();
-            connection.setDoInput(true);
-            connection.setDoOutput(true);
-            connection.setRequestMethod("POST");
-            HttpURLConnection.setFollowRedirects(true);
-
-            String query = MessageFormat
-                    .format("username={0}&password={1}&smsservicetype={2}&content={3}&mobileno={4}&senderid={5}",
-                            URLEncoder.encode(resendUserName,
-                                    StandardCharsets.UTF_8.toString()),
-                            URLEncoder.encode(resendPassword,
-                                    StandardCharsets.UTF_8.toString()),
-                            URLEncoder.encode(serviceType,
-                                    StandardCharsets.UTF_8.toString()),
-                            URLEncoder.encode(smsBean.getSmsText(),
-                                    StandardCharsets.UTF_8.toString()),
-                            URLEncoder.encode(smsBean.getMobileNumber(),
-                                    StandardCharsets.UTF_8.toString()),
-                            URLEncoder.encode(resendSenderId,
-                                    StandardCharsets.UTF_8.toString()));
-            int queryLength = query.length();
-
-            connection.setRequestProperty("Content-length",
-                    String.valueOf(queryLength));
-            connection.setRequestProperty("Content-Type",
-                    "application/x-www-form-urlencoded; charset=UTF-8");
-            connection.setRequestProperty("User-Agent",
-                    "Mozilla/4.0 (compatible; MSIE 5.0; Windows 98; DigExt)");
-
-            // open up the output stream of the connection
-            DataOutputStream output = new DataOutputStream(
-                    connection.getOutputStream());
-
-            // write out the data
-            output.writeBytes(query);
-            output.close();
-
-            // get ready to read the response from the cgi script
-            DataInputStream input = new DataInputStream(
-                    connection.getInputStream());
-
-            // read in each character until end-of-stream is detected
-            for (int c = input.read(); c != -1; c = input.read()) {
-            }
-            input.close();
-        } catch (Exception e) {
-            throw new SUPBusinessException(e.getMessage(), e);
-        }
-    }*/
-
-
 
 
 	private static String MD5(String text) throws NoSuchAlgorithmException, UnsupportedEncodingException
