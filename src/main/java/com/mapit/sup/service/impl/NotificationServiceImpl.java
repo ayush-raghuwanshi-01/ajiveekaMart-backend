@@ -235,8 +235,10 @@ public class NotificationServiceImpl implements NotificationService {
 	    String[] params = { otp };
 	    SMSBean smsBean = new SMSBean();
 	    smsBean.setMobileNumber(mobileNumber);
+	    
 	    smsBean.setSmsText(SUPUtil.getMessage(Constants.NOTIFICATION_FILE, USER_SMS_MOBILE_VERFICATION_OTP, params));
 	    smsBean.setTemplateid("1007184447196416666");
+
 	    getSmsService().sendSingleUnicodeSMS(smsBean);
 
 	    
@@ -670,13 +672,13 @@ public class NotificationServiceImpl implements NotificationService {
 		notification.setSendDate(new Date());
 
 		try {
-			getSmsService().sendSingleSMS(smsBean);
+			getSmsService().sendSingleUnicodeSMS(smsBean);
 			notification.setStatus("Success");
 		} catch (Exception e) {
 			notification.setStatus("Fail");
 		}
 		notificationRepository.save(notification);
-	}
+	} 
 
 	@Override
 	public void sendUnicodePurchaseRequirementSMS(String mobileNo, String text, String templateId) {
