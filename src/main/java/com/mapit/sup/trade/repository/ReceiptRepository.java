@@ -94,7 +94,8 @@ public interface ReceiptRepository extends JpaRepository<Receipt,Long> {
                     " r.total_amount AS totalAmount, " +
                     " r.created_date AS dateReceived, " +
                     " r.warehouse_id AS warehouseId, " + //19
-                    " r.product_mapping_id AS productSupplierMappingId " + //20
+                    " r.product_mapping_id AS productSupplierMappingId ," + //20
+                    " srd.gst_no AS gstNo " +
 
                     "FROM trade_receipt r " +
 
@@ -117,7 +118,8 @@ public interface ReceiptRepository extends JpaRepository<Receipt,Long> {
                     "LEFT JOIN demography d_district ON shg.district_demography_id = d_district.demographyid " +
                     "LEFT JOIN demography d_block ON shg.block_demography_id = d_block.demographyid " +
                     "LEFT JOIN demography d_local ON shg.localbody_demography_id = d_local.demographyid " +
-
+                    "LEFT JOIN tbl_shg_registration_details srd ON r.supplier_id = srd.shg_group_code " +
+                    
                     "WHERE (:isWarehouseUser = false OR r.warehouse_id = :warehouseId) " +
 
                     "ORDER BY r.created_date DESC",
@@ -150,7 +152,9 @@ public interface ReceiptRepository extends JpaRepository<Receipt,Long> {
                             " r.total_amount AS totalAmount , " +  // 17
                             " r.created_date AS dateReceived, " +  // 18
                             " r.warehouse_id AS warehouseId, " + //19
-                            " r.product_mapping_id AS productSupplierMappingId " + //20
+                            " r.product_mapping_id AS productSupplierMappingId, " + //20
+                            " srd.gst_no AS gstNo " + // 21
+                            
                             "FROM trade_receipt r " +
                             "LEFT JOIN trade_product_master pm ON r.product_master_id = pm.id " +
                             "LEFT JOIN trade_category cat ON r.category_id = cat.id " +
@@ -163,6 +167,7 @@ public interface ReceiptRepository extends JpaRepository<Receipt,Long> {
                             "LEFT JOIN demography d_district ON shg.district_demography_id = d_district.demographyid " +
                             "LEFT JOIN demography d_block ON shg.block_demography_id = d_block.demographyid " +
                             "LEFT JOIN demography d_local ON shg.localbody_demography_id = d_local.demographyid "+
+                            "LEFT JOIN tbl_shg_registration_details srd ON r.supplier_id = srd.shg_group_code " +
                             " WHERE r.receipt_no = :receiptNo",
 
             nativeQuery = true
@@ -195,7 +200,8 @@ public interface ReceiptRepository extends JpaRepository<Receipt,Long> {
                             " r.total_amount AS totalAmount," + //17
                             " r.created_date AS dateReceived, " +  // 18
                             " r.warehouse_id AS warehouseId, " + //19
-                            " r.product_mapping_id AS productSupplierMappingId " + //20
+                            " r.product_mapping_id AS productSupplierMappingId ," + //20
+                            " srd.gst_no AS gstNo " + // 21
                             "FROM trade_receipt r " +
                             "LEFT JOIN trade_product_master pm ON r.product_master_id = pm.id " +
                             "LEFT JOIN trade_category cat ON r.category_id = cat.id " +
@@ -209,6 +215,7 @@ public interface ReceiptRepository extends JpaRepository<Receipt,Long> {
                             "LEFT JOIN demography d_district ON shg.district_demography_id = d_district.demographyid " +
                             "LEFT JOIN demography d_block ON shg.block_demography_id = d_block.demographyid " +
                             "LEFT JOIN demography d_local ON shg.localbody_demography_id = d_local.demographyid " +
+                            "LEFT JOIN tbl_shg_registration_details srd ON r.supplier_id = srd.shg_group_code " +
                             "WHERE r.warehouse_id = :warehouseId AND r.product_mapping_id = :psmId " +
                             "ORDER BY r.created_date DESC ",
             nativeQuery = true

@@ -324,6 +324,10 @@ public class ReceiptServiceImpl implements ReceiptService {
                 : null;
 
         res.setProductMappingId(psmId);
+        if (row.length > 21) {
+            String gst = (String) row[21];
+            res.setGstNo(gst);
+        }
 
         return res;
     }
