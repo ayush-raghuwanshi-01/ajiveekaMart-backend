@@ -282,7 +282,8 @@ public class MpMartServiceImpl implements MpMartService {
 	public Long checkIfProductExist(ProductMappingBean pb) {
 
 		ProductSupplierMapping psm = supplierProductMappingRepository
-				.findFirstByProductMasterIdAndSupplierId(Long.parseLong(pb.getProductId()), pb.getShgGroupCode());
+				.findActiveMapping(Long.parseLong(pb.getProductId()), pb.getShgGroupCode());
+		//System.out.println("psm="+psm);
 		if (psm == null) {
 			return 0L;
 		}

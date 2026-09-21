@@ -41,6 +41,15 @@ public class ReceiptResponseDto {
 
     private Long productMappingId; // product_supplier_mapping_id
 
+    private String gstNo; 
+
+    public String getGstNo() {
+        return gstNo;
+    }
+
+    public void setGstNo(String gstNo) {
+        this.gstNo = gstNo;
+    }
 
     //getter and setters
 
