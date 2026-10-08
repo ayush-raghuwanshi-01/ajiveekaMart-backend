@@ -2,13 +2,22 @@ package com.mapit.sup.trade.controller;
 
 
 
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.userdetails.User;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import com.mapit.sup.constants.Constants;
 import com.mapit.sup.entity.Users;
@@ -18,7 +27,6 @@ import com.mapit.sup.trade.dto.CustomerReturnItemBankDetailsRequestDTO;
 import com.mapit.sup.trade.entity.Customer;
 import com.mapit.sup.trade.repository.CustomerRepository;
 import com.mapit.sup.trade.service.CustomerReturnItemBankDetailsService;
-import com.mapit.sup.trade.serviceimpl.CustomerServiceImpl;
 import com.mapit.sup.util.SUPUtil;
 
 
@@ -41,106 +49,125 @@ public class CustomerReturnItemBankDetailsController {
             @RequestBody CustomerReturnItemBankDetailsRequestDTO request) {
 
         try {
-
-            // Get logged-in user
-//            User user = SUPUtil.getUserDetail();
-//
-//            if (user == null) {
-//                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-//                        .body("User is not logged in");
-//            }
-//
-//            // Get user id and customer id from logged-in user
-//            Long userId = user.getId();
-//            Long customerId = user.getCustomerId();
-        	
-        	User user = SUPUtil.getUserDetail();
+            User user = SUPUtil.getUserDetail();
 
             if (user == null) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body("User is not logged in");
+                Map<String, Object> errorResponse = new LinkedHashMap<>();
+                errorResponse.put("status", false);
+                errorResponse.put("message", "User is not logged in");
+                errorResponse.put("data", null);
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);
             }
 
             String userName = user.getUsername();
             Users users = userRepository.findByUsernameAndStatus(userName, Constants.STATUS_ACTIVE);
-            Customer customer =  customerRepository.findByUsers_Id(users.getId());
             
+            if (users == null) {
+                Map<String, Object> errorResponse = new LinkedHashMap<>();
+                errorResponse.put("status", false);
+                errorResponse.put("message", "Active user profile not found");
+                errorResponse.put("data", null);
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+            }
 
-            // Get application user details using username
-//            YourUserDetails userDetails =
-//                    userService.getUserDetailsByUsername(username);
-//
-//            if (userDetails == null) {
-//                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-//                        .body("User details not found");
-//            }
-//
+            Customer customer = customerRepository.findByUsers_Id(users.getId());
+            
+            if (customer == null) {
+                Map<String, Object> errorResponse = new LinkedHashMap<>();
+                errorResponse.put("status", false);
+                errorResponse.put("message", "Customer details not found for the current user");
+                errorResponse.put("data", null);
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+            }
+
             Long userId = users.getId();
             Long customerId = customer.getId();
+
+            CustomerReturnItemBankDetailsDTO responseData =
+                    customerReturnItemBankDetailsService.saveBankDetails(request, userId, customerId);
+
+            Map<String, Object> successResponse = new LinkedHashMap<>();
+            successResponse.put("status", true);
+            successResponse.put("message", "Details saved successfully");
+            successResponse.put("data", responseData);
+
+            return ResponseEntity.ok(successResponse);
+
+        } catch (RuntimeException e) {
+            // Handle validation errors (like account mismatch or duplicate bank)
+            HttpStatus status = e.getMessage() != null && e.getMessage().contains("already added") 
+                    ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
+                    
+            Map<String, Object> errorResponse = new LinkedHashMap<>();
+            errorResponse.put("status", false);
+            errorResponse.put("message", e.getMessage());
+            errorResponse.put("data", null);
             
-//            Long userId = 100L;
-//            Long customerId = 100L;
-
-
-            // Save bank details
-            CustomerReturnItemBankDetailsDTO response =
-                    customerReturnItemBankDetailsService.saveBankDetails(
-                            request,
-                            userId,
-                            customerId
-                    );
-
-            return ResponseEntity.ok(response);
+            return ResponseEntity.status(status).body(errorResponse);
 
         } catch (Exception e) {
-
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(e.getMessage());
+            Map<String, Object> errorResponse = new LinkedHashMap<>();
+            errorResponse.put("status", false);
+            errorResponse.put("message", e.getMessage() != null ? e.getMessage() : "Server error");
+            errorResponse.put("data", null);
+            
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
     }
     
     @GetMapping("/getCustomerBankDetails")
     public ResponseEntity<?> getCustomerBankDetails() {
-
         try {
-
             User user = SUPUtil.getUserDetail();
 
             if (user == null) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body("User is not logged in");
+                Map<String, Object> errorResponse = new LinkedHashMap<>();
+                errorResponse.put("status", false);
+                errorResponse.put("message", "User is not logged in");
+                errorResponse.put("data", null);
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);
             }
 
-           
             String userName = user.getUsername();
             Users users = userRepository.findByUsernameAndStatus(userName, Constants.STATUS_ACTIVE);
-            Customer customer =  customerRepository.findByUsers_Id(users.getId());
+            
+            if (users == null) {
+                Map<String, Object> errorResponse = new LinkedHashMap<>();
+                errorResponse.put("status", false);
+                errorResponse.put("message", "Active user profile not found");
+                errorResponse.put("data", null);
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+            }
+
+            Customer customer = customerRepository.findByUsers_Id(users.getId());
+            
+            if (customer == null) {
+                Map<String, Object> errorResponse = new LinkedHashMap<>();
+                errorResponse.put("status", false);
+                errorResponse.put("message", "Customer details not found for the current user");
+                errorResponse.put("data", null);
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+            }
+
             Long customerId = customer.getId();
+            List<CustomerReturnItemBankDetailsDTO> responseData =
+                    customerReturnItemBankDetailsService.getBankDetails(customerId);
 
-//            YourUserDetails userDetails =
-//                    userService.getUserDetailsByUsername(username);
-//
-//            if (userDetails == null) {
-//                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-//                        .body("User details not found");
-//            }
+            Map<String, Object> successResponse = new LinkedHashMap<>();
+            successResponse.put("status", true);
+            successResponse.put("message", "Details get successfully");
+            successResponse.put("data", responseData);
 
-//            Long customerId = userDetails.getCustomerId();
-//            Long customerId = customer.getId();
-
-            List<CustomerReturnItemBankDetailsDTO> response =
-                    customerReturnItemBankDetailsService
-                            .getBankDetails(customerId);
-
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(successResponse);
 
         } catch (Exception e) {
-
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(e.getMessage());
+            Map<String, Object> errorResponse = new LinkedHashMap<>();
+            errorResponse.put("status", false);
+            errorResponse.put("message", e.getMessage() != null ? e.getMessage() : "Server error");
+            errorResponse.put("data", null);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
     }
-    
     
     @PutMapping("/setDefaultCustomerBankDetails/{id}")
     public ResponseEntity<?> setDefaultCustomerBankDetails(
