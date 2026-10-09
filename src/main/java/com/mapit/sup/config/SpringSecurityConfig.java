@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -196,21 +197,52 @@ public class SpringSecurityConfig {
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.exceptionHandling(exception -> exception.authenticationEntryPoint(restAuthEntryPoint))
 			.authorizeHttpRequests(authz -> authz
-				.requestMatchers("/api/cart/saveCartBeforeCheckout").hasRole("USER")
+				// Public exceptions must stay ahead of the private rules below.
 				.requestMatchers(
 					"/api/auth/user-login", "/api/auth/logout", "/api/auth/me",
 					"/api/auth/verify-2fa", "/api/auth/resend-2fa",
-					"/mpmartv/**",
-					"/captcha", "/forgotpassword", "/welcome/**", "/test/**", "/fetchShg/**",
-					"/api/inventory", "/api/inventory/**",
-					"/api/order/**", "/api/orders/**",
-					"/api/cancellation/**", "/api/nav/**", "/api/warehouses/**" , "/api/unipay/**","/api/Payments/**",
-					"/api/sanctionOrder/**","/api/payments/unipay/**", "/srlm-on-wheels/unipay/**", "/mpmart/**"
+					"/captcha", "/welcome/**",
+					"/api/payments/unipay/response",
+					"/srlm-on-wheels/unipay/response",
+					"/api/cancellation/cancellation-reasons",
+					"/api/cancellation/return-reasons",
+					"/feedback/product/review/**",
+					"/department/pincode/**"
 				).permitAll()
+				// Storefront (guest) reads inventory listing and single item; writes stay private under /api/**.
+				.requestMatchers(HttpMethod.GET, "/api/inventory", "/api/inventory/*").permitAll()
 				.requestMatchers(SWAGGER_WHITELIST).permitAll()
 				.requestMatchers(
 					"/", "/index.html", "/static/**", "/assets/**", "/css/**", "/js/**", "/images/**",
 					"/favicon.ico", "/manifest.json", "/asset-manifest.json", "/logo192.png", "/logo512.png"
+				).permitAll()
+				// Private customer paths. These must precede the broad /mpmart/** and /mpmartv/** permitAll.
+				.requestMatchers(
+					"/mpmart/mergeCart",
+					"/mpmart/addToCart",
+					"/mpmart/cart",
+					"/mpmart/cart/clear",
+					"/mpmart/cart/updateQuantity",
+					"/mpmart/cart/increment",
+					"/mpmart/cart/decrement",
+					"/mpmart/cart/remove",
+					"/mpmart/createOrderFromCart/**",
+					"/mpmart/buyNow/createOrder",
+					"/mpmart/removeFromCart",
+					"/mpmart/updateCartQuantityAndPrice/**",
+					"/mpmart/validateInventory",
+					"/mpmart/buyNow/validateInventory",
+					"/mpmart/saveCartBeforeCheckout",
+					"/mpmartv/getCustomerDetailsForEditPage",
+					"/mpmartv/updateCustomerDetailsForEditPage",
+					"/customer/**",
+					"/feedback/submitFeedback",
+					"/feedback/order-item/**"
+				).authenticated()
+				.requestMatchers(
+					"/mpmartv/**",
+					"/srlm-on-wheels/unipay/**",
+					"/mpmart/**"
 				).permitAll()
 				.requestMatchers("/reports/**").authenticated()
 				.requestMatchers("/api/**").authenticated()
