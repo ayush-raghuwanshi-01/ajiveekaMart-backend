@@ -306,32 +306,66 @@ public class CategoryServiceImpl implements CategoryService {
 	}
 	
 	
+
 	@Override
 	public List<CategoryBean> getAllCategoriesWithChild() {
-		List<Category> categoryList = categoryRepository.findAll();
-		List<CategoryBean> parentList = categoryList.stream()
-													.map(category -> modelMapper.map(category, CategoryBean.class))
-													.filter(c -> c.getParentId()==0 && c.getIsEnabled().equals(Constants.STATUS_ACTIVE))
-													//.sorted(Comparator.comparing(CategoryBean::getCategoryName))
-													.sorted(Comparator.comparing(CategoryBean::getOrderBy))
-													.collect(Collectors.toList());
-		parentList.forEach(cat ->{
-			if (cat.getDefaultImage() != null) {
-		        cat.setDefaultImage("/category-images/" + cat.getDefaultImage());
-		        
-		        logger.info("category-images :" + categoryImagesPath);
-		        logger.info("path :" + cat.getDefaultImage());
-		        
-		    }
-			cat.setChildList(categoryList.stream()
-											.filter(c -> c.getParentId()!=0 && c.getParentId().equals(cat.getId()))
-											.collect(Collectors.toList()));
-		});
-		
-	
-		
-		return parentList;
+
+	    List<Category> categoryList = categoryRepository.findAll();
+
+	    List<CategoryBean> parentList = categoryList.stream()
+	            .map(category -> modelMapper.map(category, CategoryBean.class))
+	            .filter(c -> c.getParentId() != null
+	                    && c.getParentId() == 0
+	                    && Constants.STATUS_ACTIVE.equals(c.getIsEnabled()))
+	            .sorted(Comparator.comparing(CategoryBean::getOrderBy))
+	            .collect(Collectors.toList());
+
+	    parentList.forEach(cat -> {
+
+	        // Set parent category image path
+	        if (cat.getDefaultImage() != null
+	                && !cat.getDefaultImage().isEmpty()) {
+
+	            cat.setDefaultImage(
+	                    "/category-images/" + cat.getDefaultImage());
+	        }
+
+	        logger.info("Parent category image path: {}", cat.getDefaultImage());
+
+	        List<CategoryBean> childList = categoryList.stream()
+	                .filter(c -> c.getParentId() != null
+	                        && c.getParentId().equals(cat.getId()))
+	                .filter(c -> Constants.STATUS_ACTIVE.equals(c.getIsEnabled()))
+	                .map(category -> {
+
+	                    CategoryBean child =
+	                            modelMapper.map(category, CategoryBean.class);
+
+	                    if (child.getDefaultImage() != null
+	                            && !child.getDefaultImage().isEmpty()) {
+
+	                        
+	                        if (!child.getDefaultImage()
+	                                .startsWith("/category-images/")) {
+
+	                            child.setDefaultImage(
+	                                    "/category-images/"
+	                                            + child.getDefaultImage());
+	                        }
+	                    }
+
+	                    return child;
+	                })
+	                .sorted(Comparator.comparing(CategoryBean::getOrderBy))
+	                .collect(Collectors.toList());
+
+	        cat.setChildList(childList);
+	    });
+
+	    return parentList;
 	}
+
+
 	@Override
 	public CategoryBean getCategory(String id) {
 		
