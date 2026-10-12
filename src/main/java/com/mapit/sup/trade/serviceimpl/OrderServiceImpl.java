@@ -28,6 +28,7 @@ import com.mapit.sup.trade.dto.OrderResponseDTO;
 import com.mapit.sup.trade.dto.ShgDashboardSummaryCountsDto;
 import com.mapit.sup.trade.entity.CartEntity;
 import com.mapit.sup.trade.entity.Customer;
+import com.mapit.sup.trade.entity.Inventory;
 import com.mapit.sup.trade.entity.Order;
 import com.mapit.sup.trade.entity.OrderItem;
 import com.mapit.sup.trade.entity.OrderItemStatus;
@@ -235,7 +236,18 @@ public class OrderServiceImpl implements OrderService {
 			d.setWarehouseId(it.getWarehouseId());
 			d.setInventoryId(it.getInventoryId());
 			d.setStatusName(it.getItemStatus().getStatusName());
-			
+		Long inventoryId = it.getInventoryId();
+		
+		Optional<Inventory>  inv = inventoryRepository.findById(inventoryId);
+		 Inventory i = inv.get();
+		 
+		
+		 d.setImage(i.getImageUrl1() != null ? i.getImageUrl1() : null);
+		 d.setImageURL1(i.getImageUrl2() != null ? i.getImageUrl2() : null);
+		 d.setImageURL2(i.getImageUrl3() != null ? i.getImageUrl3() : null);
+		 d.setImageURL3(i.getImageUrl4() != null ? i.getImageUrl4() : null);
+		 d.setImageURL4(i.getImageUrl5() != null ? i.getImageUrl5() : null);
+	
 			return d;
 		}).collect(Collectors.toList()));
 		dto.setMessage("Success");

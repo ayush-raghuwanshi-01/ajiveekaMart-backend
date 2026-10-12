@@ -17,25 +17,25 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
     private static final Logger logger = LoggerFactory.getLogger(RestAuthenticationEntryPoint.class);
     private final ObjectMapper mapper = new ObjectMapper();
 
-    static class ErrorBody {
-        private final String messageCode;
-        private final String status;
-        private final String message;
 
-        public ErrorBody(String messageCode, String status, String message) {
-            this.messageCode = messageCode;
+    static class ErrorBody {
+        private final boolean status;
+        private final String message;
+        private final Object data;
+
+        public ErrorBody(boolean status, String message, Object data) {
             this.status = status;
             this.message = message;
+            this.data = data;
         }
-        public String getMessageCode() { return messageCode; }
-        public String getStatus() { return status; }
+        public boolean getStatus() { return status; }
         public String getMessage() { return message; }
+        public Object getData() { return data; }
     }
 
     @Override
     public void commence(HttpServletRequest req, HttpServletResponse res, AuthenticationException ex) throws IOException {
 
-        // Log internally (don’t send ex.getMessage to client)
         logger.warn("[AUTH] ENTRYPOINT 401 for URI='{}' type='{}'", req.getRequestURI(), ex.getClass().getSimpleName());
 
         res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -46,6 +46,7 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
         res.setHeader("Cache-Control", "no-store");
         res.setHeader("Pragma", "no-cache");
 
-        mapper.writeValue(res.getWriter(), new ErrorBody("UNAUTHORIZED", "FAIL", "Unauthorized"));
+        // mapper.writeValue(res.getWriter(), new ErrorBody("UNAUTHORIZED", "FAIL", "Unauthorized"));
+        mapper.writeValue(res.getWriter(), new ErrorBody(false, "User is not logged in", null));
     }
 }

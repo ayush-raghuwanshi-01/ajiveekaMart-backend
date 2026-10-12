@@ -22,7 +22,16 @@ public class OrderItemDTO {
 	private String imageURL1;
 	private String imageURL2;
 	private String imageURL3;
+	private String imageURL4;
 	private String image;
+	public String getImageURL4() {
+		return imageURL4;
+	}
+
+	public void setImageURL4(String imageURL4) {
+		this.imageURL4 = imageURL4;
+	}
+
 	private Long inventoryId;
 	private String statusName;
 	

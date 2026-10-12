@@ -2,7 +2,6 @@ package com.mapit.sup.trade.controller;
 
 
 
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -169,45 +168,93 @@ public class CustomerReturnItemBankDetailsController {
         }
     }
     
+    
     @PutMapping("/setDefaultCustomerBankDetails/{id}")
     public ResponseEntity<?> setDefaultCustomerBankDetails(
             @PathVariable Long id) {
 
         try {
-
             User user = SUPUtil.getUserDetail();
 
             if (user == null) {
+                Map<String, Object> errorResponse = new LinkedHashMap<>();
+                errorResponse.put("status", false);
+                errorResponse.put("message", "User is not logged in");
+                errorResponse.put("data", null);
+
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body("User is not logged in");
+                        .body(errorResponse);
             }
 
             String username = user.getUsername();
-            String userName = user.getUsername();
-            Users users = userRepository.findByUsernameAndStatus(userName, Constants.STATUS_ACTIVE);
-            Customer customer =  customerRepository.findByUsers_Id(users.getId());
-            Long customerId = customer.getId();
 
-//            YourUserDetails userDetails =
-//                    userService.getUserDetailsByUsername(username);
-//
-//            if (userDetails == null) {
-//                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-//                        .body("User details not found");
-//            }
-//
-//            Long customerId = userDetails.getCustomerId();
+            Users users = userRepository.findByUsernameAndStatus(
+                    username, Constants.STATUS_ACTIVE);
+
+            if (users == null) {
+                Map<String, Object> errorResponse = new LinkedHashMap<>();
+                errorResponse.put("status", false);
+                errorResponse.put("message", "Active user profile not found");
+                errorResponse.put("data", null);
+
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(errorResponse);
+            }
+
+            Customer customer = customerRepository.findByUsers_Id(
+                    users.getId());
+
+            if (customer == null) {
+                Map<String, Object> errorResponse = new LinkedHashMap<>();
+                errorResponse.put("status", false);
+                errorResponse.put("message",
+                        "Customer details not found for the current user");
+                errorResponse.put("data", null);
+
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(errorResponse);
+            }
+
+            Long customerId = customer.getId();
 
             customerReturnItemBankDetailsService
                     .setDefaultBankDetails(id, customerId);
 
-            return ResponseEntity.ok(
+            Map<String, Object> successResponse = new LinkedHashMap<>();
+            successResponse.put("status", true);
+            successResponse.put("message",
                     "Bank account set as default successfully");
+            successResponse.put("data", null);
+
+            return ResponseEntity.ok(successResponse);
+
+        } catch (RuntimeException e) {
+
+            Map<String, Object> errorResponse = new LinkedHashMap<>();
+            errorResponse.put("status", false);
+            errorResponse.put("message",
+                    e.getMessage() != null
+                            ? e.getMessage()
+                            : "Request failed");
+            errorResponse.put("data", null);
+
+            HttpStatus status = "Bank account not found".equals(e.getMessage())
+                    ? HttpStatus.NOT_FOUND
+                    : HttpStatus.BAD_REQUEST;
+
+            return ResponseEntity.status(status).body(errorResponse);
 
         } catch (Exception e) {
 
+            Map<String, Object> errorResponse = new LinkedHashMap<>();
+            errorResponse.put("status", false);
+            errorResponse.put("message", "Internal server error");
+            errorResponse.put("data", null);
+
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(e.getMessage());
+                    .body(errorResponse);
         }
     }
+  
+
 }
