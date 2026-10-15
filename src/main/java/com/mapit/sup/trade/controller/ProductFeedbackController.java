@@ -1,6 +1,7 @@
 package com.mapit.sup.trade.controller;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -107,26 +108,31 @@ public class ProductFeedbackController {
 	}
 
 	@GetMapping("/order-item/{orderItemId}")
-	public ResponseEntity<FeedbackRequestDTO> getFeedback(
+	public ResponseEntity<Map<String, Object>> getFeedback(@PathVariable Long orderItemId) {
+	    user = SUPUtil.getUserDetail();
+	    Long userId1 = null;
 
-			@PathVariable Long orderItemId) {
-		user = SUPUtil.getUserDetail();
-		String username = user.getUsername();
-		Long userId1 = null;
+	    if (user != null && user.getUsername() != null) {
+	        Users user1 = userRepository.findByUsername(user.getUsername());
+	        if (user1 != null) {
+	            userId1 = user1.getId();
+	        }
+	    }
 
-		if (user != null && username != null) {
-			Users user1 = userRepository.findByUsername(username);
-			if (user1 != null)
-				userId1 = user1.getId();
-		}
+	    FeedbackRequestDTO feedbackDto = feedbackService.getFeedback(userId1, orderItemId);
 
-		FeedbackRequestDTO response = feedbackService.getFeedback(userId1, orderItemId);
+	    Map<String, Object> response = new LinkedHashMap<>();
+	    response.put("status", true);
 
-		if (response != null) {
-			return ResponseEntity.ok(response);
-		} else {
-			return ResponseEntity.noContent().build();
-		}
+	    if (feedbackDto != null) {
+	        response.put("message", "Feedback fetched successfully");
+	        response.put("data", feedbackDto);
+	    } else {
+	        response.put("message", "No feedback submitted yet for this order item");
+	        response.put("data", null); 
+	    }
+
+	    return ResponseEntity.ok(response);
 	}
 
 	@GetMapping("/product/review/{productMasterId}")
