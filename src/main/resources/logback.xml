@@ -1,6 +1,6 @@
 <configuration>
 
-    <property name="LOGS" value="E:/Applications/Web/tomcat8085/logs" />
+    <property name="LOGS" value="C:/logs" />
 
     <appender name="Console" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
