@@ -1,11 +1,10 @@
 package com.mapit.sup.handler;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.stream.Collectors;
-
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -19,12 +18,18 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mapit.sup.authToken.AuthTokenEntity;
+import com.mapit.sup.authToken.AuthTokenRepository;
 import com.mapit.sup.authToken.TokenService;
-import com.mapit.sup.dto.LoginResponse;
+import com.mapit.sup.dto.LoginSessionData;
 import com.mapit.sup.entity.Users;
 import com.mapit.sup.filter.JsonUsernamePasswordAuthenticationFilter;
 import com.mapit.sup.service.Login2faService;
 import com.mapit.sup.service.UserService;
+import com.mapit.sup.trade.dto.ApiResponse;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 @Component
 public class JsonAuthenticationSuccessHandler implements AuthenticationSuccessHandler {
@@ -40,6 +45,9 @@ public class JsonAuthenticationSuccessHandler implements AuthenticationSuccessHa
 
     @Autowired
     private Login2faService login2faService;
+    
+    @Autowired
+	private AuthTokenRepository tokenRepository;
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest req,
@@ -93,13 +101,9 @@ public class JsonAuthenticationSuccessHandler implements AuthenticationSuccessHa
         // Normal login → send 2FA OTP, return PENDING_2FA (no session token yet)
             try {
                 if (u == null || StringUtils.isBlank(u.getMobileNo())) {
-                    LoginResponse fail = new LoginResponse();
-                    fail.setUsername(auth.getName());
-                    fail.setUserId(userId);
-                    fail.setRole(roles);
-                    fail.setStatus("FAIL");
-                    fail.setMessage("Mobile number not registered. Cannot complete 2FA login.");
-                    mapper.writeValue(res.getWriter(), fail);
+                    
+                    mapper.writeValue(res.getWriter(), new ApiResponse<>(false,
+                            "Mobile number not registered. Cannot complete 2FA login.", null));
                     logger.warn("[AUTH] 2FA blocked — no mobile for username='{}'", auth.getName());
                     return;
                 }
@@ -108,30 +112,26 @@ public class JsonAuthenticationSuccessHandler implements AuthenticationSuccessHa
 
                 SecurityContextHolder.clearContext();
 
-                LoginResponse pending = new LoginResponse();
+                LoginSessionData pending = new LoginSessionData();
+                pending.setLoginStep("PENDING_2FA");
                 pending.setUsername(auth.getName());
                 pending.setUserId(userId);
                 pending.setRole(roles);
                 pending.setDemography(demography);
-                pending.setStatus("PENDING_2FA");
-                pending.setMessage("OTP sent to registered mobile number. Please verify to complete login.");
                 String apiOtp = login2faService.getOtpForApiResponse();
                 if (StringUtils.isNotBlank(apiOtp)) {
                     pending.setOtp(apiOtp);
                 }
-                mapper.writeValue(res.getWriter(), pending);
+                mapper.writeValue(res.getWriter(), new ApiResponse<>(true,
+                        "OTP sent to registered mobile number. Please verify to complete login.", pending));
 
                 logger.info("[AUTH] LOGIN PENDING_2FA username='{}' roles='{}'", auth.getName(), roles);
                 return;
             } catch (Exception e) {
                 logger.error("[AUTH] Failed to start 2FA for username='{}'", auth.getName(), e);
-                LoginResponse fail = new LoginResponse();
-                fail.setUsername(auth.getName());
-                fail.setUserId(userId);
-                fail.setRole(roles);
-                fail.setStatus("FAIL");
-                fail.setMessage("Unable to send login OTP. Please try again.");
-                mapper.writeValue(res.getWriter(), fail);
+                // LoginResponse fail = new LoginResponse(); fail.setStatus("FAIL");
+                mapper.writeValue(res.getWriter(), new ApiResponse<>(false,
+                        "Unable to send login OTP. Please try again.", null));
                 return;
             }
         }
@@ -139,18 +139,23 @@ public class JsonAuthenticationSuccessHandler implements AuthenticationSuccessHa
         // Forgot Password login → issue token directly (no second OTP)
         String token = tokenService.createToken(securityAuth);
         res.setHeader("Authorization", "Bearer " + token);
+        
+        AuthTokenEntity tokenEntity = tokenRepository.findByTokenAndActive(token, true);
+        LocalDateTime expiryTime = tokenEntity != null ? tokenEntity.getExpiryTime() : null;
 
-        LoginResponse body = new LoginResponse();
+        LoginSessionData body = new LoginSessionData();
+        body.setLoginStep("SUCCESS");
         body.setUsername(auth.getName());
         body.setUserId(userId);
         body.setRole(roles);
         logger.info("role is : {}", roles);
         body.setToken(token);
-        body.setMessage("Login Successful");
-        body.setStatus("SUCCESS");
         body.setDemography(demography);
 
-        mapper.writeValue(res.getWriter(), body);
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss");
+        body.setExpiryTime(expiryTime != null ? expiryTime.format(formatter) : null);
+
+        mapper.writeValue(res.getWriter(), new ApiResponse<>(true, "Login Successful", body));
 
         logger.info("[AUTH] LOGIN SUCCESS username='{}' roles='{}' forceChange={} forgotPassword={}",
                 auth.getName(), roles, forceChange, isForgotPasswordLogin);

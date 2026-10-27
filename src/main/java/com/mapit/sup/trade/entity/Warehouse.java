@@ -33,6 +33,12 @@ public class Warehouse {
     @Column(length = 500)
     private String address;
 
+    @Column(name = "pincode", length = 6)
+    private String pincode;
+
+    @Column(name = "city", length = 100)
+    private String city;
+
     @Column(name = "contact_person", length = 255)
     private String contactPerson;
 
@@ -83,6 +89,10 @@ public class Warehouse {
     public void setName(String name) { this.name = name; }
     public String getAddress() { return address; }
     public void setAddress(String address) { this.address = address; }
+    public String getPincode() { return pincode; }
+    public void setPincode(String pincode) { this.pincode = pincode; }
+    public String getCity() { return city; }
+    public void setCity(String city) { this.city = city; }
     public String getContactPerson() { return contactPerson; }
     public void setContactPerson(String contactPerson) { this.contactPerson = contactPerson; }
     public String getContactMobile() { return contactMobile; }

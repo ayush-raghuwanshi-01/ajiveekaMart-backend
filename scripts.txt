@@ -206,3 +206,9 @@ CREATE TABLE `tbl_shg_gst_details` (
   KEY `shg_registration_id` (`shg_registration_id`),
   CONSTRAINT `tbl_shg_gst_details_ibfk_1` FOREIGN KEY (`shg_registration_id`) REFERENCES `tbl_shg_registration_details` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb3
+
+
+
+ALTER TABLE tbl_warehouse
+  ADD COLUMN pincode VARCHAR(6) NULL AFTER address,
+  ADD COLUMN city VARCHAR(100) NULL AFTER pincode;  

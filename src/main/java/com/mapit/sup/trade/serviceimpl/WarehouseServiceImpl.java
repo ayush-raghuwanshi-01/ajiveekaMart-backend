@@ -18,6 +18,7 @@ import com.mapit.sup.entity.Office;
 import com.mapit.sup.exception.EntityNotFoundException;
 import com.mapit.sup.repository.OfficeRepository;
 import com.mapit.sup.trade.dto.ApiPage;
+import com.mapit.sup.trade.dto.PincodeLookupResponse;
 import com.mapit.sup.trade.dto.WarehouseDTO;
 import com.mapit.sup.trade.dto.WarehouseRequestDto;
 import com.mapit.sup.trade.dto.WarehouseSaleReportDto;
@@ -40,12 +41,17 @@ public class WarehouseServiceImpl implements WarehouseService {
     @Autowired
     private OfficeRepository officeRepository;
 
+    @Autowired
+    private PincodeDbLookupService pincodeDbLookupService;
+
     @Override
     public WarehouseDTO create(WarehouseDTO dto) {
         Warehouse e = new Warehouse();
         e.setCode(dto.code);
         e.setName(dto.name);
         e.setAddress(dto.address);
+        e.setPincode(dto.pincode);
+        e.setCity(dto.city);
         e.setContactPerson(dto.contactPerson);
         e.setContactMobile(dto.contactMobile);
         e.setStateDemographyId(dto.stateDemographyId);
@@ -204,13 +210,31 @@ public class WarehouseServiceImpl implements WarehouseService {
                 ||warehouseRequestDto.getContactPerson().isEmpty()
                 ||warehouseRequestDto.getCreatedBy()==null
                 ||warehouseRequestDto.getCreatedBy().isEmpty()
+                ||warehouseRequestDto.getPincode()==null
+                ||warehouseRequestDto.getPincode().isEmpty()
+                ||warehouseRequestDto.getCity()==null
+                ||warehouseRequestDto.getCity().isEmpty()
                 //||warehouseRequestDto.getOfficeId()==null
         ){
             throw new EntityNotFoundException ("Null field not allowed");
         }
 
+        String pincode = warehouseRequestDto.getPincode().trim();
+        if (!pincode.matches("\\d{6}")) {
+            throw new EntityNotFoundException("Pincode must be 6 digits");
+        }
+        PincodeLookupResponse pinLookup = pincodeDbLookupService.fetchPinCode(Long.valueOf(pincode));
+        if (pinLookup == null || !"Success".equalsIgnoreCase(pinLookup.getStatus())) {
+            String msg = pinLookup != null && pinLookup.getMessage() != null
+                    ? pinLookup.getMessage()
+                    : "Invalid pincode";
+            throw new EntityNotFoundException(msg);
+        }
+
         warehouse.setName(warehouseRequestDto.getWarehouseNameEnglish());               // ✅ REQUIRED
         warehouse.setAddress(warehouseRequestDto.getAddress());
+        warehouse.setPincode(pincode);
+        warehouse.setCity(warehouseRequestDto.getCity().trim());
         warehouse.setContactPerson(warehouseRequestDto.getContactPerson());
         warehouse.setContactMobile(warehouseRequestDto.getContactMobile());
         warehouse.setCreatedBy(warehouseRequestDto.getCreatedBy());

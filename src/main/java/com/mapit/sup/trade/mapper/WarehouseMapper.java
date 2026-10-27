@@ -10,6 +10,8 @@ public class WarehouseMapper {
 		d.code = e.getCode();
 		d.name = e.getName();
 		d.address = e.getAddress();
+		d.pincode = e.getPincode();
+		d.city = e.getCity();
 		d.contactPerson = e.getContactPerson();
 		d.contactMobile = e.getContactMobile();
 		d.stateDemographyId = e.getStateDemographyId();
