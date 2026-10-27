@@ -8,6 +8,8 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.stereotype.Component;
 
+import com.mapit.sup.trade.dto.ApiResponse;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -18,21 +20,6 @@ public class JsonAuthenticationFailureHandler implements AuthenticationFailureHa
     private static final Logger logger = LoggerFactory.getLogger(JsonAuthenticationFailureHandler.class);
     private final ObjectMapper mapper = new ObjectMapper();
 
-    static class ErrorBody {
-        private final String messageCode;
-        private final String status;
-        private final String message;
-
-        public ErrorBody(String messageCode, String status, String message) {
-            this.messageCode = messageCode;
-            this.status = status;
-            this.message = message;
-        }
-
-        public String getMessageCode() { return messageCode; }
-        public String getStatus() { return status; }
-        public String getMessage() { return message; }
-    }
 
     @Override
     public void onAuthenticationFailure(HttpServletRequest req, HttpServletResponse res,
@@ -44,17 +31,17 @@ public class JsonAuthenticationFailureHandler implements AuthenticationFailureHa
         logger.warn("[AUTH] LOGIN FAILED: {}", ex.getClass().getSimpleName());
 
         int status;
-        ErrorBody body;
+        ApiResponse<Object> body;
 
         if (ex instanceof AuthenticationServiceException &&
                 "INVALID_LOGIN_PAYLOAD".equalsIgnoreCase(ex.getMessage())) {
 
             status = HttpServletResponse.SC_BAD_REQUEST;
-            body = new ErrorBody("INVALID_PAYLOAD", "FAIL", "Invalid login payload");
+            body = new ApiResponse<>(false, "Invalid login payload", null);
 
         } else {
             status = HttpServletResponse.SC_UNAUTHORIZED;
-            body = new ErrorBody("LOGIN_FAILED", "FAIL", "Invalid username or password");
+            body = new ApiResponse<>(false, "Invalid username or password", null);
         }
 
         res.setStatus(status);

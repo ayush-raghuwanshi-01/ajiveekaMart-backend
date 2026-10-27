@@ -24,6 +24,14 @@ WarehouseRequestDto {
     
     private String address;
 
+    @NotBlank(message = "pincode is required")
+    @Size(min = 6, max = 6, message = "Pincode must be 6 digits")
+    private String pincode;
+
+    @NotBlank(message = "city is required")
+    @Size(max = 100, message = "City must be at most 100 characters")
+    private String city;
+
     private String contactPerson;
 
     @NotBlank(message = "phone no. is required")
