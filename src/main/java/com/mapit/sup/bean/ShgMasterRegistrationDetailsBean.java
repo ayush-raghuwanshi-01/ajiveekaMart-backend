@@ -24,6 +24,7 @@ public class ShgMasterRegistrationDetailsBean implements Serializable {
     private String shgOwnerDesignation;
     private String isApproved;
     private Long index;
+
    
 	public Long getIndex() {
 		return index;
@@ -442,5 +443,61 @@ public class ShgMasterRegistrationDetailsBean implements Serializable {
 //	public void setRegistrationDetails(ShgMasterRegistrationDetailsBean registrationDetails) {
 //		this.registrationDetails = registrationDetails;
 //	}
+//	=============================================================================================
+	// block/District approval officer details
+	private String blockOfficerName;
+	private String blockOfficerDesignation;
+	private String blockOfficerContactNumber;
+	private String districtOfficerName;
+	private String districtOfficerDesignation;
+	private String districtOfficerContactNumber;
 
+
+	public String getBlockOfficerName() {
+		return blockOfficerName;
+	}
+
+	public void setBlockOfficerName(String blockOfficerName) {
+		this.blockOfficerName = blockOfficerName;
+	}
+
+	public String getBlockOfficerDesignation() {
+		return blockOfficerDesignation;
+	}
+
+	public void setBlockOfficerDesignation(String blockOfficerDesignation) {
+		this.blockOfficerDesignation = blockOfficerDesignation;
+	}
+
+	public String getBlockOfficerContactNumber() {
+		return blockOfficerContactNumber;
+	}
+
+	public void setBlockOfficerContactNumber(String blockOfficerContactNumber) {
+		this.blockOfficerContactNumber = blockOfficerContactNumber;
+	}
+
+	public String getDistrictOfficerName() {
+		return districtOfficerName;
+	}
+
+	public void setDistrictOfficerName(String districtOfficerName) {
+		this.districtOfficerName = districtOfficerName;
+	}
+
+	public String getDistrictOfficerDesignation() {
+		return districtOfficerDesignation;
+	}
+
+	public void setDistrictOfficerDesignation(String districtOfficerDesignation) {
+		this.districtOfficerDesignation = districtOfficerDesignation;
+	}
+
+	public String getDistrictOfficerContactNumber() {
+		return districtOfficerContactNumber;
+	}
+
+	public void setDistrictOfficerContactNumber(String districtOfficerContactNumber) {
+		this.districtOfficerContactNumber = districtOfficerContactNumber;
+	}
 }

@@ -600,43 +600,28 @@ public class MpMartController {
 	 */
 
 	@PostMapping(value = "/addCustomer")
-	public ResponseObject addCustomer(@RequestBody CustomerBean sellerBean, HttpServletRequest request,
-			HttpServletResponse response) throws Exception {
-		ResponseObject responseObject = new ResponseObject();
+	public ResponseEntity<ApiResponse<Object>> addCustomer(@RequestBody CustomerBean sellerBean,
+			HttpServletRequest request, HttpServletResponse response) throws Exception {
+		ResponseObject responseObject = customerService.addBuyer(request, sellerBean);
 
-		responseObject = customerService.addBuyer(request, sellerBean);
+		// return responseObject;
+		if (responseObject != null && responseObject.isStatus()) {
+			String msg = StringUtils.isNotBlank(responseObject.getMessage())
+					? responseObject.getMessage()
+					: responseObject.getSuccessMessage();
+			return ResponseEntity.ok(new ApiResponse<>(true, msg, null));
+		}
 
-//	    UserDetails users = null;
-//	    try {
-//	        users = uds.loadUserByUsername(sellerBean.getMobileNo());
-//	    } catch (Exception e) {
-//	        logger.error("Error loading user by username: {}", e.getMessage());
-//	    }
-//
-//	    if (users != null) {
-//	        SUPAuthenticationSuccessHandler authenticationSuccessHandler = new SUPAuthenticationSuccessHandler();
-//
-//	        UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
-//	                users, null, users.getAuthorities()
-//	        );
-//
-//	        SecurityContextHolder.getContext().setAuthentication(auth);
-//
-//	        try {
-//	            request.setAttribute("isSSO", "yes");
-//	            request.setAttribute("redirectUrl", "#home");
-//	            authenticationSuccessHandler.onAuthenticationSuccess(request, response, auth);
-//
-//	            // Optional: update current user context
-//	            user = SUPUtil.getUserDetail();
-//
-//	        } catch (IOException | ServletException e) {
-//	            logger.error("Error during authentication success handling: {}", e.getMessage());
-//	            e.printStackTrace();
-//	        }
-//	    }
-
-		return responseObject;
+		String err = null;
+		if (responseObject != null) {
+			err = StringUtils.isNotBlank(responseObject.getErrorMessage())
+					? responseObject.getErrorMessage()
+					: responseObject.getMessage();
+		}
+		if (StringUtils.isBlank(err)) {
+			err = "There is some error while processing your request, please try again later.";
+		}
+		return ResponseEntity.badRequest().body(new ApiResponse<>(false, err, null));
 	}
 
 	@GetMapping(value = "/getAllUnits")

@@ -149,7 +149,6 @@ public class ConvertServiceImpl implements ConvertService {
 		bean.setShortCode(entity.getShortCode());
 		return bean;
 	}
-
 	@Override
 	public UserBean userEntityToBean(Users user) {
 

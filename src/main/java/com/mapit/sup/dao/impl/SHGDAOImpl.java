@@ -164,8 +164,7 @@ public class SHGDAOImpl implements SHGDAO {
 	}; 
 
 	//******************view all shg new*************************************************************
-	private static final RowMapper<ShgMasterRegistrationDetailsBean> SHGMasterRegistrationROWMAPPER =
-    new RowMapper<ShgMasterRegistrationDetailsBean>() {
+	private static final RowMapper<ShgMasterRegistrationDetailsBean> SHGMasterRegistrationROWMAPPER = new RowMapper<ShgMasterRegistrationDetailsBean>() {
 
     @Override
     public ShgMasterRegistrationDetailsBean mapRow(ResultSet rs, int rowNum) throws SQLException {
@@ -232,6 +231,13 @@ public class SHGDAOImpl implements SHGDAO {
         bean.setRemarkByDistrict(rs.getString("remark_by_district"));
         bean.setRemarkByBlock(rs.getString("remark_by_block"));
 
+		// district and block level officer details
+		bean.setBlockOfficerName(rs.getString("block_officer_name"));
+		bean.setBlockOfficerContactNumber(rs.getString("block_officer_contact"));
+		bean.setBlockOfficerDesignation(rs.getString("block_officer_designation"));
+		bean.setDistrictOfficerName(rs.getString("district_officer_name"));
+		bean.setDistrictOfficerContactNumber(rs.getString("district_officer_contact"));
+		bean.setDistrictOfficerDesignation(rs.getString("district_officer_designation"));
         return bean;
     }
 }; 
@@ -913,11 +919,33 @@ public class SHGDAOImpl implements SHGDAO {
 	    	    "A.shg_owner_name, " +
 	    	    "A.shg_owner_designation, " +
 	    	    "A.is_approved, " +
-	    	    "C.Bank, " +
+	    	    "C.Bank, "
 
-	    	    // ===================== SHG_REGISTRATION_DETAILS =====================
-//	    	    "SC.registration_id, " +
-	    	    "SC.shg_group_code AS reg_shg_group_code, " +
+				// ===================== NEW: BLOCK AND DISTRICT OFFICER DETAILS =====================
+				+ "UB.name AS block_officer_name, "
+				+ "UB.mobile_no AS block_officer_contact, "
+				+ "UD.name AS district_officer_name, "
+				+ "UD.mobile_no AS district_officer_contact, "
+				// ===================== BLOCK AND DISTRICT OFFICER DESIGNATION =====================
+
+				+ "(SELECT UDB.designation "
+				+ " FROM tbl_department_user AS UDB "
+				+ " WHERE UDB.user_id = SC.approved_by_block_user_id "
+				+ " OR UDB.demography_id = A.block_demography_id "
+				+ " ORDER BY UDB.sed_id DESC LIMIT 1"
+				+ ") AS block_officer_designation, "
+
+				+ "(SELECT UDD.designation "
+				+ " FROM tbl_department_user AS UDD "
+				+ " WHERE UDD.user_id = SC.approved_by_district_user_id "
+				+ " OR UDD.demography_id = A.district_demography_id "
+				+ " ORDER BY UDD.sed_id DESC LIMIT 1"
+				+ ") AS district_officer_designation, "
+
+
+		// ===================== SHG_REGISTRATION_DETAILS =====================
+//	    	    "SC.registration_id, "
+	    	   + "SC.shg_group_code AS reg_shg_group_code, " +
 	    	    "SC.shg_group_name AS shg_group_name_registration, " +
 	    	    "SC.mobile_no AS reg_mobile_no, " +
 	    	    "SC.alt_mobile_no, " +
@@ -953,7 +981,13 @@ public class SHGDAOImpl implements SHGDAO {
 	    		    	    "INNER JOIN tbl_shg_registration_details AS SC ON A.shg_group_code = SC.shg_group_code " +  //added
 	    		            "LEFT JOIN m_bank AS C ON SC.bank_id = C.id " +
 	    		    	    "LEFT JOIN demography AS B ON B.demographyid = A.demographyid " +
-	    		    	    "LEFT JOIN demography AS D ON D.demographyid = A.district_demography_id " +
+	    		    	    "LEFT JOIN demography AS D ON D.demographyid = A.district_demography_id "
+				// ===================== NEW: OFFICER USER JOINS =====================
+				+ "LEFT JOIN users AS UB "
+				+ "ON UB.id = SC.approved_by_block_user_id "
+
+				+ "LEFT JOIN users AS UD "
+				+ "ON UD.id = SC.approved_by_district_user_id " +
 	    		    	    compQuery +
 	    		    	    " ORDER BY D.demography_name_eng, B.demography_name_eng " +
 	    		    	    "LIMIT ?, ?";

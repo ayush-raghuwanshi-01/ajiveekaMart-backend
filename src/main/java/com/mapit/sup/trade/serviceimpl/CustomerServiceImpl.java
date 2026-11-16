@@ -125,9 +125,12 @@ public class CustomerServiceImpl implements CustomerService {
 			// 1️ Check if customer already exists by mobile
 			CustomerBean existingCustomer = customerService.findByMobileNo(bean.getMobileNo());
 			if (existingCustomer.getIsMobileFound()) {
-				responseObject.setErrorMessage(
-						"Your Mobile No. is already registered in the system. Kindly contact the administrator or try with another mobile no.");
-				responseObject.setSuccessMessage("Registration failed!!");
+				String err = "Your Mobile No. is already registered in the system. Kindly contact the administrator or try with another mobile no.";
+				responseObject.setErrorMessage(err);
+				responseObject.setMessage(err);
+				responseObject.setStatus(false);
+				responseObject.setFlag(false);
+				// responseObject.setSuccessMessage("Registration failed!!");
 				return responseObject;
 			}
 

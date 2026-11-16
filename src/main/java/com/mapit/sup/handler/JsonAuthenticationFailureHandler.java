@@ -8,6 +8,7 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.stereotype.Component;
 
+import com.mapit.sup.filter.JsonUsernamePasswordAuthenticationFilter;
 import com.mapit.sup.trade.dto.ApiResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,17 +31,22 @@ public class JsonAuthenticationFailureHandler implements AuthenticationFailureHa
         // Log internally for debugging
         logger.warn("[AUTH] LOGIN FAILED: {}", ex.getClass().getSimpleName());
 
-        int status;
+        int status = HttpServletResponse.SC_BAD_REQUEST;
         ApiResponse<Object> body;
 
         if (ex instanceof AuthenticationServiceException &&
                 "INVALID_LOGIN_PAYLOAD".equalsIgnoreCase(ex.getMessage())) {
 
-            status = HttpServletResponse.SC_BAD_REQUEST;
             body = new ApiResponse<>(false, "Invalid login payload", null);
 
+        } else if (Boolean.TRUE.equals(
+                req.getAttribute(JsonUsernamePasswordAuthenticationFilter.ATTR_FORGOT_PASSWORD))) {
+
+            // Forgot-password flow: password field carries OTP
+            body = new ApiResponse<>(false, "Invalid OTP. Please try again.", null);
+
         } else {
-            status = HttpServletResponse.SC_UNAUTHORIZED;
+            // Normal login: wrong username/password
             body = new ApiResponse<>(false, "Invalid username or password", null);
         }
 

@@ -260,7 +260,7 @@ public class RegistrationController {
 		if (remoteAddr == null || "".equals(remoteAddr)) {
 			remoteAddr = httpServletRequest.getRemoteAddr();
 		}
-
+		System.out.println("SHG Bean body : " + shgBean);
 		logger.info("New Registration request for  SHG group Remote Address"+ remoteAddr +" SHG Code - " +shgBean.getShgCode() + "Mobile No - "+shgBean.getNewMobileNumber() );
 		ResponseObject response = new ResponseObject();
 	//	HttpSession session = httpServletRequest.getSession();
